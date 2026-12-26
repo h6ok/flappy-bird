@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flappy Bird</title>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <h1>Flappy Bird</h1>
+        <div class="score">Score: <span id="score">0</span></div>
+      </header>
+      <div class="stage">
+        <canvas id="game" width="320" height="480" aria-label="Flappy Bird game"></canvas>
+        <div id="overlay" role="dialog" aria-live="polite">
+          <p id="overlay-title">Flappy Bird</p>
+          <p id="overlay-hint">Click / Space / ↑ to flap</p>
+        </div>
+      </div>
+      <footer>Click, tap, Space, or ↑ to flap</footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

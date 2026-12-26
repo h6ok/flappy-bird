@@ -1,0 +1,30 @@
+{
+  "name": "flappy-bird",
+  "version": "1.0.0",
+  "description": "A Flappy Bird clone.",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/h6ok/flappy-bird.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/h6ok/flappy-bird/issues"
+  },
+  "homepage": "https://github.com/h6ok/flappy-bird#readme",
+  "devDependencies": {
+    "jsdom": "^29.1.1",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12"
+  }
+}
