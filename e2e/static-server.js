@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -9,13 +9,14 @@ const TYPES = {
 };
 
 /**
- * Serve `root` under `base` with no build step, the way GitHub Pages does.
+ * Serve `directory` under `base` with no build step, the way GitHub Pages does.
  * @returns {Promise<{ url: string, close: () => void }>}
  */
-export function serveStatic(root, base) {
+export function serveStatic(directory, base) {
+  const root = resolve(directory);
   const server = createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
-    const path = normalize(join(root, pathname.slice(base.length) || 'index.html'));
+    const path = join(root, pathname.slice(base.length) || 'index.html');
     const found =
       pathname.startsWith(base) &&
       path.startsWith(root + sep) &&
