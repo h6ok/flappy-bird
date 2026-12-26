@@ -1,137 +1,124 @@
-import {
-  BIRD_SIZE,
-  GROUND_Y,
-  HEIGHT,
-  PIPE_GAP,
-  PIPE_WIDTH,
-  WIDTH,
-  createGame,
-  flap,
-  pipeRects,
-  reset,
-  tick,
-} from './game.js';
+import { PIPE_SPEED, createGame, flap, reset, tick } from './game.js';
+import { createRenderer } from './renderer.js';
+import { createStepper } from './stepper.js';
 import './style.css';
 
-const canvas = document.querySelector('#game');
-const ctx = canvas.getContext('2d');
-canvas.width = WIDTH;
-canvas.height = HEIGHT;
+/** Ignore input briefly after a crash so a late flap doesn't skip the result. */
+const RESTART_DELAY_MS = 350;
+const WING_CYCLE = [0, 1, 2, 1];
 
+const stage = document.querySelector('#stage');
+const canvas = document.querySelector('#game');
 const scoreEl = document.querySelector('#score');
 const overlay = document.querySelector('#overlay');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayHint = document.querySelector('#overlay-hint');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = createGame();
+const renderer = createRenderer(canvas);
+const stepper = createStepper(step);
 
-function setOverlay(title, hint, visible) {
-  overlay.hidden = !visible;
-  overlayTitle.textContent = title;
-  overlayHint.textContent = hint;
-}
+let prevBirdY = state.bird.y;
+let steps = 0; // drives cosmetic animation, including while waiting to start
+let scroll = 0;
+let frameId = 0;
+let lastTime = null;
+let overAt = 0;
+let shownScore = null;
+let shownStatus = null;
 
+/** Touch the DOM only when something visible changed. */
 function syncUi() {
-  scoreEl.textContent = String(state.score);
+  if (state.score !== shownScore) {
+    shownScore = state.score;
+    scoreEl.textContent = String(state.score);
+  }
+  if (state.status === shownStatus) return;
+  shownStatus = state.status;
+  stage.dataset.status = state.status;
+  overlay.hidden = state.status === 'playing';
   if (state.status === 'ready') {
-    setOverlay('Flappy Bird', 'Click / Space / ↑ to flap', true);
+    overlayTitle.textContent = 'Get Ready';
+    overlayHint.textContent = 'Tap, click, Space or ↑ to flap';
   } else if (state.status === 'over') {
-    setOverlay('Game Over', `Score ${state.score} — press to retry`, true);
-  } else {
-    setOverlay('', '', false);
+    overlayTitle.textContent = 'Game Over';
+    overlayHint.textContent = `Score ${state.score} — tap or press Space to retry`;
   }
 }
 
-function drawSky() {
-  const g = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  g.addColorStop(0, '#6ec6ff');
-  g.addColorStop(1, '#c8ecff');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-}
-
-function drawGround() {
-  ctx.fillStyle = '#ded895';
-  ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
-  ctx.fillStyle = '#73bf2e';
-  ctx.fillRect(0, GROUND_Y, WIDTH, 12);
-}
-
-function drawBird() {
-  const { x, y, vy } = state.bird;
-  const tilt = Math.max(-0.6, Math.min(0.9, vy / 10));
-  ctx.save();
-  ctx.translate(x + BIRD_SIZE / 2, y + BIRD_SIZE / 2);
-  ctx.rotate(tilt);
-  ctx.fillStyle = '#f5d76e';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, BIRD_SIZE / 2, BIRD_SIZE / 2.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(6, -4, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#222';
-  ctx.beginPath();
-  ctx.arc(7.5, -4, 1.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#f39c12';
-  ctx.beginPath();
-  ctx.moveTo(10, 0);
-  ctx.lineTo(18, 3);
-  ctx.lineTo(10, 6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawPipes() {
-  for (const pipe of state.pipes) {
-    const [top, bottom] = pipeRects(pipe);
-    ctx.fillStyle = '#2ecc71';
-    ctx.strokeStyle = '#1e8449';
-    ctx.lineWidth = 2;
-    for (const r of [top, bottom]) {
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-    }
-    // Lip caps
-    ctx.fillStyle = '#27ae60';
-    ctx.fillRect(pipe.x - 3, pipe.gapY - PIPE_GAP / 2 - 14, PIPE_WIDTH + 6, 14);
-    ctx.fillRect(pipe.x - 3, pipe.gapY + PIPE_GAP / 2, PIPE_WIDTH + 6, 14);
+function step() {
+  if (state.status === 'over') return;
+  prevBirdY = state.bird.y;
+  tick(state);
+  if (state.status === 'playing' || !reducedMotion.matches) {
+    steps += 1;
+    scroll += PIPE_SPEED;
   }
+  if (state.status === 'over') overAt = performance.now();
 }
 
-function draw() {
-  drawSky();
-  drawPipes();
-  drawGround();
-  drawBird();
+const idleBob = () => (state.status === 'ready' ? Math.sin(steps / 12) * 4 : 0);
+
+/** @param {number} alpha progress towards the next step */
+function draw(alpha) {
+  const { bird, status } = state;
+  // Trail one step behind and interpolate; motionless states draw as they are.
+  const lag = status === 'playing' ? 1 - alpha : 0;
+  renderer.draw({
+    pipes: state.pipes,
+    pipeOffset: PIPE_SPEED * lag,
+    birdX: bird.x,
+    birdY: bird.y + (prevBirdY - bird.y) * lag + idleBob(),
+    tilt: Math.max(-0.45, Math.min(1.1, bird.vy / 9)),
+    wing: bird.vy > 4 ? 1 : WING_CYCLE[Math.floor(steps / 5) % WING_CYCLE.length],
+    scroll: scroll - PIPE_SPEED * lag,
+  });
+}
+
+function frame(now) {
+  const alpha = stepper.advance(lastTime === null ? 0 : now - lastTime);
+  lastTime = now;
+  renderer.resize(); // catches devicePixelRatio changes between monitors
+  draw(alpha);
+  syncUi();
+  // Nothing moves after a crash, so stop rendering until the next input.
+  frameId = state.status === 'over' ? 0 : requestAnimationFrame(frame);
+}
+
+function start() {
+  if (frameId) return;
+  lastTime = null;
+  stepper.reset();
+  frameId = requestAnimationFrame(frame);
 }
 
 function onInput(event) {
   if (event.type === 'keydown') {
     if (event.code !== 'Space' && event.code !== 'ArrowUp') return;
     event.preventDefault();
+    if (event.repeat) return;
   }
   if (state.status === 'over') {
+    if (performance.now() - overAt < RESTART_DELAY_MS) return;
     reset(state);
+  } else {
+    state.bird.y += idleBob(); // take off from where the bird is shown
   }
+  if (state.status === 'ready') prevBirdY = state.bird.y;
   flap(state);
   syncUi();
+  start();
 }
 
 window.addEventListener('keydown', onInput);
-canvas.addEventListener('pointerdown', onInput);
-overlay.addEventListener('pointerdown', onInput);
+stage.addEventListener('pointerdown', onInput);
+new ResizeObserver(() => {
+  renderer.resize();
+  draw(1);
+}).observe(canvas);
 
-function loop() {
-  tick(state);
-  draw();
-  syncUi();
-  requestAnimationFrame(loop);
-}
-
+renderer.resize();
 syncUi();
-draw();
-requestAnimationFrame(loop);
+draw(1);
+start();
