@@ -1,0 +1,109 @@
+name: AI Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect diff
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          {
+            echo "### Files"
+            git diff --name-status "$BASE...$HEAD"
+            echo
+            echo "### Diff"
+            git diff --stat "$BASE...$HEAD"
+            echo
+            git diff "$BASE...$HEAD" | head -c 120000
+          } > /tmp/pr.diff.txt
+          echo "bytes=$(wc -c < /tmp/pr.diff.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: AI review comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const diff = fs.readFileSync('/tmp/pr.diff.txt', 'utf8');
+            const files = [...diff.matchAll(/^[AMD]\t(.+)$/gm)].map((m) => m[1]);
+            const hasTests = files.some((f) => /\.test\.[jt]s$/.test(f) || /test/.test(f));
+            const hasGame = files.some((f) => /game\.js$/.test(f) || /main\.js$/.test(f));
+            const findings = [];
+
+            if (!hasTests && hasGame) {
+              findings.push('- Game logic changed without an accompanying test file update.');
+            }
+            if (!files.some((f) => f.includes('.github/workflows/'))) {
+              // not required on every PR
+            }
+
+            // Lightweight static heuristics on the diff text
+            if (/eval\s*\(|new Function\s*\(/.test(diff)) {
+              findings.push('- Avoid `eval` / `new Function` in browser game code.');
+            }
+            if (/document\.write\s*\(/.test(diff)) {
+              findings.push('- Avoid `document.write`.');
+            }
+            if (/innerHTML\s*=/.test(diff)) {
+              findings.push('- Prefer `textContent` over `innerHTML` unless HTML is intentional and sanitized.');
+            }
+
+            const summary = findings.length
+              ? findings.join('\n')
+              : '- No heuristic issues found. CI should still be green before merge.';
+
+            const body = [
+              '## AI review',
+              '',
+              'Automated pass over the PR diff (heuristics + checklist).',
+              '',
+              '### Checklist',
+              `- Tests present/updated: ${hasTests ? 'yes' : 'check manually'}`,
+              `- Game sources touched: ${hasGame ? 'yes' : 'no'}`,
+              '',
+              '### Findings',
+              summary,
+              '',
+              '<sub>Posted by the AI Review workflow.</sub>',
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const marker = '<!-- ai-review-bot -->';
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            const payload = `${marker}\n${body}`;
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: payload,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: payload,
+              });
+            }
