@@ -22,3 +22,15 @@ Click / tap / Space / ↑ to flap. After game over, the same input restarts
 | `npm run build`| Production build      |
 | `npm run dev`  | Vite dev server       |
 | `npm run test:e2e` | Build, then check rendering in Chromium (run `npx playwright install chromium` once) |
+
+## Automated review
+
+Pull requests from this repository are reviewed by Claude
+([`ai-review.yml`](.github/workflows/ai-review.yml)). It posts inline comments
+and an evaluation with the criteria, verdict and merge risk. Draft and fork
+pull requests are skipped.
+
+It needs the [Claude GitHub App](https://github.com/apps/claude) and one Actions
+repository secret: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or
+`ANTHROPIC_API_KEY`. A pull request that changes `ai-review.yml` itself is not
+reviewed, although its check still passes.
