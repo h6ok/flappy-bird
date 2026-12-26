@@ -1,7 +1,6 @@
 import { PIPE_SPEED, createGame, flap, reset, tick } from './game.js';
 import { createRenderer } from './renderer.js';
 import { createStepper } from './stepper.js';
-import './style.css';
 
 /** Ignore input briefly after a crash so a late flap doesn't skip the result. */
 const RESTART_DELAY_MS = 350;

@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && playwright test"
   },
   "repository": {
     "type": "git",
@@ -23,6 +24,7 @@
   },
   "homepage": "https://github.com/h6ok/flappy-bird#readme",
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "jsdom": "^29.1.1",
     "vite": "^8.4.6",
     "vitest": "^4.1.12"
