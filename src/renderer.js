@@ -17,6 +17,16 @@ const GROUND_HEIGHT = HEIGHT - GROUND_Y;
 const BIRD_SPRITE = 44;
 const WING_ANGLES = [-0.5, 0, 0.5];
 
+/** Rounded rectangle path; ctx.roundRect is missing in older Safari. */
+function roundedRect(ctx, x, y, w, h, r) {
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 /** Rasterise `paint` (in game units) to an offscreen canvas. */
 function sprite(w, h, scale, paint) {
   const canvas = document.createElement('canvas');
@@ -39,8 +49,10 @@ function paintBackground(ctx) {
   ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
   for (const [x, y, s] of [[58, 92, 1], [238, 62, 0.8], [188, 178, 0.6]]) {
     ctx.beginPath();
-    ctx.roundRect(x - 32 * s, y, 64 * s, 16 * s, 8 * s);
+    roundedRect(ctx, x - 32 * s, y, 64 * s, 16 * s, 8 * s);
+    ctx.moveTo(x - 10 * s, y + 2 * s);
     ctx.arc(x - 10 * s, y + 2 * s, 13 * s, 0, Math.PI * 2);
+    ctx.moveTo(x + 10 * s, y + 4 * s);
     ctx.arc(x + 10 * s, y + 4 * s, 10 * s, 0, Math.PI * 2);
     ctx.fill();
   }
@@ -76,7 +88,7 @@ function paintPipe(ctx) {
 
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.roundRect(1, 1, PIPE_SPRITE_WIDTH - 2, LIP_HEIGHT - 2, 3);
+  roundedRect(ctx, 1, 1, PIPE_SPRITE_WIDTH - 2, LIP_HEIGHT - 2, 3);
   ctx.fill();
   ctx.stroke();
 }
@@ -118,7 +130,7 @@ function paintBird(ctx, wingAngle) {
     ctx.stroke();
   };
 
-  shape('#f58a2c', () => ctx.roundRect(7, 0, 10, 6, 3));
+  shape('#f58a2c', () => roundedRect(ctx, 7, 0, 10, 6, 3));
   shape('#ffd23f', () => ctx.ellipse(0, 0, r, r * 0.9, 0, 0, Math.PI * 2));
   ctx.fillStyle = '#fff1b8';
   ctx.beginPath();
@@ -135,8 +147,11 @@ function paintBird(ctx, wingAngle) {
   shape('#ffe88a', () => ctx.ellipse(-4, 0, 6.5, 4, 0, 0, Math.PI * 2));
 }
 
-/** @param {HTMLCanvasElement} canvas */
-export function createRenderer(canvas) {
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {() => void} onRestore called when lost art was rebuilt and needs a redraw
+ */
+export function createRenderer(canvas, onRestore) {
   const ctx = canvas.getContext('2d', { alpha: false });
   let scale = 0;
   let art;
@@ -165,7 +180,18 @@ export function createRenderer(canvas) {
         sprite(BIRD_SPRITE, BIRD_SPRITE, scale, (c) => paintBird(c, angle)),
       ),
     };
+    for (const s of [art.background, art.ground, art.topPipe, art.bottomPipe, ...art.birds]) {
+      s.canvas.addEventListener('contextrestored', restore);
+    }
   }
+
+  /** Browsers may drop canvas contents (GPU reset, sleep); repaint everything. */
+  function restore() {
+    art = undefined;
+    resize();
+    onRestore();
+  }
+  canvas.addEventListener('contextrestored', restore);
 
   /** Snap to a physical pixel so pipe and ground edges stay crisp. */
   const snap = (v) => Math.round(v * scale) / scale;

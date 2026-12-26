@@ -16,7 +16,7 @@ const overlayHint = document.querySelector('#overlay-hint');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = createGame();
-const renderer = createRenderer(canvas);
+const renderer = createRenderer(canvas, () => draw(1));
 const stepper = createStepper(step);
 
 let prevBirdY = state.bird.y;
@@ -113,6 +113,10 @@ function onInput(event) {
 
 window.addEventListener('keydown', onInput);
 stage.addEventListener('pointerdown', onInput);
+// Resume exactly where play stopped instead of catching up on hidden time.
+document.addEventListener('visibilitychange', () => {
+  lastTime = null;
+});
 new ResizeObserver(() => {
   renderer.resize();
   draw(1);
