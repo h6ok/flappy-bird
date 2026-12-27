@@ -124,8 +124,10 @@ test.describe('SKYLANCE interface', () => {
     await fly(page);
     await page.keyboard.press('KeyB');
     expect((await advance(page, 0.05)).bombs).toBe(2);
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
+    // Sent from inside the page: a busy machine would space real presses too far apart.
+    await page.evaluate(() => {
+      for (const type of ['keydown', 'keyup', 'keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowRight' }));
+    });
     expect((await advance(page, 0.05)).rolling).toBe(true);
   });
 
