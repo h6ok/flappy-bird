@@ -214,7 +214,7 @@ function batteryArmour(kit) {
 function stump(kit) {
   const rng = createRng(31);
   kit.at({ turn: [Math.PI / 2, 0, 0] }, () => crag(kit, [[-1.5, 0.55], [-1.0, 0.9], [-0.4, 0.95], [-0.15, 0.6], [-0.6, 0]], P.hulk, rng, { segments: 9, rough: 0.28, flat: 0.5 }));
-  kit.at({ move: [0, 0, -0.62] }, () => kit.lathe([[0, 0.62, P.iron], [-0.12, 0.44, P.cinder], [-0.26, 0.17, P.slit], [-0.14, 0, P.cinder]], { segments: 9 }));
+  kit.at({ move: [0, 0, -0.62] }, () => kit.lathe([[0, 0.62, P.iron], [-0.12, 0.44, P.cinder], [-0.26, 0.17, P.cinder], [-0.14, 0, P.cinder]], { segments: 9 }));
   for (let i = 0; i < 8; i++) {
     const a = rng() * TAU;
     kit.rod([Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.7], [Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0.1 + rng() * 0.6], 0.055, P.iron, 0.03, 5);
