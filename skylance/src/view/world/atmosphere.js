@@ -35,8 +35,8 @@ vec3 lowSky(vec3 horizon, vec3 dir) {
 /** Depth haze: crisp nearby, cool in the middle distance, exactly the low sky at the end. */
 vec3 inHaze(vec3 c, vec3 horizon, vec3 dir, float depth, float from, float to) {
   float t = clamp((depth - from) / (to - from), 0.0, 1.0);
-  vec3 air = lowSky(horizon, dir) * mix(vec3(0.6, 0.8, 1.06), vec3(1.0), smoothstep(0.15, 0.9, t));
-  return mix(c, air, t * (0.55 + t * (1.35 - 0.9 * t)));
+  vec3 air = lowSky(horizon, dir) * mix(vec3(0.5, 0.71, 1.0), vec3(1.0), smoothstep(0.3, 1.0, t));
+  return mix(c, air, t * (0.4 + t * (1.2 - 0.6 * t)));
 }
 #endif
 `;
@@ -72,7 +72,7 @@ function patchFog() {
 
 const COLORS = {
   // name: [clear morning, stormy dusk]
-  horizon: [0xe6bd98, 0x8c5a68],
+  horizon: [0xdfae86, 0x8c5a68],
   zenith: [0x1f66c4, 0x171a35],
   sun: [0xffe2b0, 0xff8a5a],
   key: [0xffdcae, 0xd9a0b0],
