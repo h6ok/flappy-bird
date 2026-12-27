@@ -1,6 +1,6 @@
 /** Surface of the craft: worn, panelled paint with decals, lamps and the in-flight effects. */
 import * as THREE from 'three';
-import { DECAL_COLUMNS, DECAL_ROWS, createDecalTexture, createPanelTextures } from './model/textures.js';
+import { DECAL_COLUMNS, DECAL_ROWS, decalTextureInSteps, panelTexturesInSteps } from './model/textures.js';
 
 /** Caps mirror-like glints of the sun: one such pixel would bloom over the whole screen. */
 export function limitGlints(shader) {
@@ -13,9 +13,9 @@ const after = (source, chunk, code) => source.replace(`#include <${chunk}>`, `#i
 
 /** Reads the vertex attributes written by `model/kit.js`. Yields wherever it may be interrupted. */
 export function* createHullMaterial() {
-  const { detail, normal } = yield* createPanelTextures();
+  const { detail, normal } = yield* panelTexturesInSteps();
   yield;
-  const decals = yield* createDecalTexture();
+  const decals = yield* decalTextureInSteps();
   yield;
   const uniforms = {
     uShipZ: { value: 0 },
