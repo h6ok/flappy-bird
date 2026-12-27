@@ -6,6 +6,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: {
+    // Only Chromium is needed locally; CI also runs firefox and webkit.
+    browserName: process.env.E2E_BROWSER ?? 'chromium',
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
   },
