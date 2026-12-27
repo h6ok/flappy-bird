@@ -17,3 +17,21 @@ export function* inPortions(count, size, work) {
     yield;
   }
 }
+
+/**
+ * For something made once and used by several: they all move the same work on,
+ * so whoever asks while it is half done finishes it instead of starting again.
+ * @param {() => Generator} start @returns {() => Generator} what each of them runs
+ */
+export function shared(start) {
+  let work = null;
+  let step = null;
+  return function* () {
+    work ??= start();
+    while (!step?.done) {
+      step = work.next();
+      if (!step.done) yield;
+    }
+    return step.value;
+  };
+}
