@@ -45,6 +45,12 @@ export default {
     record: '新記録', best: 'ベスト {score}', again: 'もう一度出撃', retry: '再挑戦', title: 'タイトルへ',
   },
 
+  next: {
+    top: '最高ランク達成', lost: 'ミッションを成功させればランクアップ',
+    hits: 'あと{value}機撃破でランク{rank}', accuracy: '命中率{value}%でランク{rank}', chain: '{value}連鎖でランク{rank}',
+    formations: '編隊撃破あと{value}つでランク{rank}', damage: '被ダメージ{value}以下でランク{rank}', most: '伸びしろは「{figure}」',
+  },
+
   hud: {
     score: 'スコア', hits: '撃破', chain: '連鎖 ×{count}', phase: 'フェーズ{phase}', bossHealth: 'ボスの耐久力', pause: 'ポーズ',
     lives: '残り{count}機', shield: 'シールド', low: '危険', boost: 'ブースト', recharging: '回復待ち', boosting: '加速中', braking: '減速中',

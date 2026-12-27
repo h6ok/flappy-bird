@@ -22,7 +22,7 @@
 .hud-score .score { font-size: 1.9rem; font-weight: 700; line-height: 1; letter-spacing: 0.02em; }
 .hud-score .score { transform-origin: left; }
 .score.bump { animation: bump 0.45s var(--pop); }
-@keyframes bump { 0%, 20% { transform: scale(1.14); color: #fff; } }
+@keyframes bump { 0%, 20% { transform: scale(1.1); color: #fff; } }
 .hud-score .hits { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.2rem; font-size: 1.05rem; line-height: 1.1; }
 .chain { margin-left: 0.4rem; color: var(--cyan); font-weight: 700; opacity: 0; transition: opacity 0.3s; }
 .chain.on { opacity: 1; animation: punch 0.28s var(--pop); }
@@ -222,17 +222,24 @@
 /* With thumbs on the lower corners, everything to read moves up. */
 #game[data-device="touch"] .hud-status { top: calc(var(--edge-top) + 5.06rem); bottom: auto; width: 13rem; gap: 0.3rem; }
 #game[data-device="touch"] .toasts { bottom: auto; top: calc(var(--edge-top) + 12.6rem); }
-#game[data-device="touch"] .radio { right: auto; left: 50%; bottom: var(--edge-bottom); width: 22rem; max-width: calc(100vw - 30rem); transform: translate(-50%, 0.8rem); }
-#game[data-device="touch"] .radio.on { transform: translateX(-50%); }
+#game[data-device="touch"] .radio { top: calc(var(--edge-top) + max(3.4rem, 52px)); bottom: auto; width: min(22rem, calc(50vw - var(--edge) - 8rem)); max-width: none; transform: translateY(-0.6rem); }
+#game[data-device="touch"] .radio.on { transform: none; }
 #game[data-device="touch"] .radio-face { width: 4.4rem; height: 4.4rem; }
 #game[data-device="touch"] .radio-text { font-size: 0.95rem; }
+
+@media (min-aspect-ratio: 4/5) {
+  /* On touch screens the hints take the place of the course line, and the radio waits below the mission card. */
+  #game[data-device="touch"] .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); }
+  #game[data-device="touch"] .hints.on ~ .hud-centre { opacity: 0; }
+  #game[data-device="touch"] .banner.intro.on ~ .radio { transform: translateY(6.4rem); }
+}
 
 /*
  * Upright, everything to read is one strip along the top: score, then the
  * meters side by side, course or boss, and the radio. The targets stay clear.
  */
 @media (max-aspect-ratio: 4/5) {
-  .hud-score { display: flex; align-items: baseline; gap: 0.8rem; height: 2.75rem; padding: 0.55rem 1.4rem 0 0.7rem; }
+  .hud-score { display: flex; align-items: baseline; gap: 1.15rem; height: 2.75rem; padding: 0.55rem 1.4rem 0 0.7rem; }
   .hud-score > .label { display: none; }
   .hud-score .score { font-size: 1.55rem; }
   .hud-score .hits { margin: 0; font-size: 0.95rem; }
@@ -274,7 +281,7 @@
  * so the read-outs shrink into the upper corners, the radio on the right.
  */
 @media (max-height: 500px) {
-  .hud-score { display: flex; align-items: baseline; gap: 0.7rem; height: 2.6rem; padding: 0.5rem 1.2rem 0 0.7rem; }
+  .hud-score { display: flex; align-items: baseline; gap: 1.15rem; height: 2.6rem; padding: 0.5rem 1.2rem 0 0.7rem; }
   .hud-score > .label { display: none; }
   .hud-score .score { font-size: 1.5rem; }
   .hud-score .hits { margin: 0; font-size: 0.95rem; }
@@ -303,9 +310,15 @@
   .banner.intro p:last-child { font-size: 0.85rem; }
   #game[data-device="touch"] .banner.intro.on ~ .radio { transform: translateY(2.4rem); }
   /* The hints take the place of the course line too. */
-  .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); padding: 0 0.8rem; line-height: 1.5; }
+  .hints, #game[data-device="touch"] .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); padding: 0 0.8rem; line-height: 1.5; }
   .hints.on ~ .hud-centre { opacity: 0; }
   .banner.alert h2 { font-size: 1.4rem; margin: 0; }
+  /* Shots may already fly: the warning takes only the place of the boss bar, between score and lives. */
+  .banner.warning { top: var(--edge-top); left: calc(var(--edge) + 14rem); right: calc(var(--edge) + 14rem); }
+  .banner.warning.on ~ .hud-centre { opacity: 0; }
+  .banner.warning h2 { margin-top: 0.15rem; font-size: 1.35rem; line-height: 1.1; }
+  .banner.warning p { margin: 0 0 0.15rem; font-size: 0.78rem; line-height: 1.2; white-space: nowrap; }
+  .banner.warning .stripes { height: 0.35rem; }
   .caution { margin: -0.8rem 0 0 -17.5rem; }
   .lefty .caution { margin-left: 3.5rem; }
 }

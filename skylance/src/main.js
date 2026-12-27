@@ -155,6 +155,8 @@ if (debug) {
   window.skylance = {
     state,
     start: (options) => startGame(state, options),
+    /** Where a point of the world shows, in CSS pixels. */
+    project: view.project,
     /** Simulate `seconds` with a fixed input, then draw one frame (or, without `draw`, only the interface). */
     advance(seconds, controls = {}, { draw = true } = {}) {
       const held = { ...input.read(), ...controls };

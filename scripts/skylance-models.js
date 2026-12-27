@@ -145,8 +145,13 @@ mkdirSync(out, { recursive: true });
 const site = await serveStatic(root, '/');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width, height } });
-page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
-page.on('console', (message) => message.type() === 'error' && console.error('CONSOLE', message.text()));
+// Broken shaders only show up in the console: report them and fail in the end.
+const report = (kind, text) => {
+  console.error(kind, text);
+  process.exitCode = 1;
+};
+page.on('pageerror', (error) => report('PAGE ERROR', error.message));
+page.on('console', (message) => message.type() === 'error' && report('CONSOLE', message.text()));
 // The game's page provides the import map; its scripts and styles stay out.
 await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
 await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
