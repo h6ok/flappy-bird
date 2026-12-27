@@ -1,6 +1,6 @@
 /** Everything that floats. */
 import * as THREE from 'three';
-import { assemble, box, column, pane, part, triangles } from '../shaping.js';
+import { assemble, box, column, flag, pane, part, triangles } from '../shaping.js';
 
 /** Hull parts from cross sections: pointed bow at +z, flat stern. */
 function hull(length, beam, height, stripe) {
@@ -51,7 +51,7 @@ export function sailBoat() {
     part(column(0.09, 0.14, 10.5, 6, 0, 0.6, 0.3), 0x8a6242), part(box(0.14, 0.14, 4.6, 0, 1.95, -2), 0x8a6242),
     ...sail(-4.4, 8, 0.2, 0xf28a5c, 0.8), ...sail(3.6, 6.4, 0.6, 0xffd9a0, 0.6),
     part(box(1.5, 0.8, 2.2, 0, 1.4, -1.8), 0xf4ead6), part(pane(1, 0.4, 0, 1.45, -0.68), 0x34506e),
-    part(triangles([0, 11, 0.3, 0, 10.4, 0.3, 0, 10.7, -1.3, 0, 11, 0.3, 0, 10.7, -1.3, 0, 10.4, 0.3]), 0xe2574c),
+    flag(1.8, 0.8, 0, 10.8, 0.3, 0xe2574c, Math.PI / 2),
   ], { shade: 0.6, cells: 30 });
 }
 
@@ -64,14 +64,20 @@ export function fishingBoat() {
     part(column(0.1, 0.15, 6, 6, 0, 1.2, 1.4), 0x8a6242),
     part(new THREE.CylinderGeometry(0.08, 0.1, 5.4, 5).rotateX(0.95).translate(0, 4.4, 3.4), 0x8a6242),
     part(box(1.4, 0.9, 1.4, 0.5, 1.7, 2.4), 0xe8a13c), part(box(1, 0.7, 1, -0.8, 1.6, 1.8), 0x4d7f9e),
-    part(new THREE.OctahedronGeometry(0.25).translate(0, 7.4, 1.4), 0xffe0a0, { glow: 2.4 }),
+    part(new THREE.OctahedronGeometry(0.25).translate(0, 7.4, 1.4), 0xffe0a0, { glow: 2.4 }), flag(1.6, 0.9, 0, 6.4, 1.4, 0xffc64a, Math.PI / 2),
   ];
   for (const side of [-1, 1]) for (const z of [-3.4, -0.6, 2]) parts.push(part(new THREE.TorusGeometry(0.34, 0.13, 5, 8).rotateY(Math.PI / 2).translate(side * 2.05, 1.1, z), 0x35455c));
   return assemble(parts, { shade: 0.6, cells: 30 });
 }
 
 /** Channel marker: float, caged mast, solar collar and lamp. */
-export function buoy(tone) {
+function buoy(tone, detail) {
+  if (!detail) {
+    return [
+      part(column(1.6, 1.3, 1, 6, 0, 0.2, 0), 0xfff2e0), part(column(0.35, 1.3, 3.2, 4, 0, 1.2, 0), tone),
+      part(new THREE.OctahedronGeometry(0.55).translate(0, 4.7, 0), tone, { glow: 2.6 }),
+    ];
+  }
   const parts = [
     part(column(1.5, 1.2, 0.7, 12, 0, 0.3, 0), 0xfff2e0), part(column(1.62, 1.62, 0.28, 12, 0, 0.1, 0), 0x35455c), part(column(1.25, 1.5, 0.35, 12, 0, 1, 0), tone),
     part(column(0.22, 0.3, 3.3, 6, 0, 1.2, 0), 0x55657e), part(column(0.8, 0.8, 0.12, 8, 0, 3.1, 0), 0x55657e),
@@ -83,5 +89,12 @@ export function buoy(tone) {
     parts.push(part(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 4).rotateZ(0.24).translate(0.85, 2.3, 0).rotateY(angle), tone));
     parts.push(part(box(0.06, 0.9, 0.7).rotateZ(-0.5).translate(0.62, 3.6, 0).rotateY(angle), 0x2c4a7a));
   }
-  return assemble(parts, { shade: 0.6, cells: 24 });
+  return parts;
+}
+
+/** Both markers of the channel, red to the left and green to the right of the rail. */
+export function buoyPair(detail) {
+  const place = (parts, x) => parts.map((p) => p.scale(0.62, 0.62, 0.62).translate(x, 0, 0));
+  // Too far apart to shade each other, and too small for one voxel grid.
+  return assemble([...place(buoy(0xff5a3c, detail), -22), ...place(buoy(0x3fe0a0, detail), 22)], { shade: 0 });
 }
