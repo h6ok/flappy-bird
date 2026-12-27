@@ -87,7 +87,8 @@
 .toast .icon { color: var(--cyan); font-size: 1.15rem; }
 
 /* Radio */
-.radio { --who: var(--cyan); position: absolute; right: var(--edge); bottom: var(--edge-bottom); width: 24rem; max-width: 44vw; display: flex; align-items: stretch; background: var(--glass); border-bottom: 3px solid var(--who); clip-path: polygon(0 0, calc(100% - 1rem) 0, 100% 1rem, 100% 100%, 0 100%); opacity: 0; visibility: hidden; transform: translateY(0.8rem); transition: opacity 0.2s, transform 0.2s var(--pop), visibility 0s 0.2s; text-shadow: none; }
+/* As wide as it can be without lying on the craft when that flies low on the right. */
+.radio { --who: var(--cyan); position: absolute; right: var(--edge); bottom: var(--edge-bottom); width: clamp(18rem, 50vw - var(--edge) - 16.4rem, 24rem); display: flex; align-items: stretch; background: var(--glass); border-bottom: 3px solid var(--who); clip-path: polygon(0 0, calc(100% - 1rem) 0, 100% 1rem, 100% 100%, 0 100%); opacity: 0; visibility: hidden; transform: translateY(0.8rem); transition: opacity 0.2s, transform 0.2s var(--pop), visibility 0s 0.2s; text-shadow: none; }
 .radio.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .radio[data-speaker="tobi"] { --who: #ffd166; }
 .radio[data-speaker="quill"] { --who: #a5e6b4; }
@@ -170,7 +171,7 @@
 .banner.intro, .banner.alert { padding: 0.9rem 1rem 1rem; background: linear-gradient(90deg, transparent, var(--glass) 28% 72%, transparent); }
 /* The mission card takes the place of the course line, well above the aim point. */
 .banner.intro { top: var(--edge-top); }
-.banner.intro:is(.on, .leaving) ~ .hud-centre { opacity: 0; }
+.banner:is(.intro, .warning):is(.on, .leaving) ~ .hud-centre { opacity: 0; }
 .hud-centre { transition: opacity 0.35s; }
 .banner.intro::before, .banner.intro::after { content: ""; position: absolute; left: 20%; right: 20%; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); animation: open 0.7s var(--pop); }
 .banner.intro::before { top: 0; }
@@ -181,16 +182,19 @@
 .banner.alert .label { color: #ffd0bb; }
 @keyframes open { from { transform: scaleX(0); } }
 @keyframes track { from { opacity: 0; transform: scaleX(1.25); } }
-.banner.warning { background: rgb(42 10 2 / 0.86); }
-.banner.warning h2 { margin-top: 0.7rem; font-size: clamp(2.8rem, 9vw, 5.4rem); letter-spacing: 0.14em; color: var(--warm); text-transform: uppercase; font-style: italic; animation: glow 0.6s 5; }
-.banner.warning p { margin: 0.2rem 0 0.8rem; font-size: 1.15rem; }
+/* Shots may already fly: the warning takes the place of the course line, between score and lives. The edge of the whole screen burns with it. */
+.banner.warning { --tip: 1.6rem; top: var(--edge-top); left: calc(var(--edge) + 13.5rem); right: calc(var(--edge) + 13.5rem); }
+.banner.warning::before { content: ""; position: fixed; z-index: -1; inset: 0; box-shadow: inset 0 0 5rem rgb(255 84 30 / 0.6), inset 0 0 0 3px var(--warm); animation: glow 0.6s 5; }
+.banner.warning::after { content: ""; position: absolute; z-index: -1; inset: 0; background: rgb(42 10 2 / 0.86); clip-path: polygon(var(--tip) 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, var(--tip) 100%, 0 50%); animation: open 0.3s var(--pop); }
+.banner.warning h2 { margin-top: 0.15rem; font-size: min(6.8dvh, 4.5rem, (100vw - 29rem) / 7); line-height: 1.05; letter-spacing: 0.14em; color: var(--warm); text-transform: uppercase; font-style: italic; animation: track 0.35s var(--pop), glow 0.6s 5; }
+.banner.warning p { margin: 0 0 0.3rem; font-size: 1.1rem; line-height: 1.25; }
 @keyframes glow { 50% { opacity: 0.7; } }
-.stripes { height: 0.8rem; overflow: hidden; }
+.stripes { height: 0.6rem; margin: 0 var(--tip); overflow: hidden; }
 .stripes::before { content: ""; display: block; height: 100%; margin: 0 -4rem; background: repeating-linear-gradient(120deg, var(--warm) 0 1.4rem, #2a0d02 1.4rem 2.8rem); animation: march 0.9s linear infinite; }
 .stripes:last-child::before { animation-direction: reverse; }
 @keyframes march { to { transform: translateX(3.233rem); } }
 
-.hints { position: absolute; left: 50%; top: calc(var(--edge-top) + 3.7rem); width: max-content; max-width: 66vw; text-wrap: balance; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
+.hints { position: absolute; left: 50%; top: calc(var(--edge-top) + 3.7rem); width: max-content; max-width: max(24rem, min(66vw, 100vw - 2 * var(--edge) - 27rem)); text-wrap: balance; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
 .hints span { display: inline-block; margin: 0 0.3rem; white-space: nowrap; }
 .hints.on { opacity: 1; }
 /* The hints wait until the mission card has gone. */
@@ -232,6 +236,11 @@
   #game[data-device="touch"] .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); }
   #game[data-device="touch"] .hints.on ~ .hud-centre { opacity: 0; }
   #game[data-device="touch"] .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(6.4rem); }
+  /* The radio is up there as well: a slim warning stays above it. */
+  :where(#game[data-device="touch"]) .banner.warning { --tip: 0.9rem; }
+  :where(#game[data-device="touch"]) .banner.warning h2 { font-size: 1.45rem; margin-top: 0.1rem; }
+  :where(#game[data-device="touch"]) .banner.warning p { margin-bottom: 0.1rem; font-size: 0.85rem; line-height: 1.15; white-space: nowrap; }
+  :where(#game[data-device="touch"]) .banner.warning .stripes { height: 0.35rem; }
 }
 
 /*
@@ -270,6 +279,11 @@
   #game .radio-text { min-height: 2.5em; font-size: 0.9rem; }
   .toasts, #game[data-device="touch"] .toasts { top: calc(var(--edge-top) + 13rem); bottom: auto; }
   .banner { top: 32%; }
+  /* One row right across, in the gap between the meters and the radio. */
+  .banner.warning { --tip: 0rem; top: calc(var(--edge-top) + 5.9rem); left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 0.8rem; }
+  .banner.warning h2 { margin: 0; font-size: 1.5rem; line-height: 1.9rem; }
+  .banner.warning p { margin: 0; max-width: 11.5rem; font-size: 0.75rem; line-height: 0.95rem; text-align: left; text-wrap: balance; }
+  .banner.warning .stripes { flex: 0 0 100%; height: 0.3rem; }
   .banner.intro { top: calc(var(--edge-top) + 5.9rem); padding: 0.3rem 1rem 0.35rem; }
   .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2.1rem; }
   .banner.intro .label { font-size: 0.85rem; }
@@ -313,10 +327,8 @@
   .hints, #game[data-device="touch"] .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); padding: 0 0.8rem; line-height: 1.5; }
   .hints.on ~ .hud-centre { opacity: 0; }
   .banner.alert h2 { font-size: 1.4rem; margin: 0; }
-  /* Shots may already fly: the warning takes only the place of the boss bar, between score and lives. */
-  .banner.warning { top: var(--edge-top); left: calc(var(--edge) + 14rem); right: calc(var(--edge) + 14rem); }
-  .banner.warning.on ~ .hud-centre { opacity: 0; }
-  .banner.warning h2 { margin-top: 0.15rem; font-size: 1.35rem; line-height: 1.1; }
+  .banner.warning { --tip: 0.9rem; left: calc(var(--edge) + 15.2rem); right: calc(var(--edge) + 15.2rem); }
+  .banner.warning h2 { margin-top: 0.05rem; font-size: 1.35rem; line-height: 1.1; }
   .banner.warning p { margin: 0 0 0.15rem; font-size: 0.78rem; line-height: 1.2; white-space: nowrap; }
   .banner.warning .stripes { height: 0.35rem; }
   .caution { margin: -0.8rem 0 0 -17.5rem; }
@@ -325,4 +337,5 @@
 /* The smallest phones on their side: two lines of hints between score and lives, also in a wide font. */
 @media (max-height: 500px) and (max-width: 700px) {
   .hints, #game[data-device="touch"] .hints { max-width: calc(100vw - 2 * var(--edge) - 27rem); padding: 0 0.4rem; font-size: 0.75rem; line-height: 1.7; }
+  .banner.warning { right: calc(var(--edge) + 8.9rem); }
 }
