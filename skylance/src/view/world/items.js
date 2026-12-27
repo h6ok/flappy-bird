@@ -66,8 +66,8 @@ export function createItems(scene, materials) {
   });
   return {
     samples: [create({ type: 'ring' })],
-    /** Work to spread over the title screen. */
-    steps: Object.values(kinds).map(({ model }) => model),
+    /** Work to spread over the title screen: each builds a sample. */
+    steps: Object.keys(kinds).filter((type) => type !== 'ring').map((type) => () => create({ type })),
     update(state, time) {
       for (const { halo } of Object.values(kinds)) halo.uniforms.uTime.value = time;
       pool.sync(state.items, time);

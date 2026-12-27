@@ -3,10 +3,17 @@ import * as THREE from 'three';
 import { createCameraRig } from './camera.js';
 import { createEffects } from './effects.js';
 import { createEnemyViews } from './enemies.js';
+import { MODELS } from './enemies/models/index.js';
 import { createShip } from './ship.js';
 import { createWorld } from './world.js';
 import { createPost } from './world/post.js';
 import { LEVELS, createQuality } from './world/quality.js';
+import { createWarmUp } from './world/warmup.js';
+
+/** Milliseconds of start-up work per frame, so that the menu answers meanwhile. */
+const SETUP_BUDGET = 12;
+/** What the start-up yields to have a frame painted; otherwise it goes on while there is time. */
+const FRAME = 'frame';
 
 export function createRenderer(canvas) {
   // The composer's target is multisampled; the canvas itself needs neither that nor depth.
@@ -24,12 +31,15 @@ export function createRenderer(canvas) {
     mesh.receiveShadow = true;
   }));
   const rig = createCameraRig(camera);
-  const parts = [world, createShip(scene), createEnemyViews(scene), createEffects(scene), rig];
+  const parts = [world]; // the others join during the start-up
   const post = createPost(renderer, scene, camera);
+  const warmUp = createWarmUp(scene);
 
   // Tools and tests need the same picture every time.
   const query = new URLSearchParams(location.search);
   const debug = query.has('debug');
+  // Asking for shader errors makes the page wait for the GPU process; tests and tools still do.
+  renderer.debug.checkShaderErrors = debug;
   // `?debug&quality=4` starts at a cheaper level, for tests that only look at the interface.
   const quality = createQuality({ onChange: resize, start: debug ? Number(query.get('quality')) : 0 });
   const gl = renderer.getContext();
@@ -63,28 +73,48 @@ export function createRenderer(canvas) {
    * coast fades in behind it as soon as its shaders are ready.
    */
   const setup = (function* prepare() {
-    yield; // first of all, let the page paint
+    yield FRAME; // first of all, let the page paint
+    parts.push(createShip(scene));
+    yield;
+    // Each is built once, on first use; asking here spreads the work.
+    for (const model of Object.values(MODELS)) {
+      model();
+      yield;
+    }
+    parts.push(createEnemyViews(scene));
+    yield;
+    parts.push(createEffects(scene), rig);
     yield* world.prepare();
     yield;
     post.compile();
     // Browsers that compile in parallel say when they are done; the others just wait at the first draw.
-    for (let frames = 0; frames < 240 && !renderer.info.programs.every((program) => program.isReady()); frames += 1) yield;
+    for (let frames = 0; frames < 240 && !renderer.info.programs.every((program) => program.isReady()); frames += 1) yield FRAME;
   })();
   let ready = false;
+  const missed = []; // events from before the view was ready
   let settled = false; // still building models: frame times say nothing about rendering
   function prepare(state) {
     const all = debug || state.status !== 'title';
-    do ready = setup.next().done; while (all && !ready);
-    if (ready) canvas.style.opacity = 1;
+    const end = performance.now() + SETUP_BUDGET;
+    let now;
+    do {
+      now = setup.next();
+      ready = now.done;
+    } while (!ready && (all || (now.value !== FRAME && performance.now() < end)));
+    if (!ready) return;
+    canvas.style.opacity = 1;
+    for (const event of missed.splice(0)) for (const part of parts) part.onEvent(event);
     if (debug) world.work(Infinity);
   }
   if (!debug) Object.assign(canvas.style, { opacity: 0, transition: 'opacity 0.5s' });
   if (debug) canvas.renderInfo = renderer.info;
 
+  const draw = () => post.render(world.look);
   const point = new THREE.Vector3();
   return {
     onEvent(event) {
-      for (const part of parts) part.onEvent(event);
+      if (!ready) missed.push(event);
+      else for (const part of parts) part.onEvent(event);
     },
     render(state, dt, time) {
       if (!ready) prepare(state);
@@ -94,11 +124,12 @@ export function createRenderer(canvas) {
       lastFrame = now;
       for (const part of parts) part.update(state, dt, time);
       renderer.info.reset();
-      post.render(world.look);
+      warmUp.during(draw, debug ? Infinity : 1);
       // Reading a pixel waits for the frame. Without it a script that steps the
       // game quickly queues frames, and whatever draws next has to wait for them.
       if (debug) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       settled = world.work(4);
+      if (settled) warmUp.start();
     },
     /** Move only the camera, for scripts that need `project` but no picture. */
     follow(state, dt, time) {
