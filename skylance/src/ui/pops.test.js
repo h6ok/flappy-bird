@@ -29,6 +29,26 @@ describe('popups', () => {
     });
   });
 
+  it('keeps clear of panels, also while it rises', () => {
+    const status = { left: 10, right: 280, top: 500, bottom: 590 };
+    const radio = { left: 0, right: 400, top: 60, bottom: 150 };
+    const boxes = [box(100, 540), box(90, 545), box(200, 120), box(210, 170), box(500, 540)];
+    stackPops(boxes, [status, radio], { left: 0, right: 600, bottom: 592 });
+    for (const b of boxes.slice(0, 4)) for (const panel of [status, radio]) {
+      expect(upper(b) - b.height * 1.9 >= panel.bottom || upper(b) + b.height <= panel.top).toBe(true);
+    }
+    expect(boxes[4].lift).toBe(0); // beside them nothing is in the way
+    boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(overlap(a, b)).toBe(false)));
+  });
+
+  it('goes aside when a whole column is taken', () => {
+    const column = { left: 100, right: 300, top: 0, bottom: 600 };
+    const boxes = [box(200, 300), box(210, 300)];
+    stackPops(boxes, [column], { left: 0, right: 900, bottom: 600 });
+    for (const b of boxes) expect(b.x + b.aside - b.width / 2).toBeGreaterThanOrEqual(300);
+    expect(overlap(...boxes.map((b) => ({ ...b, x: b.x + b.aside })))).toBe(false);
+  });
+
   it('keeps the lift when the neighbour is gone', () => {
     const boxes = [box(200, 200), box(200, 200)];
     stackPops(boxes);

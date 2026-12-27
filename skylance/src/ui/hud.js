@@ -28,6 +28,9 @@ const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
 /** A crescent beside the ship on the side a shot comes from: dark casing, warm body, bright core. */
 const ARC = '<svg viewBox="0 -50 40 100"><path class="under" d="M8-40Q30 0 8 40"/><path d="M8-40Q30 0 8 40"/><path class="core" d="M11-32Q28 0 11 32"/></svg>';
 
+const PANELS = '.hud-score, .hud-centre, .hud-lives, .hud-pause, .hud-status, .toast, .radio.on, .hints.on, .banner.on, .pad';
+const PANELS_EVERY = 0.12; // seconds
+
 const TEMPLATE = `
   <div class="vignette" data-id="vignette"></div>
   <div class="hud-score">
@@ -118,6 +121,16 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     root.classList.toggle('up', device === 'touch' || size.width / 2 - size.inset - size.height * 0.41 < 18 * rem);
   }
 
+  // What popups keep clear of. Reading it takes a layout, so only now and then, and only while there are popups.
+  let panels = [];
+  let panelsAge = 0;
+  function measurePanels() {
+    panelsAge = 0;
+    const { left, top } = root.getBoundingClientRect();
+    panels = [...root.parentElement.querySelectorAll(PANELS)].map((panel) => panel.getBoundingClientRect()).filter((box) => box.width)
+      .map((box) => ({ left: box.left - left, right: box.right - left, top: box.top - top, bottom: box.bottom - top }));
+  }
+
   const shown = new Map();
   const put = (id, value, write) => {
     if (shown.get(id) === value) return;
@@ -161,6 +174,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     element.className = `pop ${className}`;
     element.innerHTML = `<span>${html}</span>`;
     element.style.visibility = 'hidden'; // until it has a place
+    panelsAge = PANELS_EVERY; // layout is read here anyway
     el.pops.append(element);
     const { offsetWidth, offsetHeight, offsetTop } = element.firstElementChild;
     const box = { width: offsetWidth, height: offsetHeight, top: offsetTop, lift: 0 };
@@ -436,17 +450,26 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       const placed = [];
       for (const { element, point, box } of timed) {
         if (!point) continue;
-        const at = project(point);
-        if (!at.visible) continue;
+        let at = project(point);
+        if (!at.visible || at.x < 0 || at.x > width || at.y < 0 || at.y > height) {
+          // Behind or beside the craft: it stays where it was last seen, or appears next to the craft.
+          const ship = project(p);
+          at = box.seen ?? { x: ship.x + (point.x < p.x ? -0.16 : 0.16) * width, y: ship.y - 0.1 * height };
+        }
+        box.seen = at;
         const half = box.width / 2 + size.inset;
         box.x = Math.min(width - half, Math.max(half, at.x));
         box.y = Math.min(height - 60, Math.max(90, at.y));
         placed.push({ element, box });
       }
-      stackPops(placed.map(({ box }) => box));
+      if (placed.length) {
+        panelsAge += dt;
+        if (panelsAge >= PANELS_EVERY) measurePanels();
+        stackPops(placed.map(({ box }) => box), panels, { left: size.inset, right: width - size.inset, bottom: height - 8 });
+      }
       for (const { element, box } of placed) {
         element.style.visibility = '';
-        element.style.transform = `translate(${box.x.toFixed(1)}px, ${(box.y - box.lift).toFixed(1)}px)`;
+        element.style.transform = `translate(${(box.x + box.aside).toFixed(1)}px, ${(box.y - box.lift).toFixed(1)}px)`;
       }
     },
   };

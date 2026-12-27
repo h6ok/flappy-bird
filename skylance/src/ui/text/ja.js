@@ -1,11 +1,12 @@
 /** 日本語テキスト。キーは en.js と同じ。 */
 export default {
   tagline: '紺碧の海岸を駆けるレールシューター',
-  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁' },
+  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷' },
   campaign: {
     title: '海岸の海図', places: '行き先', stage: 'ステージ{number}', fly: '出撃する', story: 'ストーリー', back: 'タイトルへ', noRank: '未出撃',
     unknown: '未知の海域', locked: '「{stage}」をクリアすると進めます。', uncharted: 'この先は、まだ誰も海図にしていない。',
-    status: { open: '{name}', cleared: '{name}、クリア済み', locked: '{name}、未開放', uncharted: '未知の海域' },
+    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。' },
+    status: { open: '{name}', cleared: '{name}、クリア済み', locked: '{name}、未開放', uncharted: '未知の海域', announced: '{name}、まだ行けません' },
   },
   briefing: {
     label: 'ブリーフィング', launch: '発進', chart: '海図に戻る',
@@ -102,6 +103,7 @@ export default {
   boss: {
     warden: 'ウォーデン', wardenTitle: '海に沈んだ灯台要塞',
     undertow: 'アンダートウ', undertowTitle: '珊瑚礁の大海蛇',
+    wrecker: 'レッカー', wreckerTitle: '船の墓場の大ヤドカリ',
     harrow: 'ハロウ', harrowTitle: '重迎撃機',
   },
   speaker: {
@@ -147,6 +149,25 @@ export default {
     'The lantern sweeps the marked zone. Stay out of it.': '印の範囲を灯火がなぎ払うわ。中に入らないで。',
     'DARK. ALL HANDS TO THE HEART.': '消灯。全力ヲ心臓ヘ。',
     'There is its heart! Hit the glowy bit!': '心臓が見えた！光ってるところを撃て！',
+    'Reef ahead, Lancer. The water is glowing. Is that normal?': '前方に珊瑚礁よ。海が光ってる……これって普通なの？',
+    'They fly! The fish fly! Nobody told me the fish fly!': '飛んだ！ 魚が飛んでる！ 魚が飛ぶなんて聞いてないぞ！',
+    'Jellies. One spark, and the whole curtain sings.': 'クラゲだ。一匹に火花が散れば、群れごと鳴りだすぞ。',
+    'That crab holds a door. Charge up and knock!': 'あのカニ、扉を盾にしてる！ チャージしてノックしてやれ！',
+    'Fins in the water, both sides. Watch where they aim.': '左右の海面に背びれ。狙ってくる場所をよく見て。',
+    'Hoops of the old reef patrol. I hung the third one myself.': '昔の珊瑚礁警備隊の輪だ。三つめは、わしが吊るした。',
+    'Lancer... your shadow just overtook you.': 'ランサー……今、あなたの影が、あなたを追い越していったわ。',
+    'Clouds do that. Right? Quill? Clouds do that?': '雲の影だろ？ なあ？ クイル？ 雲だよな？',
+    'One of those wrecks is walking!': '沈没船がひとつ、歩いてる！',
+    'It is coming straight at you! Change sides!': 'まっすぐ突っ込んでくる！ 反対側へ移って！',
+    'It dropped a claw! It has a spare!': 'ハサミがひとつ落ちた！ まだもう一本あるぞ！',
+    'Both claws. Now the soft part, in the doorway.': 'ハサミは両方とも落ちた。次は戸口の奥、やわらかいところだ。',
+    'It left the ship behind. Finders keepers!': '船を置いて逃げたぞ！ 拾ったもん勝ちだな！',
+    'It has had enough. Let it dig.': 'もう懲りただろう。砂にもぐらせてやれ。',
+    'The lamps were not for ships. They kept something asleep.': 'あの灯は、船のためじゃない。何かを眠らせていたんだ。',
+    'And we just switched them off. Great. Good job, us.': 'で、俺たちがそれを消しちまった、と。最高だな。よくやったよ、俺たち。',
+    'It went quiet. All of it. At once.': '静かになった……。何もかも、いっせいに。',
+    'They are not attacking. They are running!': '襲ってきてるんじゃない。逃げてるんだ！',
+    'Keep your voices down. It listens.': '声を落とせ。あいつは、聞いている。',
     'One lantern out! It felt that!': '灯がひとつ消えた！ 効いてるぞ！',
     'The ring is closing! Stay in the marked gap!': '輪が縮まってくる！ 印のすき間から出ないで！',
     'It is charging! Take the other side!': '突っ込んでくる！ 反対側へ逃げて！',

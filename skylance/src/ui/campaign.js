@@ -4,7 +4,7 @@
  */
 import { chart, emblem, spot } from './chart.js';
 import { t } from './i18n.js';
-import { PLACES, placeNumber, placeStatus } from './places.js';
+import { PLACES, isAnnounced, placeNumber, placeStatus } from './places.js';
 import { DIFFICULTIES, bestRun, isCleared, settings, wasSeen } from './settings.js';
 import { scenesOf } from './story/index.js';
 
@@ -28,14 +28,16 @@ export function showPlace(root, id) {
     const cleared = status === 'open' && isCleared(place.dataset.place);
     place.dataset.status = cleared ? 'cleared' : status;
     place.setAttribute('aria-pressed', place.dataset.place === id);
-    place.setAttribute('aria-label', t(`campaign.status.${place.dataset.status}`, { name: status === 'uncharted' ? '' : t(`stage.${place.dataset.place}`) }));
+    const announced = isAnnounced(place.dataset.place);
+    place.classList.toggle('announced', announced);
+    place.setAttribute('aria-label', t(`campaign.status.${announced ? 'announced' : place.dataset.status}`, { name: status === 'uncharted' && !announced ? '' : t(`stage.${place.dataset.place}`) }));
   }
   const status = placeStatus(id);
   const before = PLACES[placeNumber(id) - 2]?.id;
   find('.place-card').dataset.status = status;
   find('.place-number').textContent = t('campaign.stage', { number: placeNumber(id) });
-  find('.place-name').textContent = status === 'uncharted' ? t('campaign.unknown') : t(`stage.${id}`);
-  find('.place-text').textContent = { open: () => t(`objective.${id}`), locked: () => t('campaign.locked', { stage: t(`stage.${before}`) }), uncharted: () => t('campaign.uncharted') }[status]();
+  find('.place-name').textContent = status === 'uncharted' && !isAnnounced(id) ? t('campaign.unknown') : t(`stage.${id}`);
+  find('.place-text').textContent = { open: () => t(`objective.${id}`), locked: () => t('campaign.locked', { stage: t(`stage.${before}`) }), uncharted: () => t(isAnnounced(id) ? `campaign.announced.${id}` : 'campaign.uncharted') }[status]();
   find('.medals').innerHTML = status === 'open' ? DIFFICULTIES.map((difficulty) => {
     const { rank, score } = bestRun(id, difficulty);
     return `<li data-rank="${rank ?? ''}" class="${difficulty === settings.difficulty ? 'chosen' : ''}"><span>${t(`difficulty.${difficulty}`)}</span><b aria-label="${rank ? t('menu.rank', { rank }) : t('campaign.noRank')}">${rank ?? '–'}</b><small>${rank ? score.toLocaleString('en') : t('campaign.noRank')}</small></li>`;
