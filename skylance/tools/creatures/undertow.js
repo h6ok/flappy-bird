@@ -72,6 +72,8 @@ export default function sculpt(fine = 1) {
     mirrored(limb([1.95, 2.3, 6.2], [3.85, 3.4, 1.4], 0.66, 0.85)),
     mirrored(limb([3.75, 3.5, 1.2], [4.3, 3.9, -2.6], 0.6, 0.2)),
     limb([0, 1.9, 6.5], [0, 4.2, -3.5], 0.3, 0.75),
+    // Folds of skin round the eye: from the outer corner along the lower lid to the nose.
+    mirrored(chain([[3.3, 1.9, 3.5, 0.5], [3.05, 0.85, 4.3, 0.45], [2.35, 0.5, 5.7, 0.36], [1.5, 0.75, 6.7, 0.3]], 0.3)),
   );
   const jawBody = blend(
     0.9,
@@ -84,10 +86,10 @@ export default function sculpt(fine = 1) {
   // A wedge that opens towards the lips and runs back far behind the eyes.
   const gape = (x, y, z) => Math.max(Math.abs(y - lipLine(x, z)) - 0.1 - 0.5 * smoothstep(0.4, 9, z), -2.4 - z);
   const gullet = wide(chain([[0, -1.4, 10, 0.55], [0, -1.5, 5, 1.2], [0, -1.4, 0.5, 1.6], [0, -1.1, -3.4, 1.15]], 0.8), 0.85);
-  const EYE = [2.12, 1.4, 5.0];
-  const EYELET = [1.62, 0.52, 8.0];
-  const sockets = mirrored(blend(0.5, ball(EYE[0] + 0.45, EYE[1], EYE[2] + 0.2, 1.02), egg(3.0, 1.1, 3.6, 0.6, 0.5, 1.2)));
-  const small = mirrored(ball(EYELET[0] + 0.25, EYELET[1], EYELET[2], 0.56));
+  const EYE = [1.86, 1.36, 4.9];
+  const EYELET = [1.4, 0.44, 7.9];
+  const sockets = mirrored(blend(0.5, egg(EYE[0] + 0.55, EYE[1] - 0.05, EYE[2] + 0.4, 0.95, 0.5, 0.85), egg(2.9, 1.0, 3.7, 0.5, 0.2, 1.0)));
+  const small = mirrored(egg(EYELET[0] + 0.32, EYELET[1], EYELET[2] + 0.1, 0.55, 0.32, 0.62));
   const nostrils = mirrored(limb([0.42, 0.62, 13.0], [0.72, 0.95, 11.6], 0.14, 0.24));
   // Old wounds: three furrows across the face, one through the lip, and sunken cheeks.
   const scars = blend(
@@ -133,7 +135,7 @@ export default function sculpt(fine = 1) {
       // Scar tissue stays pale; the eyes lie in black pits.
       color = mixed(color, PALLID, smoothstep(0.22, 0.02, scars(x, y, z)) * 0.55);
       const eye = Math.min(Math.hypot(Math.abs(x) - EYE[0], y - EYE[1], z - EYE[2]) - 0.7, Math.hypot(Math.abs(x) - EYELET[0], y - EYELET[1], z - EYELET[2]) - 0.35);
-      color = mixed(color, INK, smoothstep(1.3, 0.4, eye));
+      color = mixed(color, INK, smoothstep(1.25, 0.55, eye));
       color = mixed(color, GUM, smoothstep(0.35, 0.05, Math.abs(gape(x, y, z))) * 0.75);
       color = mixed(color, mixed(GUM, CLOT, 0.55), inside);
       const deep = inside * smoothstep(3.5, -2, z);
@@ -147,7 +149,7 @@ export default function sculpt(fine = 1) {
     s.flesh({
       field, size: size / fine, reach: 0.8, min, max,
       skin: () => [[bone, 1]],
-      paint: ([x, y, z]) => ({ color: mixed([0.5, 0.012, 0.17], [0.7, 0.04, 0.3], smoothstep(0.1, 0.6, noise(x * 1.4, y * 1.4, z * 1.4))), glow: 0.9, kind: KIND.ORGAN }),
+      paint: ([x, y, z]) => ({ color: mixed([0.34, 0.004, 0.1], [0.6, 0.02, 0.22], smoothstep(0.1, 0.6, noise(x * 1.4, y * 1.4, z * 1.4))), glow: 0.9, kind: KIND.ORGAN }),
     });
   }
   // Light wells up in the throat: a sac behind the tongue that swells before a breath.
@@ -243,16 +245,16 @@ export default function sculpt(fine = 1) {
   /* ---------- eyes ---------- */
   for (const side of [-1, 1]) {
     const S = side < 0 ? 'Left' : 'Right';
-    for (const [name, at, radius, yaw] of [['eye', [side * EYE[0], EYE[1], EYE[2]], 0.98, 0.62], ['eyelet', [side * EYELET[0], EYELET[1], EYELET[2]], 0.5, 0.6]]) {
+    for (const [name, at, radius, yaw] of [['eye', [side * EYE[0], EYE[1], EYE[2]], 0.8, 0.62], ['eyelet', [side * EYELET[0], EYELET[1], EYELET[2]], 0.4, 0.6]]) {
       s.bone(name + S, at, 'head', 'eyes');
-      s.eye({ at, radius, look: [side * Math.sin(yaw), 0.05, Math.cos(yaw)], on: name + S, color: [0.95, 0.85, 0.28], glow: 1, detail: grid(name === 'eye' ? 14 : 9) });
+      s.eye({ at, radius, look: [side * Math.sin(yaw), 0.05, Math.cos(yaw)], on: name + S, color: [0.62, 0.86, 0.1], glow: 1, detail: grid(name === 'eye' ? 14 : 9) });
       for (const [lid, way] of [['Up', 1], ['Low', -1]]) {
         const bone = s.bone(`${name}Lid${lid}${S}`, at, 'head');
         const out = side * yaw;
         s.sheet({
           rows: grid(6), columns: grid(16), flip: way < 0,
           at: (u, v) => {
-            const a = lerp(way > 0 ? 0.42 : 0.55, 2.1, u) * way;
+            const a = lerp(way > 0 ? 0.24 : 0.5, 2.1, u) * way;
             const b = (v - 0.5) * Math.PI;
             const r = radius * 1.09 * (1 + 0.05 * smoothstep(0.25, 0, u));
             let [x, y, z] = [Math.sin(b) * r, Math.sin(a) * Math.cos(b) * r, Math.cos(a) * Math.cos(b) * r];
@@ -261,7 +263,7 @@ export default function sculpt(fine = 1) {
             [x, y] = [x * Math.cos(slant) - y * Math.sin(slant), x * Math.sin(slant) + y * Math.cos(slant)];
             return [at[0] + x * Math.cos(out) + z * Math.sin(out), at[1] + y, at[2] - x * Math.sin(out) + z * Math.cos(out)];
           },
-          paint: (u) => ({ color: mixed(VEIN, INK, smoothstep(0, 0.35, u)), kind: KIND.WET }),
+          paint: (u) => ({ color: mixed(mixed(GUM, INK, 0.45), INK, smoothstep(0, 0.22, u)), kind: KIND.SKIN }),
           skin: () => [[bone, 1]],
         });
       }
