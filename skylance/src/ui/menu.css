@@ -74,6 +74,14 @@
 .controls dt { color: var(--soft); white-space: nowrap; }
 .controls dd { text-align: right; font-size: 0.92rem; line-height: 1.7; }
 
+/* No WebGL */
+#menu[data-screen][data-screen="unsupported"] { background: linear-gradient(#1c4a78, #d9b48c 62%, #0b4a6b 62%, #04182c); overflow-y: auto; }
+.unsupported { width: min(40rem, 100%); max-height: none; padding: 1.6rem 2rem 1.8rem; }
+.unsupported .logo { width: min(24rem, 100%); }
+.unsupported h1 { padding: 0; font-size: 1.6rem; line-height: 1.15; }
+.unsupported ul { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.2rem; color: var(--soft); line-height: 1.4; }
+.unsupported .primary { width: 12rem; }
+
 /* Results */
 #menu[data-screen="results"] { background: rgb(4 18 34 / 0.45); }
 .results { width: min(46rem, 100%); display: grid; grid-template: "head head" auto "tally rank" 1fr "total rank" auto "nav nav" auto / 1.35fr 1fr; gap: 0.9rem 2rem; animation: rise 0.5s var(--pop) both; }

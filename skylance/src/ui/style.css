@@ -71,7 +71,7 @@ kbd {
 @keyframes blink { 50% { opacity: 0.35; } }
 
 /* Reduced motion, and `?debug`, where every frame has to show the final state. */
-:is(.calm, .instant) :is(*, *::before, *::after) { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+:is(.calm, .instant) *, :is(.calm, .instant) *::before, :is(.calm, .instant) *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 /* These end invisible, so they stay put instead and are removed by the HUD. */
 :is(.calm, .instant) :is(.pop span, .toast) { animation: none !important; }
 :is(.calm, .instant) .pop span { transform: translate(-50%, -50%); }
