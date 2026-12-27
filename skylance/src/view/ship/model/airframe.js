@@ -7,7 +7,7 @@ import { DECAL } from './textures.js';
 
 /** Chined outline, starting at the right chine and going up. */
 const HULL = [[1, -0.06], [0.72, 0.56], [0.3, 1], [-0.3, 1], [-0.72, 0.56], [-1, -0.06], [-0.62, -0.82], [0.62, -0.82]];
-const HULL_PAINT = [P.ivory, P.ivory, P.pale, P.ivory, P.ivory, P.slate, P.belly, P.slate];
+const HULL_PAINT = [P.ivory, P.ivory, P.pale, P.ivory, P.ivory, P.belly, P.pale, P.belly];
 const HEX = [[1, 0], [0.5, 0.87], [-0.5, 0.87], [-1, 0], [-0.5, -0.87], [0.5, -0.87]];
 
 /** Sharp edge from the nose to the pod. */
@@ -50,7 +50,7 @@ function addFork(kit) {
     // Blade: outer armour, dark inner face with the accelerator rail.
     kit.loft([[1, -0.05], [0.45, 0.9], [-0.62, 0.72], [-0.72, 0], [-0.62, -0.72], [0.35, -0.95]], [
       [-1.9, 0.2, 0.21, 0.29, 0.01], [-2.7, 0.16, 0.18, 0.31, 0.01], [-3.45, 0.105, 0.125, 0.275, 0.01], [-4.12, 0.012, 0.018, 0.185, 0.01],
-    ], [P.ivory, P.pale, P.coal, P.coal, P.graphite, P.slate], { round: 0.1 });
+    ], [P.ivory, P.pale, P.coal, P.coal, P.slate, P.belly], { round: 0.1 });
     kit.at({ move: [0.176, 0.01, -2.72], turn: [0, 0.045, 0] }, () => kit.box(0.03, 0.05, 1.05, P.rail, 0.2));
     for (const z of [-2.35, -2.75, -3.15]) kit.at({ move: [0.18 + (z + 2.35) * 0.02, 0.01, z] }, () => kit.box(0.075, 0.2 + (z + 2.35) * 0.05, 0.07, P.dark, 0.2));
     // Step armour, amber flash and a pitot.
