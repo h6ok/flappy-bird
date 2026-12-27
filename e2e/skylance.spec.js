@@ -96,6 +96,7 @@ test.describe('SKYLANCE interface', () => {
   }, seconds);
 
   test('settings work from the keyboard alone and are remembered', async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 270 }); // only the interface matters, and small pictures are quick
     await open(page);
     await expect(page.getByRole('button', { name: 'Launch' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -120,7 +121,7 @@ test.describe('SKYLANCE interface', () => {
   });
 
   test('the interface follows the browser language, and the player can change it', async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 960, height: 540 }, locale: 'ja-JP' });
+    const context = await browser.newContext({ viewport: { width: 480, height: 270 }, locale: 'ja-JP' });
     const page = await context.newPage();
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
