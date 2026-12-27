@@ -29,7 +29,7 @@ const finish = {
         c /= 7.0;
       }
       vec2 corner = vUv - 0.5;
-      c *= 1.0 - smoothstep(0.12, 0.62, dot(corner, corner) * 1.25) * (0.5 + 0.05 * uMood);
+      c *= 1.0 - smoothstep(0.12, 0.62, dot(corner, corner) * 1.25) * (0.48 - 0.14 * uMood);
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       // Grade: warm lights, cool shadows, a little more colour.
@@ -61,6 +61,16 @@ export function createPost(renderer, scene, camera) {
     setSize(width, height, pixelRatio) {
       composer.setPixelRatio(pixelRatio);
       composer.setSize(width, height);
+    },
+    /**
+     * Compile the scene's materials for the target they are drawn into. Colour
+     * space and tone mapping are part of a program, so compiling for the canvas
+     * would build the wrong ones and leave the hitch for the first frame.
+     */
+    compile() {
+      renderer.setRenderTarget(composer.readBuffer);
+      renderer.compile(scene, camera);
+      renderer.setRenderTarget(null);
     },
     setBloom(enabled) {
       bloom.enabled = enabled;
