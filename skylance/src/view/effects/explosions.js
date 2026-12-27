@@ -4,6 +4,7 @@
  * about two seconds instead of popping.
  */
 import { LOOK } from './styles.js';
+import { surfaceOf } from './surface.js';
 import { prefersReducedMotion, random } from './timing.js';
 
 const QUEUE_SIZE = 32;
@@ -13,6 +14,7 @@ const PLATING = [0x5a6070, 0x7c8496, 0xb9bfcc, 0x9a4a3c, 0xc98a45];
 
 export function createExplosions(particles, debris, shell) {
   const { spawn } = particles;
+  let surface = surfaceOf();
   const queue = Array.from({ length: QUEUE_SIZE }, () => ({ wait: -1, x: 0, y: 0, z: 0, radius: 0, drift: 0, final: false }));
 
   /** Random direction scaled into `v`, reused between calls. */
@@ -68,9 +70,9 @@ export function createExplosions(particles, debris, shell) {
   }
 
   function splash(x, z, size) {
-    spawn(LOOK.wave, x, 0.12, z, 0, 0, 0, size * 2.4);
+    spawn(surface.wave, x, 0.12, z, 0, 0, 0, size * 2.4);
     for (let i = 0; i < 5; i++) {
-      spawn(LOOK.spray, x, 0.2, z, random(-3, 3) * size, random(6, 11) * Math.min(size, 2), random(-3, 3) * size, size * random(0.5, 1));
+      spawn(surface.spray, x, 0.2, z, random(-3, 3) * size, random(6, 11) * Math.min(size, 2), random(-3, 3) * size, size * random(0.5, 1));
     }
   }
 
@@ -94,7 +96,7 @@ export function createExplosions(particles, debris, shell) {
     shell.start(x, y, z, radius * 6.5, 1.15, true, drift);
     spawn(LOOK.shock, x, y, z, 0, 0, drift, radius * 7, 1.8);
     spawn(LOOK.shock, x, y, z, 0, 0, drift, radius * 4.4, 2.6);
-    spawn(LOOK.wave, x, 0.15, z, 0, 0, drift, radius * 7, 1.6);
+    spawn(surface.wave, x, 0.15, z, 0, 0, drift, radius * 7, 1.6);
     sparks(LOOK.ember, 60, 46, x, y, z, drift, 2.6);
     for (let i = 0; i < 12; i++) {
       scatter(radius * 3.4);
@@ -103,6 +105,8 @@ export function createExplosions(particles, debris, shell) {
   }
 
   return {
+    /** What the ground is made of from now on. */
+    over(ground) { surface = ground; },
     blast,
     shatter,
     collapse,

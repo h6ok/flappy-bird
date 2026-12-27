@@ -6,7 +6,9 @@ import { createDebris } from './effects/debris.js';
 import { createExplosions } from './effects/explosions.js';
 import { createLiving, isLiving } from './effects/living.js';
 import { sharedPools } from './effects/shared.js';
+import { createSpores } from './effects/spores.js';
 import { COLOR, LOOK } from './effects/styles.js';
+import { surfaceOf } from './effects/surface.js';
 import { createClock, prefersReducedMotion, random } from './effects/timing.js';
 
 const SHIELD_GLASS = 0x7fe6ff;
@@ -18,7 +20,9 @@ export function createEffects(scene) {
   const debris = createDebris(scene, (x, z, size) => explosions.splash(x, z, Math.min(1.2, size * 1.6)));
   const explosions = createExplosions(particles, debris, shell);
   const living = createLiving(particles, explosions);
+  const spores = createSpores(scene);
   const clock = createClock();
+  let surface = surfaceOf();
   let speed = 0; // of the ship, for things that move along with it
   let twin = false;
 
@@ -55,6 +59,11 @@ export function createEffects(scene) {
         beams.add(BEAM.GLOB, s.x, s.y, s.z, radius * 1.25, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7);
         continue;
       }
+      if (s.kind === 'silk') {
+        // The thread it is drawn on; the head is that of all hostile fire.
+        const back = 0.42;
+        beams.add(BEAM.GLOW, s.x, s.y, s.z, 0.2, s.x - s.vx * back, s.y - s.vy * back, s.z - s.vz * back, 0.05, COLOR.cream, 0.5);
+      }
       beams.add(BEAM.HOSTILE, s.x, s.y, s.z, radius, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7 + (s.heavy ? 1 : 0));
     }
   }
@@ -80,7 +89,7 @@ export function createEffects(scene) {
     particles.spawn(LOOK.glow, x, y, z, 0, 0, drift, 34, 1.6, COLOR.plasma);
     particles.spawn(LOOK.shock, x, y, z, 0, 0, drift, radius * 0.95, 1.7, COLOR.bombRing);
     particles.spawn(LOOK.shock, x, y, z, 0, 0, drift, radius * 0.5, 2.4, COLOR.bombCore);
-    particles.spawn(LOOK.wave, x, 0.15, z, 0, 0, drift, radius * 1.1, 1.5);
+    particles.spawn(surface.wave, x, 0.15, z, 0, 0, drift, radius * 1.1, 1.5);
     explosions.sparks(LOOK.spark, 70, 75, x, y, z, drift, 3, COLOR.plasma);
     for (let i = 0; i < 14; i++) {
       const a = random(0, Math.PI * 2);
@@ -89,12 +98,16 @@ export function createEffects(scene) {
     }
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2;
-      particles.spawn(LOOK.spray, x + Math.cos(a) * 6, 0.3, z + Math.sin(a) * 6, Math.cos(a) * 34, random(7, 13), Math.sin(a) * 34 + drift, 3, 1.8);
+      particles.spawn(surface.spray, x + Math.cos(a) * 6, 0.3, z + Math.sin(a) * 6, Math.cos(a) * 34, random(7, 13), Math.sin(a) * 34 + drift, 3, 1.8);
     }
   }
 
   const reactions = {
-    start() {
+    start({ stage }) {
+      surface = surfaceOf(stage);
+      explosions.over(surface);
+      living.over(surface);
+      spores.show(stage === 'valley');
       particles.clear();
       debris.clear();
       explosions.clear();
@@ -128,6 +141,8 @@ export function createEffects(scene) {
     },
     splat: (e) => living.splat(e),
     ink: (e) => living.ink(e, speed),
+    spores: (e) => living.spores(e, speed),
+    silk: (e) => living.silk(e, speed),
     breach: (e) => living.breach(e, speed),
     dive: (e) => living.dive(e, speed),
     mineBlast({ x, y, z, radius }) {
@@ -204,6 +219,7 @@ export function createEffects(scene) {
       debris.update(elapsed);
       shell.update(elapsed);
       living.update(elapsed, state, speed);
+      spores.update(state, elapsed);
       drawShots(state, elapsed);
       particles.update(elapsed);
       beams.flush(time);

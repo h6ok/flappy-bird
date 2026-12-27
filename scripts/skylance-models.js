@@ -69,6 +69,9 @@ const SUBJECTS = {
     },
   },
   lancerBoost: { module: 'src/view/ship/model.js', build: lancer({ fold: -1.12, nozzle: 1 }), views: { rearRight: VIEWS.rearRight, top: VIEWS.top } },
+  // Dusted by the valley: the light layer of the air, and fresh from a cloud of spores.
+  lancerDusted: { module: 'src/view/ship/model.js', build: lancer({}, { pollen: 0.42 }), views: { rearRight: VIEWS.rearRight, top: VIEWS.top } },
+  lancerPollen: { module: 'src/view/ship/model.js', build: lancer({}, { pollen: 1 }), views: { rearRight: VIEWS.rearRight, top: VIEWS.top } },
   // Fresh from a breach, over the glowing reef.
   lancerWet: {
     module: 'src/view/ship/model.js',

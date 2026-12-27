@@ -11,6 +11,9 @@ import { createPost } from './world/post.js';
 import { LEVELS, createQuality } from './world/quality.js';
 import { createWarmUp } from './world/warmup.js';
 
+/** About how many pieces the start-up has; only the loading bar uses it. */
+const ROUGH_STEPS = 60;
+
 export function createRenderer(canvas) {
   // The composer's target is multisampled; the canvas itself needs neither that nor depth.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
@@ -87,11 +90,15 @@ export function createRenderer(canvas) {
     for (let frames = 0; frames < 240 && !renderer.info.programs.every((program) => program.isReady()); frames += 1) yield FRAME;
   })());
   let settled = false; // still building models: frame times say nothing about rendering
+  const waiting = new Set(); // loads in progress: { resolve, onProgress }
+  let drawn = false; // the first picture is on the screen, which costs as much as some of the building
   function dispatch(event) {
     for (const part of parts) part.onEvent(event);
   }
   function prepare(state) {
-    if (!startup.advance(debug || state.status !== 'title')) return;
+    const ready = startup.advance(debug || state.status !== 'title');
+    for (const { onProgress } of waiting) onProgress(Math.min(0.95, startup.steps / ROUGH_STEPS));
+    if (!ready) return;
     canvas.style.opacity = 1;
     startup.replay(dispatch);
     if (debug) world.work(Infinity);
@@ -102,6 +109,15 @@ export function createRenderer(canvas) {
   const draw = () => post.render(world.look);
   const point = new THREE.Vector3();
   return {
+    /**
+     * Resolves when a stage can start without a hitch. There is one so far,
+     * which the start-up builds. Starting earlier works, but the rest is then
+     * built in one go. @param {string} stageId @param {(share: number) => void} [onProgress]
+     */
+    prepare(stageId, onProgress = () => {}) {
+      if (drawn) return Promise.resolve();
+      return new Promise((resolve) => { waiting.add({ resolve, onProgress }); });
+    },
     onEvent(event) {
       if (startup.ready) dispatch(event);
       else startup.keep(event);
@@ -120,6 +136,9 @@ export function createRenderer(canvas) {
       if (debug) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       settled = world.work(4);
       if (settled) warmUp.start();
+      drawn = true;
+      for (const { resolve } of waiting) resolve();
+      waiting.clear();
     },
     /** Move only the camera, for scripts that need `project` but no picture. */
     follow(state, dt, time) {

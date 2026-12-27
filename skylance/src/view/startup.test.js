@@ -25,6 +25,7 @@ describe('start-up', () => {
     expect(startup.advance()).toBe(true);
     expect(done).toHaveLength(4);
     expect(startup.ready).toBe(true);
+    expect(startup.steps).toBe(5); // the last one finds nothing left
   });
 
   it('has a frame painted when the work asks for it, however much time is left', () => {

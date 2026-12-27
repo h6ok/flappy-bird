@@ -19,6 +19,11 @@ export const COLOR = {
   ichor: [0.75, 0.42, 3.4],
   soul: [1.7, 1.9, 2.7],
   plankton: [0.05, 0.9, 2.2],
+  // Insects shine in cream, plants in the lime of their sap.
+  honey: [1.45, 1.15, 0.55],
+  cream: [1.35, 1.3, 1.05],
+  sap: [0.75, 2.1, 0.12],
+  pollen: [1.3, 1.65, 0.4],
 };
 
 const smoke = [0.1, 0.1, 0.13];
@@ -51,5 +56,16 @@ export const LOOK = {
   mist: { kind: KIND.SMOKE, life: 1.1, size: [0.6, 2.2], hot: [0.9, 1, 1.05, 0.36], cold: [0.8, 0.9, 1, 0.06], gravity: 11 },
   // The craft in glowing shallows.
   plankton: { kind: KIND.MOTE, life: 1.7, size: [0.5, 0.25], hot: [...COLOR.plankton, 0.8], cold: [0.05, 0.5, 1.5, 0.4] },
+  // The valley: soil, petals, wing scales, silk.
+  dust: { kind: KIND.SMOKE, life: 1, size: [0.5, 2.4], hot: [0.5, 0.42, 0.4, 0.26], cold: [0.62, 0.55, 0.5, 0.05], drag: 1.6, gravity: 1.5, spin: 0.6 },
+  dustRing: { kind: KIND.FLAT_RING, life: 0.9, size: [0.2, 2], hot: [0.6, 0.5, 0.42, 0.3], cold: [0.5, 0.42, 0.36, 0.12] },
+  crumb: { kind: KIND.PETAL, life: 0.8, size: [0.16, 0.12], hot: [0.2, 0.14, 0.12, 1], cold: [0.16, 0.12, 0.1, 1], gravity: 20, spin: 7 },
+  clod: { kind: KIND.PETAL, life: 1.5, size: [0.75, 0.5], hot: [0.2, 0.14, 0.13, 1], cold: [0.14, 0.1, 0.1, 1], gravity: 20, spin: 6 },
+  petal: { kind: KIND.PETAL, life: 1.7, size: [0.34, 0.34], hot: [0.95, 0.55, 0.62, 1], cold: [0.85, 0.5, 0.62, 1], drag: 0.9, gravity: 1.8, spin: 3 },
+  scale: { kind: KIND.PETAL, life: 1.4, size: [0.26, 0.18], hot: [1.3, 1.15, 1.7, 1], cold: [0.8, 1, 1.5, 0.8], drag: 2.4, gravity: 2.6, spin: 5 },
+  pollen: { kind: KIND.MOTE, life: 1.6, size: [0.42, 0.24], hot: [...COLOR.pollen, 0.85], cold: [1, 1.2, 0.5, 0.5], drag: 1.2, gravity: 0.4 },
+  puff: { kind: KIND.SMOKE, life: 2.2, size: [0.5, 1.9], hot: [0.62, 0.68, 0.3, 0.34], cold: [0.6, 0.66, 0.42, 0.12], gravity: -0.3, spin: 0.5 },
+  sap: { kind: KIND.STREAK, life: 1.1, size: [0.3, 0.16], hot: [...COLOR.sap, 1], cold: [1.1, 1.6, 0.3, 0.8], drag: 1.8, gravity: 10, tail: 0.09 },
+  silk: { kind: KIND.STREAK, life: 1.5, size: [0.07, 0.04], hot: [1.5, 1.55, 1.7, 0.85], cold: [0.9, 0.95, 1.1, 0.4], drag: 3.4, gravity: 1.2, tail: 0.5 },
   arc: { kind: KIND.STREAK, life: 0.22, size: [0.08, 0.04], hot: [0.6, 2.4, 5, 1], cold: [0.2, 0.9, 3.5, 0.7], drag: 2, gravity: 10, tail: 0.04 },
 };

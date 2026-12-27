@@ -22,6 +22,9 @@ const countColours = (page, png) => page.evaluate(async (base64) => {
   return seen.size;
 }, png.toString('base64'));
 
+/** The briefing waits for the first 3D picture at full quality, which alone takes seconds without a GPU. */
+const LOADED = { timeout: 30_000 };
+
 test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1, locale: 'en-US' });
 
 for (const { name, root } of targets) {
@@ -83,15 +86,15 @@ test('SKYLANCE starts from the keyboard and pauses', async ({ page }) => {
     await page.keyboard.press('Escape');
     await expect(screen).toHaveAttribute('data-screen', 'briefing');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing', LOADED);
 
-    // From then on two confirms are enough, even while the models are still being built.
+    // From then on two confirms are enough: the briefing waits for the loading, then starts by itself.
     await page.reload();
     await expect(page.locator('#menu h1')).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(screen).toHaveAttribute('data-screen', 'chart');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing', LOADED);
     await expect(page.locator('#view')).toHaveCSS('opacity', '1');
     await page.keyboard.press('KeyP');
     await expect(page.locator('#game')).toHaveAttribute('data-status', 'paused');
@@ -668,7 +671,7 @@ test.describe('SKYLANCE interface', () => {
     await button(0, false);
     await page.waitForTimeout(100);
     await button(0, true);
-    await expect(game).toHaveAttribute('data-status', 'playing');
+    await expect(game).toHaveAttribute('data-status', 'playing', LOADED);
     await expect(game).toHaveAttribute('data-device', 'gamepad');
     await button(0, false);
     await page.waitForTimeout(300);
