@@ -62,7 +62,7 @@
 .story-log { position: absolute; z-index: 4; inset: var(--edge-top) max(var(--edge), 50% - 26rem) var(--edge-bottom); display: flex; flex-direction: column; gap: 0.8rem; padding: 1.2rem 1.4rem; background: #04182c; cursor: default; clip-path: polygon(1.4rem 0, 100% 0, 100% calc(100% - 1.4rem), calc(100% - 1.4rem) 100%, 0 100%, 0 1.4rem); animation: rise 0.25s var(--pop); }
 .story-log h2 { padding-left: 0.8rem; font-size: 1.4rem; }
 .story-log dl { flex: 1; outline: none; }
-.story-log dl div { display: grid; grid-template-columns: 7rem 1fr; gap: 0.9rem; padding: 0.65rem 0.4rem; border-bottom: 1px solid rgb(185 219 234 / 0.16); }
+.story-log dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.9rem; padding: 0.65rem 0.4rem; border-bottom: 1px solid rgb(185 219 234 / 0.16); }
 .story-log dt { display: flex; align-items: center; gap: 0.5rem; }
 .story-log dt b { color: var(--speaker); }
 .story-log dt svg { flex: none; width: 2.4rem; height: 2.4rem; }
@@ -76,7 +76,7 @@
   .figure:not(.speaks) { opacity: 0; }
   .story-words { min-height: 11.5rem; padding: 0.9rem 1.4rem 1.6rem; }
   .story.told .story-words { padding-inline: 1rem; background: linear-gradient(transparent, rgb(4 24 44 / 0.8) 12%, rgb(4 24 44 / 0.8) 88%, transparent); }
-  .story-log dl div { grid-template-columns: 1fr; gap: 0.2rem; }
+  .story-log dl div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
 }
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
   .figure { height: 74vh; }
