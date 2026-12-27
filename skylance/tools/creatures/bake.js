@@ -27,6 +27,15 @@ const CREATURES = {
   stag: ['valley', 'stag', 1],
   velvet: ['valley', 'velvet', 1],
   velvetFar: ['valley', 'velvet', 0.5],
+  shrike: ['canopy', 'shrike', 1],
+  shrikeFar: ['canopy', 'shrike', 0.5],
+  lantern: ['canopy', 'lantern', 1],
+  lanternFar: ['canopy', 'lantern', 0.45],
+  ray: ['canopy', 'ray', 1],
+  eel: ['canopy', 'eel', 1],
+  mantle: ['canopy', 'mantle', 1],
+  nimbus: ['canopy', 'nimbus', 1],
+  nimbusFar: ['canopy', 'nimbus', 0.55],
 };
 
 const names = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));

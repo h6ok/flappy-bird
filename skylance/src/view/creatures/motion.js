@@ -32,3 +32,17 @@ export function lookAt(bone, rest, point, dt, most = 0.6) {
 
 /** The shorter way round from angle a to b. */
 export const turnTo = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/**
+ * Open the petals that `petals` in tools/creatures/kit.js shut over an organ.
+ * @param {number} tilt how far below the horizon the organ looks, in radians
+ */
+export function turnPetals(bones, name, n, tilt, angle) {
+  const [dy, dz] = [-Math.sin(tilt), Math.cos(tilt)];
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) / n) * Math.PI * 2;
+    // Across the hinge: from the axis of the organ outwards.
+    axis.set(-Math.sin(a), Math.cos(a) * dz, -Math.cos(a) * dy);
+    bones[`${name}Petal${i}`].quaternion.setFromAxisAngle(axis, angle);
+  }
+}

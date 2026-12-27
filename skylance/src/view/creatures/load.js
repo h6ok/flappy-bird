@@ -22,6 +22,15 @@ const FILES = {
   stag: () => new URL('../../../assets/valley/stag.bin', import.meta.url),
   velvet: () => new URL('../../../assets/valley/velvet.bin', import.meta.url),
   velvetFar: () => new URL('../../../assets/valley/velvetFar.bin', import.meta.url),
+  shrike: () => new URL('../../../assets/canopy/shrike.bin', import.meta.url),
+  shrikeFar: () => new URL('../../../assets/canopy/shrikeFar.bin', import.meta.url),
+  lantern: () => new URL('../../../assets/canopy/lantern.bin', import.meta.url),
+  lanternFar: () => new URL('../../../assets/canopy/lanternFar.bin', import.meta.url),
+  ray: () => new URL('../../../assets/canopy/ray.bin', import.meta.url),
+  eel: () => new URL('../../../assets/canopy/eel.bin', import.meta.url),
+  mantle: () => new URL('../../../assets/canopy/mantle.bin', import.meta.url),
+  nimbus: () => new URL('../../../assets/canopy/nimbus.bin', import.meta.url),
+  nimbusFar: () => new URL('../../../assets/canopy/nimbusFar.bin', import.meta.url),
 };
 
 /**

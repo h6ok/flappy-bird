@@ -61,3 +61,30 @@ export function lids(s, { eye, at, radius, yaw, parent, color, rows = 5, columns
     });
   }
 }
+
+/**
+ * Petals of hide or horn that shut over an organ: `n` of them, hinged on a ring
+ * round `dir` (a unit vector in the plane x = 0). `turnPetals` in
+ * view/creatures/motion.js opens them.
+ */
+export function petals(s, { name, at, radius, dir = [0, 0, 1], n = 4, parent, color, tip, rows = 8, columns = 8, part = 'lids', horn = 0.5 }) {
+  const across = [0, dir[2], -dir[1]];
+  const out = (a, side, up) => at.map((c, k) => c + ((k === 0 ? Math.cos(a) : 0) + Math.sin(a) * across[k]) * side + dir[k] * up);
+  for (let i = 0; i < n; i++) {
+    const middle = ((i + 0.5) / n) * TAU;
+    const bone = s.bone(`${name}Petal${i}`, out(middle, radius, -0.1 * radius), parent, part);
+    s.sheet({
+      rows, columns, flip: true,
+      at: (u, v) => {
+        const rest = lerp(0.03, 2.3, u);
+        // The seams bulge over each other, the middle carries a keel.
+        const r = radius * (1.06 + 0.1 * Math.cos((v - 0.5) * Math.PI) ** 6 + 0.05 * Math.sin(u * 14) * u);
+        const a = middle + ((v - 0.5) * 1.06 * TAU) / n;
+        return out(a, Math.sin(rest) * r, Math.cos(rest) * r);
+      },
+      paint: (u, v, p) => ({ color: mixed(mixed(tip, color, smoothstep(0, 0.45, u + 0.2 * Math.sin(v * 9 + i))), [0.01, 0.01, 0.014], 0.7 * smoothstep(0.38, 0.5, Math.abs(v - 0.5))), kind: KIND.CORAL, uv: [u, v], ao: 1, p }),
+      skin: () => [[bone, 1]],
+    });
+    if (horn) thorn(s, { at: out(middle, radius * 0.3, radius * 1.0), to: out(middle, radius * (0.3 - horn * 0.2), radius * (1 + horn)), bend: out(middle, radius * 0.14, 0).map((c, k) => c - at[k]), radius: radius * 0.14, bone, color, tip });
+  }
+}

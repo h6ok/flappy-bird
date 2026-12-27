@@ -6,7 +6,7 @@ import { parseCreature } from './load.js';
 import { createBody } from './school.js';
 
 const root = new URL('../../../assets/', import.meta.url);
-const files = ['reef', 'valley'].flatMap((stage) => readdirSync(new URL(`${stage}/`, root)).filter((name) => name.endsWith('.bin')).map((name) => `${stage}/${name}`));
+const files = ['reef', 'valley', 'canopy'].flatMap((stage) => readdirSync(new URL(`${stage}/`, root)).filter((name) => name.endsWith('.bin')).map((name) => `${stage}/${name}`));
 const read = (name) => {
   const bytes = readFileSync(new URL(name, root));
   return parseCreature(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));

@@ -110,6 +110,12 @@ const SUBJECTS = {
   spinner: creature('spinner', { scale: 0.8 }, { front: CREATURE_VIEWS.front, face: { azimuth: 20, elevation: 6, zoom: 5, at: [0, 6.2, 0] } }),
   stag: creature('stag', { scale: 0.4 }, CREATURE_VIEWS),
   velvet: creature('velvet', { scale: 0.35 }, { front: CREATURE_VIEWS.front, quarter: CREATURE_VIEWS.quarter, face: { azimuth: 12, elevation: 4, zoom: 4.4, at: [0, 1, 3] }, back: CREATURE_VIEWS.back }),
+  shrike: creature('shrike', {}, CREATURE_VIEWS),
+  lantern: creature('lantern', {}, { front: CREATURE_VIEWS.front }),
+  ray: creature('ray', { scale: 0.7 }, { ...CREATURE_VIEWS, below: { azimuth: 20, elevation: -35 }, face: { azimuth: 25, elevation: -8, zoom: 4, at: [0, 0, 3] } }),
+  eel: creature('eel', { scale: 0.6 }, { quarter: CREATURE_VIEWS.quarter, face: { azimuth: 35, elevation: 6, zoom: 5, at: [0, 0, 2] } }),
+  mantle: creature('mantle', { scale: 0.3 }, { below: { azimuth: 0.01, elevation: -29 }, face: { azimuth: 18, elevation: -26, zoom: 3.6, at: [0, -3, 6] }, back: { azimuth: 200, elevation: 40 } }),
+  nimbus: creature('nimbus', { scale: 0.2 }, { front: { azimuth: 0.01, elevation: -4 }, below: { azimuth: 12, elevation: -30 }, face: { azimuth: 10, elevation: -6, zoom: 3, at: [0, -8, 6] } }),
   finlingFar: creature('finlingFar', {}, { quarter: CREATURE_VIEWS.quarter }),
   finlingGone: creature('finling', { gone: 0.45 }, { quarter: CREATURE_VIEWS.quarter }),
 };

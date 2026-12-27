@@ -15,6 +15,7 @@ import { animateCrab, animateWrecker } from './shells.js';
 import { animateBorer, animatePod, animateSpinner } from './thicket.js';
 import { animateMoth, animateVelvet } from './moths.js';
 import { animateStag } from './stag.js';
+import { animateEel, animateLantern, animateMantle, animateNimbus, animateRay, animateShrike } from './storm.js';
 import { animateUndertow } from './undertow.js';
 
 /** Files, and what moves the bones; it returns the name of the file to draw. Those that swim off do not dissolve. */
@@ -33,10 +34,17 @@ const CREATURES = {
   spinner: { files: ['spinner'], animate: animateSpinner },
   stag: { files: ['stag'], animate: animateStag },
   velvet: { files: ['velvet', 'velvetFar'], animate: animateVelvet, swimsOff: true },
+  shrike: { files: ['shrike', 'shrikeFar'], animate: animateShrike },
+  lantern: { files: ['lantern', 'lanternFar'], animate: animateLantern },
+  ray: { files: ['ray'], animate: animateRay },
+  eel: { files: ['eel'], animate: animateEel },
+  mantle: { files: ['mantle'], animate: animateMantle },
+  nimbus: { files: ['nimbus', 'nimbusFar'], animate: animateNimbus, swimsOff: true },
 };
 const BY_STAGE = {
   reef: ['finling', 'anemone', 'jelly', 'crab', 'needle', 'wrecker', 'undertow'],
   valley: ['moth', 'borer', 'pod', 'spinner', 'stag', 'velvet'],
+  canopy: ['shrike', 'lantern', 'ray', 'eel', 'mantle', 'nimbus'],
 };
 /** What sleeps along the course and is only a picture. */
 const CROWDS = { valley: createCrowd };
