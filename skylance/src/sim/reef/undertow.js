@@ -37,7 +37,7 @@ const ACTS = { 1: ['spit', 'strike', 'roar'], 3: ['breath', 'spit', 'breath'] };
 const FURIOUS = { 1: ['spit', 'strike', 'spit', 'roar'], 3: ['breath', 'roar', 'breath', 'spit'] };
 /** The order in which it comes up, by phase. */
 const ROUNDS = { 1: ['rear', 'leap'], 2: ['coil', 'leap'], 3: ['rear', 'charge'] };
-const REST = { 1: 0.75, 2: 0.8, 3: 0.6 };
+const REST = { 1: 0.8, 2: 0.7, 3: 0.7 };
 
 function setMode(e, state, mode) {
   e.mode = mode;
@@ -72,9 +72,9 @@ const ATTACKS = {
   spit(e, act, state) {
     const wait = later(state, 0.85);
     e.telegraph = clamp(act.t / wait, 0, 1);
-    const volleys = e.bossPhase === 2 ? 2 : 3;
+    const volleys = 2 + (e.bossPhase === 2 ? 0 : state.tuning.volley);
     if (act.fired < volleys && act.t > wait + act.fired * 0.45) {
-      const count = (e.bossPhase === 2 ? 1 + act.fired % 2 : act.fired % 2 ? 4 : 3) + state.tuning.volley;
+      const count = (e.bossPhase === 2 ? 1 : 3) + state.tuning.volley;
       const from = mouth(e, state);
       for (let i = 0; i < count; i++) fireShot(state, from, { offsetX: (i - (count - 1) / 2) * 5, spread: 0.8, heavy: true, kind: 'spat' });
       emit(state, 'enemyFire', { enemy: e.type, ...from });
@@ -478,7 +478,7 @@ function enterPhase(state, e, phase) {
 }
 
 export const UNDERTOW = {
-  hp: 204,
+  hp: 158,
   radius: 6,
   score: 15000,
   living: true,
@@ -486,9 +486,9 @@ export const UNDERTOW = {
   lastBlast: 3, // only the last light bursts: the serpent itself swims off
   create(e) {
     e.parts = [
-      part('gillLeft', 2.7, 34), part('gillRight', 2.7, 34),
-      part('heart0', 4.7, 20), part('heart1', 4.7, 20), part('heart2', 4.7, 20),
-      part('throat', 3.2, 76),
+      part('gillLeft', 2.7, 28), part('gillRight', 2.7, 28),
+      part('heart0', 4.7, 14), part('heart1', 4.7, 14), part('heart2', 4.7, 14),
+      part('throat', 3.2, 60),
     ];
     e.spine = createSpine();
     e.track = createTrack(40);

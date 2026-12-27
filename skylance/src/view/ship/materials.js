@@ -28,6 +28,7 @@ export function* createHullMaterial() {
     uWet: { value: 0 },
     uBelow: { value: new THREE.Color(0, 0, 0) },
     uPollen: { value: 0 },
+    uStorm: { value: new THREE.Vector4(0, 1, 0, 0) },
     uDetail: { value: detail },
     uDecals: { value: decals },
   };
@@ -75,6 +76,7 @@ export function* createHullMaterial() {
       uniform float uWet;
       uniform vec3 uBelow;
       uniform float uPollen;
+      uniform vec4 uStorm; // where lightning is, seen from the craft, and how bright
       /** Drops that run aft in lanes of their own, each with a fading trail. */
       float runningDrops(vec2 p, float lanes, float pace) {
         float x = p.x * lanes;
@@ -126,6 +128,10 @@ export function* createHullMaterial() {
       totalEmissiveRadiance += vec3(0.9, 0.08, 0.03) * uFlash;
       // Drops and the wet film mirror the sky at a glancing angle.
       totalEmissiveRadiance += vec3(0.5, 0.66, 0.8) * (drops * (0.28 + glancing) + glancing * 0.16 * uWet);
+      if (uStorm.w > 0.0) {
+        float facing = 0.5 + 0.5 * dot(inverseTransformDirection(normal, viewMatrix), uStorm.xyz);
+        totalEmissiveRadiance += (diffuseColor.rgb * vec3(1.2, 1.45, 2.4) * facing * facing * mix(0.4, 1.0, occlusion) + vec3(0.7, 0.85, 1.4) * (drops * 0.7 + glancing * 0.3)) * uStorm.w;
+      }
       if (uPollen > 0.0) {
         // Pollen lies on what faces up or forward, thickest in the seams, in clumps and bright grains.
         float up = smoothstep(-0.1, 0.75, inverseTransformDirection(normal, viewMatrix).y);
@@ -155,16 +161,42 @@ export function* createHullMaterial() {
   return { material, uniforms };
 }
 
+/** @returns the glass, and `uniforms` for the rain on it */
 export function createGlassMaterial() {
+  const uniforms = { uRain: { value: 0 }, uTime: { value: 0 }, uLight: { value: 0 } };
   const glass = new THREE.MeshStandardMaterial({
     color: 0x3d78b0, metalness: 0.92, roughness: 0.08, transparent: true, depthWrite: false,
   });
   glass.onBeforeCompile = (shader) => {
     limitGlints(shader);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = after(after(shader.vertexShader, 'common', 'varying vec3 vPane;'), 'project_vertex', 'vPane = position;');
+    shader.fragmentShader = after(shader.fragmentShader, 'common', /* glsl */ `
+      varying vec3 vPane;
+      uniform float uRain, uTime, uLight;
+      /** Beads that sit on the glass, and streams that the wind drives back. */
+      float rainOn(vec3 p) {
+        vec2 q = vec2(p.x + p.y * 0.35, p.z) * 11.0;
+        vec2 cell = floor(q);
+        float seed = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.55);
+        float life = fract(uTime * (0.35 + seed * 0.5) + seed * 9.0);
+        vec2 off = fract(q) - 0.5 - 0.22 * vec2(seed - 0.5, fract(seed * 7.0) - 0.5);
+        float bead = (1.0 - smoothstep(0.1, 0.3, length(off))) * (1.0 - life) * step(seed, uRain);
+        float lane = floor(p.x * 16.0 + 0.2 * sin(p.z * 9.0));
+        float pace = fract(sin(lane * 91.7) * 4375.85);
+        float run = fract(p.z * 0.8 - uTime * (0.7 + pace) + pace * 7.0);
+        float stream = (1.0 - smoothstep(0.1, 0.45, abs(fract(p.x * 16.0 + 0.2 * sin(p.z * 9.0)) - 0.5))) * smoothstep(0.45, 0.85, run) * (1.0 - smoothstep(0.85, 0.92, run)) * step(0.4, pace);
+        return max(bead, stream * uRain);
+      }`);
     // Clear to look into, mirror-like at a glancing angle.
     shader.fragmentShader = shader.fragmentShader.replace('outgoingLight = min', /* glsl */ `
       diffuseColor.a = mix(0.3, 0.95, pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.2));
+      if (uRain > 0.0) {
+        float water = rainOn(vPane);
+        outgoingLight += vec3(0.4, 0.5, 0.64) * water * (0.8 + 2.0 * uLight);
+        diffuseColor.a = max(diffuseColor.a, water * 0.75);
+      }
       outgoingLight = min`);
   };
-  return glass;
+  return { glass, uniforms };
 }

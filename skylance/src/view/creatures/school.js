@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { TEXELS, WIDTH, createSkinMaterials } from './skin.js';
 
-const HEIGHT = 64;
+const HEIGHT = 96;
 const CAPACITY = 48; // creatures of one kind
 
 /**

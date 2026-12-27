@@ -8,7 +8,7 @@ export function performance(state) {
   const kills = stats.enemiesSpawned ? Math.min(1, hits / (stats.enemiesSpawned * 1.25)) : 0;
   const accuracy = stats.shotsFired ? Math.min(1, stats.shotsHit / stats.shotsFired / 0.6) : 0;
   const survival = Math.max(0, 1 - stats.damageTaken / 160) * 0.6 + Math.min(1, (lives - 1) / 2) * 0.4;
-  const flair = Math.min(1, stats.formations / 22 + (stats.maxChain >= 3 ? 0.15 : 0));
+  const flair = Math.min(1, stats.formations / (state.stage?.flights ?? 22) + (stats.maxChain >= 3 ? 0.15 : 0));
   return 100 * (0.45 * kills + 0.15 * accuracy + 0.25 * survival + 0.15 * flair);
 }
 

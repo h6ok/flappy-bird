@@ -93,7 +93,7 @@ function keepBest(stage, difficulty, { score, rank, cleared }) {
     ...records[stage],
     [difficulty]: {
       score: Math.max(score, best.score),
-      rank: best.rank && RANKS.indexOf(best.rank) < RANKS.indexOf(rank) ? best.rank : rank,
+      rank: best.rank && (!rank || RANKS.indexOf(best.rank) < RANKS.indexOf(rank)) ? best.rank : rank,
       cleared: Boolean(cleared || best.cleared),
     },
   };

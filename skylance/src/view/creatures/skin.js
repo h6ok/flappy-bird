@@ -123,6 +123,7 @@ export function createSkinMaterials(poses) {
       float light = vTint.a;
       float height = 0.0; // of the bump, in metres
       float wet = 0.8;
+      float organVein = 0.0;
 
       if (isSkin + isWet > 0.5) {
         hide *= 0.72 + 0.56 * mottle;
@@ -158,12 +159,13 @@ export function createSkinMaterials(poses) {
       if (isOrgan > 0.5) {
         vec3 at = vRest * 2.2;
         float drift = noise3(at + vec3(0.0, -uTime * 0.7, uTime * 0.3));
-        float vein = smoothstep(0.82, 0.98, 1.0 - abs(noise3(at * 1.7 + 9.0) * 2.0 - 1.0));
+        float vein = max(smoothstep(0.74, 0.97, 1.0 - abs(noise3(at * 0.9 + 9.0) * 2.0 - 1.0)), 0.7 * smoothstep(0.8, 0.98, 1.0 - abs(noise3(at * 2.3 + 3.0) * 2.0 - 1.0)));
         float spent = vLook.y; // a wounded organ goes out, it does not bleed
         light *= (0.55 + 0.75 * drift) * (1.0 - 0.75 * vein) * (1.0 - spent);
         hide = mix(hide * (0.5 + 0.5 * drift), vec3(0.16, 0.12, 0.18) * (0.6 + 0.6 * mottle), max(vein * 0.6, spent));
         height = (vein * 0.03 + mottle * 0.03) * near / vBeing.z;
-        wet = 0.3; // no bright sky on them: they have to keep their colour from afar
+        organVein = vein;
+        wet = 0.85;
       }
 
       // Fins: ribs of gristle with skin stretched between them.
@@ -197,11 +199,14 @@ export function createSkinMaterials(poses) {
         pupil = 1.0 - smoothstep(1.0 - edge * 3.0, 1.0 + edge * 3.0, length(at / vec2(mix(0.1, 0.44, open0), mix(0.62, 0.52, open0))));
         fibre = noise3(vec3(cos(around) * 9.0, sin(around) * 9.0, off * 2.2)) * 0.6 + noise3(vec3(cos(around) * 23.0, sin(around) * 23.0, off * 3.0)) * 0.4;
         ring = smoothstep(0.5, 0.84, off) * iris;
-        vec3 inner = mix(vec3(1.0, 0.86, 0.35), hide, smoothstep(0.12, 0.6, off));
+        vec3 inner = mix(mix(vec3(1.0, 0.86, 0.35), hide * 1.2 + 0.2, vLook.w), hide, smoothstep(0.12, 0.6, off));
         vec3 white = mix(vec3(0.05, 0.03, 0.07), vec3(0.2, 0.08, 0.12), mottle);
         hide = mix(white, inner * (0.35 + 1.1 * fibre) * (1.0 - 0.85 * ring), iris);
         hide *= 1.0 - pupil;
-        light *= iris * (1.0 - pupil) * (0.4 + fibre) * (1.0 - ring);
+        // Old eyes (those with an outline of their own) burn along the slit and are dark at the rim.
+        float slit = exp(-abs(at.x) * 5.5) * smoothstep(0.85, 0.35, abs(at.y));
+        light *= iris * (1.0 - pupil) * (0.4 + fibre) * (1.0 - ring) * mix(1.0, 0.22 + 1.1 * slit, vLook.w);
+        hide *= mix(1.0, 0.25 + 0.75 * slit, vLook.w);
         wet = 1.0;
         thin = 0.0;
         open = max(open, 0.75);
@@ -228,7 +233,7 @@ export function createSkinMaterials(poses) {
       if (height != 0.0) normal = bumped(normal, height, -vViewPosition);`);
     fragment = after(fragment, 'lights_physical_fragment', /* glsl */ `
       // A film of water over the hide.
-      material.specularColor = vec3(mix(0.04, 0.075, wet) * (1.0 - 0.7 * isOrgan));`);
+      material.specularColor = vec3(mix(0.04, 0.075, wet) * (1.0 - 0.45 * isOrgan)); // little sky on organs: they keep their colour from afar`);
     fragment = after(fragment, 'lights_fragment_end', /* glsl */ `
       // Light that enters on one side and leaves on the other, red-shifted on its way.
       #if NUM_DIR_LIGHTS > 0
@@ -236,7 +241,7 @@ export function createSkinMaterials(poses) {
         vec3 flesh = mix(hide, vec3(1.0, 0.18, 0.12) * dot(hide, vec3(0.5)) + hide * 0.6, 0.4 * (1.0 - isFin));
         for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
           vec3 lightDir = directionalLights[i].direction;
-          vec3 power = directionalLights[i].color * 0.3183;
+          vec3 power = directionalLights[i].color * 0.3183 * (1.0 - 0.75 * isOrgan);
           float wrap = clamp(dot(normal, lightDir) * 0.6 + 0.4, 0.0, 1.0) - clamp(dot(normal, lightDir), 0.0, 1.0);
           reflectedLight.directDiffuse += flesh * power * max(wrap, 0.0) * 0.6 * (1.0 - isEye) * open;
           float through = pow(clamp(dot(toEye, -normalize(lightDir + smoothNormal * 0.35)), 0.0, 1.0), 2.5);
@@ -247,7 +252,7 @@ export function createSkinMaterials(poses) {
     fragment = after(fragment, 'emissivemap_fragment', /* glsl */ `
       float glancing = 1.0 - abs(dot(smoothNormal, normalize(vViewPosition)));
       // Cool light of the sky caught in the wet rim.
-      totalEmissiveRadiance += (vec3(0.05, 0.13, 0.17) + hide * 0.35) * pow(glancing, 3.0) * open * (1.0 - isEye);
+      totalEmissiveRadiance += (vec3(0.05, 0.13, 0.17) + hide * 0.35) * pow(glancing, 3.0) * open * (1.0 - isEye) * (1.0 - isOrgan);
       totalEmissiveRadiance += vec3(0.13, 0.27, 0.36) * vLook.w * pow(glancing, 3.5) * open * (0.6 + 0.8 * mottle) * (1.0 - isEye) * (1.0 - isOrgan) * (1.0 - 0.7 * isFin);
       totalEmissiveRadiance += hide * (1.0 - glancing) * 0.1 * open;
       // Organs of light: they pulse, and flare up with the temper.
@@ -256,8 +261,12 @@ export function createSkinMaterials(poses) {
       // Where to aim: magenta right to the rim with a hot core that beats while it is bare, embers while it is covered.
       float bare = smoothstep(0.5, 1.0, vLook.z);
       float beat = pow(0.5 + 0.5 * sin(uTime * 7.0), 2.0) * bare;
-      float core = pow(1.0 - glancing, 3.0) * light;
-      totalEmissiveRadiance += isOrgan * (1.0 - vLook.y) * vLook.z * (vec3(1.0, 0.015, 0.34) * (0.3 + light * 0.7) * (0.75 + 0.7 * beat) + vec3(1.0, 0.14, 0.5) * core * bare * (0.25 + 0.8 * beat));
+      // Deep like a glass of wine: nearly black at the edge, lit in the middle, veins in front of the light.
+      float deep = pow(1.0 - glancing, 1.6);
+      float core = pow(1.0 - glancing, 5.0) * light;
+      vec3 blood = mix(vec3(0.1, 0.0, 0.045), vec3(1.0, 0.012, 0.36), deep) * (0.16 + light * 0.36) * (0.8 + 0.7 * beat);
+      blood += vec3(1.0, 0.2, 0.52) * core * (0.1 + bare * (0.25 + 0.9 * beat));
+      totalEmissiveRadiance += isOrgan * (1.0 - vLook.y) * vLook.z * blood * (1.0 - 0.8 * organVein);
       totalEmissiveRadiance += mix(vec3(0.2, 0.9, 1.1), vec3(1.0, 0.95, 0.8), mottle) * scar * hurt * 0.35;
       totalEmissiveRadiance += vec3(0.75, 0.5, 0.48) * vLook.x * (0.4 + 0.6 * glancing);
       totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.4, 1.5, 1.7), min(1.0, gone * 1.2) * (0.35 + 0.65 * glancing));

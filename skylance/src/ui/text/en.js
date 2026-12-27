@@ -1,7 +1,7 @@
 /** English texts. `{name}` is filled in by `t`. ja.js has the same keys. */
 export default {
   tagline: 'Rail assault over the Azure Coast',
-  stage: { coast: 'AZURE COAST' },
+  stage: { coast: 'AZURE COAST', reef: 'SUNKEN REEF' },
   campaign: {
     title: 'Chart of the coast', places: 'Places', stage: 'Stage {number}', fly: 'Fly', story: 'Story', back: 'Title', noRank: 'Not flown yet',
     unknown: 'Unknown waters', locked: 'Complete {stage} to open the way.', uncharted: 'Nobody has charted this far yet.',
@@ -16,9 +16,14 @@ export default {
       ['Contacts', 'Darts, gunships and mines. A Harrow guards the middle of the coast.'],
       ['Target', 'The Warden. Its batteries are on its arms, its heart is behind iron.'],
     ],
+    reef: [
+      ['Way in', 'Coral arches and kelp towers, then the ship graves. Night falls on the way.'],
+      ['Contacts', 'Shoals, spitting anemones, crabs in armour and drifting jellies.'],
+      ['Target', 'Undertow. Aim for the swollen lights along its body, and its open throat.'],
+    ],
   },
   story: { label: 'Story', skip: 'Skip', log: 'Log', logTitle: 'What was said', close: 'Close' },
-  objective: { coast: 'Break through and silence the Warden' },
+  objective: { coast: 'Break through and silence the Warden', reef: 'Cross the glowing reef and calm Undertow' },
   difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
 
   menu: {
@@ -75,14 +80,14 @@ export default {
     noBombs: 'No bombs', twin: 'Twin', lock: 'Lock',
     obstacle: 'Obstacle', behind: 'Behind you', shieldLow: 'Shield low',
   },
-  pop: { part: 'Weak point down', formation: 'Formation down', gates: 'All rings threaded', bonus: 'Bonus', ring: 'Ring {index}/{count}' },
+  pop: { part: 'Weak point down', freed: 'Light freed', formation: 'Formation down', gates: 'All rings threaded', bonus: 'Bonus', ring: 'Ring {index}/{count}' },
   toast: {
     ring: 'Shield restored', ringValue: '+30', bomb: 'Smart bomb', bombValue: '+1', laser: 'Twin lasers', laserValue: 'Online',
   },
   banner: {
     mission: 'Mission {number}',
     lost: 'Lancer lost', rebuilt: 'Shield rebuilt', livesOne: '1 lancer left', livesMany: '{count} lancers left',
-    warning: 'Warning', bossRising: 'Colossal machine rising from the sea',
+    warning: 'Warning', rising: { coast: 'Colossal machine rising from the sea', reef: 'Something vast is coming up from the reef' },
   },
   rollHint: { keyboard: 'Roll Q / E', mouse: 'Roll Q / E', gamepad: 'Roll LB / RB', touch: 'Flick to roll' },
   hint: {
@@ -97,6 +102,7 @@ export default {
 
   boss: {
     warden: 'WARDEN', wardenTitle: 'Drowned coast fortress',
+    undertow: 'UNDERTOW', undertowTitle: 'Serpent of the reef',
     harrow: 'HARROW', harrowTitle: 'Heavy interceptor',
   },
   speaker: {

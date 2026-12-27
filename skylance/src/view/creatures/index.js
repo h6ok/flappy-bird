@@ -3,17 +3,26 @@
  * rest of the game only sees `createCreatureViews`.
  */
 import { loadCreature } from './load.js';
+import { animateAnemone, animateJelly } from './drifters.js';
 import { animateFinling } from './finling.js';
 import { createBody, createSchool } from './school.js';
+import { animateNeedle } from './needle.js';
 import { createShade } from './shade.js';
+import { animateCrab, animateWrecker } from './shells.js';
 import { animateUndertow } from './undertow.js';
 
 /** Files, and what moves the bones; it returns the name of the file to draw. Those that swim off do not dissolve. */
 const CREATURES = {
   finling: { files: ['finling', 'finlingFar'], animate: animateFinling },
+  anemone: { files: ['anemone', 'anemoneFar'], animate: animateAnemone },
+  jelly: { files: ['jelly', 'jellyFar'], animate: animateJelly },
+  crab: { files: ['crab'], animate: animateCrab },
+  needle: { files: ['needle'], animate: animateNeedle },
+  wrecker: { files: ['wrecker'], animate: animateWrecker },
+  omen: { files: ['undertow', 'undertowFar'], animate: animateUndertow, swimsOff: true },
   undertow: { files: ['undertow', 'undertowFar'], animate: animateUndertow, swimsOff: true },
 };
-const BY_STAGE = { reef: ['finling', 'undertow'] };
+const BY_STAGE = { reef: ['finling', 'anemone', 'jelly', 'crab', 'needle', 'wrecker', 'undertow'] };
 /** Seconds a body takes to fray into light; the motes are up to effects/living.js. */
 const FADE = 0.75;
 

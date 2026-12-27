@@ -176,6 +176,21 @@ test.describe('SKYLANCE interface', () => {
     await context.close();
   });
 
+  /** Texts that leave the screen or their box. */
+  const outside = (page) => page.evaluate(async () => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // let the animations end
+    const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
+    const scrolls = (e) => e.closest('.scroll');
+    return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
+      const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+      if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e) || getComputedStyle(e).clipPath === 'inset(50%)') return false;
+      const box = e.getBoundingClientRect();
+      if (box.left < -1 || box.right > innerWidth + 1) return true;
+      if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
+      return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
+    }).map((e) => `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 30)}`);
+  });
+
   const sizes = [[390, 844], [320, 568], [844, 390], [667, 375], [960, 540], [800, 1000], [1920, 1080]];
   for (const [language, [width, height]] of ['en', 'ja'].flatMap((name) => sizes.map((size) => [name, size]))) {
     test(`nothing overflows at ${width}x${height} in ${language}`, async ({ page }) => {
@@ -187,22 +202,7 @@ test.describe('SKYLANCE interface', () => {
       await page.addStyleTag({ content: '#view { width: 32px !important; height: 18px !important; }' });
       await page.setViewportSize({ width, height });
       const problems = [];
-      const inspect = async (name) => {
-        const found = await page.evaluate(async () => {
-          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // let the animations end
-          const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
-          const scrolls = (e) => e.closest('.scroll');
-          return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
-            const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
-            if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e) || getComputedStyle(e).clipPath === 'inset(50%)') return false;
-            const box = e.getBoundingClientRect();
-            if (box.left < -1 || box.right > innerWidth + 1) return true;
-            if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
-            return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
-          }).map((e) => `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 30)}`);
-        });
-        problems.push(...found.map((text) => `${name} ${text}`));
-      };
+      const inspect = async (name) => problems.push(...(await outside(page)).map((text) => `${name} ${text}`));
       for (const screen of ['settings', 'controls']) {
         await page.locator(`[data-act="${screen}"]`).click();
         for (const tab of screen === 'controls' ? await page.locator('.tab').all() : [null]) {
@@ -216,19 +216,23 @@ test.describe('SKYLANCE interface', () => {
       await go('chart');
       await inspect('chart');
       await go('fly');
-      const lines = await page.evaluate(async () => {
-        const { scenesOf } = await import('./src/ui/story/index.js');
-        return scenesOf('coast', 'before').flatMap((scene) => scene.lines).length;
-      });
-      for (let i = 0; i < lines; i++) {
-        await inspect(`story ${i}`);
-        if (i === 6) {
-          await go('story-log');
-          await inspect('log');
-          await go('story-log');
+      const story = async (when) => {
+        const lines = await page.evaluate(async (part) => {
+          const { scenesOf } = await import('./src/ui/story/index.js');
+          return scenesOf('coast', part).flatMap((scene) => scene.lines).length;
+        }, when);
+        for (let i = 0; i < lines; i++) {
+          await expect(page.locator('.story')).toBeVisible();
+          await inspect(`story ${when} ${i}`);
+          if (i === lines - 2) {
+            await go('story-log');
+            await inspect(`log ${when}`);
+            await go('story-log');
+          }
+          await page.keyboard.press('ArrowRight');
         }
-        await page.keyboard.press('ArrowRight');
-      }
+      };
+      await story('before');
       await expect(page.locator('.briefing')).toBeVisible();
       await inspect('briefing');
       await page.evaluate(() => {
@@ -255,9 +259,45 @@ test.describe('SKYLANCE interface', () => {
       });
       await expect(page.locator('.results')).toBeVisible();
       await inspect('results');
+      await go('onwards');
+      await story('after');
+      await expect(page.locator('.voyage')).toBeVisible();
+      await inspect('chart with a record');
       expect(problems).toEqual([]);
     });
   }
+
+  test('the story of stages still to come fits as well', async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await page.addStyleTag({ content: '#view { width: 32px !important; height: 18px !important; }' });
+    const problems = [];
+    for (const language of ['en', 'ja']) {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const lines = await page.evaluate(async (value) => {
+          const [{ settings }, { localize }, { scenesOf }, { createStory, STORY_SCREEN }, { STAGES }, { PLACES }] = await Promise.all(
+            ['ui/settings', 'ui/i18n', 'ui/story/index', 'ui/story/player', 'sim/stage', 'ui/places'].map((name) => import(new URL(`src/${name}.js`, document.baseURI))),
+          );
+          settings.language = value;
+          document.documentElement.lang = value;
+          const menu = document.querySelector('#menu');
+          menu.innerHTML = STORY_SCREEN;
+          menu.dataset.screen = 'story';
+          localize(menu);
+          const scenes = PLACES.filter(({ id }) => !STAGES.some((stage) => stage.id === id)).flatMap(({ id }) => [...scenesOf(id, 'before'), ...scenesOf(id, 'after')]);
+          const nothing = () => {};
+          window.story = scenes.length && createStory(menu.querySelector('.story'), { scenes, onDone: nothing, onSpeak: nothing, onSound: nothing, onMusic: nothing, instant: true });
+          return scenes.flatMap((scene) => scene.lines).length;
+        }, language);
+        for (let i = 0; i < lines; i++) {
+          problems.push(...(await outside(page)).map((text) => `${language} ${width}x${height} ${i} ${text}`));
+          if (i < lines - 1) await page.evaluate(() => window.story.next());
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
 
   for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [320, 568, 'left'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null], [800, 1000, null], [600, 800, null]]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
@@ -559,14 +599,19 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.locator('.story-log')).toBeHidden();
     await page.getByRole('button', { name: 'Skip' }).click();
 
+    // The way on is open.
+    await expect(page.getByRole('button', { name: /^SUNKEN REEF/ })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('button', { name: 'AZURE COAST, completed' })).toBeFocused();
     await expect(page.locator('.medals').getByLabel('Rank A')).toBeVisible();
     // Unknown places can be looked at, but not flown to.
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.place-name')).toHaveText('Unknown waters');
     await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeDisabled();
     await page.keyboard.press('Enter');
     await expect(page.locator('#menu')).toHaveAttribute('data-screen', 'chart');
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.getByRole('button', { name: 'Story' }).click();
     await expect(page.locator('.story-text')).toContainText('For eleven years');

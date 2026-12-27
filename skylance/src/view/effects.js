@@ -1,15 +1,20 @@
 /** Shots, explosions and other short-lived effects. */
+import { beat, drawArc, jitter } from './effects/arcs.js';
 import { createBlastShell } from './effects/blast-shell.js';
 import { BEAM } from './effects/beams.js';
 import { boltLength } from './effects/bolts.js';
 import { createDebris } from './effects/debris.js';
 import { createExplosions } from './effects/explosions.js';
+import { createFlashes } from './effects/flashes.js';
+import { createHusks } from './effects/husks.js';
+import { createLightning } from './effects/lightning.js';
 import { createLiving, isLiving } from './effects/living.js';
 import { sharedPools } from './effects/shared.js';
 import { createSpores } from './effects/spores.js';
 import { COLOR, LOOK } from './effects/styles.js';
 import { surfaceOf } from './effects/surface.js';
 import { createClock, prefersReducedMotion, random } from './effects/timing.js';
+import { createWeather } from './effects/weather.js';
 
 const SHIELD_GLASS = 0x7fe6ff;
 const BIG = 5; // enemies at least this large break up in stages
@@ -19,14 +24,18 @@ export function createEffects(scene) {
   const shell = createBlastShell(scene);
   const debris = createDebris(scene, (x, z, size) => explosions.splash(x, z, Math.min(1.2, size * 1.6)));
   const explosions = createExplosions(particles, debris, shell);
-  const living = createLiving(particles, explosions);
+  const husks = createHusks(scene);
+  const living = createLiving(particles, explosions, { beams, husks });
+  const flashes = createFlashes();
+  const lightning = createLightning(particles, beams, flashes, explosions);
+  const weather = createWeather(scene);
   const spores = createSpores(scene);
   const clock = createClock();
   let surface = surfaceOf();
   let speed = 0; // of the ship, for things that move along with it
   let twin = false;
 
-  function drawShots(state, dt) {
+  function drawShots(state, dt, time) {
     for (const s of state.shots) {
       const charge = s.kind === 'charge';
       const v = Math.hypot(s.vx, s.vy, s.vz) || 1;
@@ -56,10 +65,14 @@ export function createEffects(scene) {
       const radius = s.heavy ? 1.7 : 1.04;
       if (s.kind === 'spat') {
         living.drip(s, dt);
-        beams.add(BEAM.GLOB, s.x, s.y, s.z, radius * 1.25, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7);
+        beams.add(BEAM.GLOB, s.x, s.y, s.z, radius * 1.25, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.venom, 1, (s.id % 7) / 7);
         continue;
       }
-      if (s.kind === 'silk') {
+      if (s.kind === 'spark') {
+        // Ball lightning: arcs lick around the same head that all hostile fire has.
+        const seed = beat(time) + s.id * 7;
+        for (let i = 0; i < 2; i++) drawArc(beams, s.x + jitter(seed + i) * radius, s.y + jitter(seed + i + 9) * radius, s.z, s.x + jitter(seed + i + 3) * radius * 2.1, s.y + jitter(seed + i + 6) * radius * 2.1, s.z, seed + i * 13, 0.05, 0.8);
+      } else if (s.kind === 'silk') {
         // The thread it is drawn on; the head is that of all hostile fire.
         const back = 0.42;
         beams.add(BEAM.GLOW, s.x, s.y, s.z, 0.2, s.x - s.vx * back, s.y - s.vy * back, s.z - s.vz * back, 0.05, COLOR.cream, 0.5);
@@ -112,6 +125,9 @@ export function createEffects(scene) {
       debris.clear();
       explosions.clear();
       living.clear();
+      husks.clear();
+      lightning.clear();
+      flashes.clear();
       shell.clear();
     },
     enemyDown(e) {
@@ -143,6 +159,8 @@ export function createEffects(scene) {
     ink: (e) => living.ink(e, speed),
     spores: (e) => living.spores(e, speed),
     silk: (e) => living.silk(e, speed),
+    leader: lightning.leader,
+    strike: (e) => lightning.strike(e, surface),
     breach: (e) => living.breach(e, speed),
     dive: (e) => living.dive(e, speed),
     mineBlast({ x, y, z, radius }) {
@@ -218,13 +236,19 @@ export function createEffects(scene) {
       explosions.update(elapsed);
       debris.update(elapsed);
       shell.update(elapsed);
-      living.update(elapsed, state, speed);
+      living.update(elapsed, state, speed, time);
+      flashes.update(elapsed);
+      weather.update(state, elapsed);
       spores.update(state, elapsed);
-      drawShots(state, elapsed);
+      drawShots(state, elapsed, time);
+      // After the shots: if the pool of beams runs out, it is decoration that goes.
+      husks.update(elapsed);
+      lightning.update(elapsed);
       particles.update(elapsed);
       beams.flush(time);
     },
     onEvent(event) {
+      weather.onEvent(event);
       reactions[event.type]?.(event);
     },
   };

@@ -67,7 +67,7 @@ export const FINLING = {
   update(e, state, dt) {
     const { player } = state;
     const group = state.groups[e.group];
-    const shoal = (group.shoal ??= { mode: 'swim', t: 0, age: 0, fright: 0, down: 0, aim: null, time: -1 });
+    const shoal = (group.shoal ??= { mode: e.path === 'panic' ? 'panic' : 'swim', t: 0, age: 0, fright: 0, down: 0, aim: null, time: -1 });
     if (shoal.time !== state.time) think(shoal, group, state, dt);
     const { slot } = e;
     const { mode, t } = shoal;
@@ -75,7 +75,16 @@ export const FINLING = {
     e.mood = mode;
     e.fright = shoal.fright;
 
-    if (mode === 'swim' || mode === 'flee') {
+    if (mode === 'panic') {
+      // Something is behind them: they do not even look at the ship.
+      const around = slot * GOLDEN;
+      e.fright = 1;
+      e.harmless = true;
+      e.x = Math.cos(around) * (5 + 13 * r) + Math.sin(t * 3 + slot) * 1.2;
+      e.y = Math.max(1.8, 8 + Math.sin(around) * (3 + 5 * r) + Math.cos(t * 2.6 + slot) * 0.8);
+      e.ahead = 215 + (slot % 5) * 9 - 62 * t;
+      if (e.ahead < -14) e.done = true;
+    } else if (mode === 'swim' || mode === 'flee') {
       const lag = slot * 0.055;
       const path = mode === 'swim' ? shoal.t : pathDuration(PATH);
       samplePath(PATH, Math.max(0, path - lag), lead);
@@ -119,10 +128,3 @@ export const FINLING = {
     e.z = player.z - e.ahead;
   },
 };
-
-/** A shoal for a stage script; it starts when the ship reaches `at`. */
-export function shoal(at, count, { side = 1, x = 0, y = 0, reward } = {}) {
-  return Array.from({ length: count }, (_, i) => ({
-    at, kind: 'enemy', type: 'finling', x, y, path: PATH, side, phase: i, group: `${at}-finling`, groupSize: count, reward,
-  }));
-}

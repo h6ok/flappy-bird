@@ -87,6 +87,11 @@ const SUBJECTS = {
   wardenLantern: enemy('warden', { damage: 0.2, down: ['batteryLeft', 'batteryRight'], pose: OPEN_LANTERN }, { quarter: ENEMY_VIEWS.quarter }),
   wardenHeart: enemy('warden', { damage: 0.5, down: ['batteryLeft', 'batteryRight', 'lantern'], pose: OPEN_HEART }, { front: ENEMY_VIEWS.front, eye: { azimuth: 20, elevation: 8, zoom: 2.4, at: [0, 1, 5] } }),
   finling: creature('finling', {}, { ...CREATURE_VIEWS, face: { azimuth: 22, elevation: 8, zoom: 3.4, at: [0, 0.05, 0.9] } }),
+  anemone: creature('anemone', {}, CREATURE_VIEWS),
+  jelly: creature('jelly', {}, CREATURE_VIEWS),
+  needle: creature('needle', {}, CREATURE_VIEWS),
+  crab: creature('crab', {}, CREATURE_VIEWS),
+  wrecker: creature('wrecker', { scale: 0.3 }, CREATURE_VIEWS),
   undertow: creature('undertow', { scale: 0.3, looks: { body: [0, 0, 1, 1], eyes: [0, 0.2, 1.6, 1] } }, {
     ...CREATURE_VIEWS,
     face: { azimuth: 30, elevation: 8, zoom: 9, at: [0, 0, 2] },

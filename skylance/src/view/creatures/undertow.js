@@ -81,7 +81,7 @@ export function animateUndertow(view, e, state, dt, time) {
   turn.setFromAxisAngle(right.set(1, 0, 0), -view.jaw * 0.36);
   bones.head.quaternion.multiply(turn);
   for (let i = 0; i < 3; i++) bones[`tongue${i}`].rotation.set(-0.1 - view.jaw * 0.12 + Math.sin(time * 3.1 - i) * 0.1 * view.jaw, Math.sin(time * 2.3 - i * 0.9) * 0.12 * view.jaw, 0);
-  const swell = 1 + 0.06 * Math.sin(time * 4) + 0.35 * e.parts[5].charge;
+  const swell = 1 + 0.06 * Math.sin(time * 4) + 0.35 * (e.parts[5]?.charge ?? 0);
   bones.throat.scale.setScalar(swell);
 
   view.frill = view.fresh ? e.frill : damp(view.frill, e.frill, 6, dt);
