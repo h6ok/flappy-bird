@@ -191,8 +191,12 @@ function serpent(t) {
 }
 const CUES = [[1, 'breach'], [3, 'coil'], [8, 'dive']];
 
+/** A stand-in for Nimbus: huge and high ahead. A gust blows while the camera looks up at it, and another later. */
+const above = () => ({ x: -6, y: 34, ahead: 80 });
+const GUSTS = [[1, 'loom'], [2, 'gust'], [7.5, 'gust']];
+
 /** Two cameras on the same flight, one of which is told about the serpent. */
-function meetSerpent(aspect, stick, seconds = 13) {
+function meetSerpent(aspect, stick, seconds = 13, where = serpent, cues = CUES) {
   const state = createGame();
   startGame(state, { seed: 3 });
   state.stage = { ...state.stage, script: [] };
@@ -210,10 +214,10 @@ function meetSerpent(aspect, stick, seconds = 13) {
     state.enemies = [];
     step(state, { ...noInput(), ...stick(t) }, STEP);
     drainEvents(state);
-    const { x, y, ahead } = serpent(Math.max(0, t));
+    const { x, y, ahead } = where(Math.max(0, t));
     const enemies = [{ ...HEAD, x, y, z: state.player.z - ahead }];
     for (const { told, camera, rig } of views) {
-      for (const [at, type] of CUES) if (told && t < at && t + STEP >= at) rig.onEvent({ ...HEAD, type, x, y: 0, z: state.player.z - ahead });
+      for (const [at, type] of cues) if (told && t < at && t + STEP >= at) rig.onEvent({ ...HEAD, type, x: type === 'gust' ? 1 : x, y: 0, z: state.player.z - ahead });
       state.enemies = enemies;
       rig.update(state, STEP, t);
       camera.updateMatrixWorld();
@@ -265,5 +269,33 @@ describe.each(SCREENS)('while a serpent breaches, coils and dives, %s', (_, aspe
     expect(most).toBeGreaterThan(2.5);
     expect(jolt).toBeLessThan(0.12); // metres per frame, from one frame to the next
     expect(spin).toBeLessThan(0.8); // degrees per frame
+  });
+});
+
+describe.each(SCREENS)('looking up at a giant in the gusts, %s', (_, aspect) => {
+  it('the aim markers stay where the read-outs leave room, and it glides', () => {
+    let [higher, wider, lower, most, jolt] = [-Infinity, -Infinity, -Infinity, 0, 0];
+    for (const [x, y] of [[0, 0], [-1, 0], [1, 1], [0, -1], [-1, 1]]) {
+      const frames = meetSerpent(aspect, () => ({ x, y }), 10, above, GUSTS);
+      frames.forEach(([staged, plain], i) => {
+        MARKERS.forEach((_range, m) => {
+          const [mx, my] = [staged.marks[m * 2], staged.marks[m * 2 + 1]];
+          higher = Math.max(higher, my - plain.marks[m * 2 + 1]);
+          lower = Math.max(lower, plain.marks[m * 2 + 1] - my);
+          wider = Math.max(wider, Math.abs(mx) - Math.max(0.15, Math.abs(plain.marks[m * 2])));
+          expect(Math.max(Math.abs(mx), Math.abs(my))).toBeLessThan(0.75);
+        });
+        expect(Math.max(Math.abs(staged.craft.x), Math.abs(staged.craft.y))).toBeLessThan(1);
+        most = Math.max(most, staged.place.distanceTo(plain.place));
+        if (i < 2 || x || y) return;
+        const [a, b] = [frames[i - 1][0], frames[i - 2][0]];
+        jolt = Math.max(jolt, staged.place.clone().sub(a.place).distanceTo(a.place.clone().sub(b.place)));
+      });
+    }
+    expect(higher).toBeLessThan(0.04);
+    expect(wider).toBeLessThan(0.04);
+    expect(lower).toBeLessThan(0.33);
+    expect(most).toBeGreaterThan(2.5);
+    expect(jolt).toBeLessThan(0.05);
   });
 });

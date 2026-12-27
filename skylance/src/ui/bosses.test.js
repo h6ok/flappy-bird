@@ -45,6 +45,11 @@ describe('large machines', () => {
     expect(stageOf({ ...harrow, hp: harrow.maxHp * tick }, [tick])).toBe(2);
   });
 
+  it('counts the organs of a creature that belong together as one stage', () => {
+    const parts = [['gillLeft', 40], ['gillRight', 40], ['heart0', 34], ['heart1', 34], ['heart2', 34], ['throat', 98]].map(([name, maxHp]) => ({ name, maxHp }));
+    expect(stageTicks({ maxHp: 280, parts })).toEqual([200 / 280, 98 / 280]);
+  });
+
   it('is only interested in machines that are here and made of parts', () => {
     const enemy = (extra) => ({ id: 1, hp: 5, maxHp: 5, ...extra });
     const find = (...enemies) => largeEnemy({ bossId: 9, enemies });

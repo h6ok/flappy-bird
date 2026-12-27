@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { clamp, damp } from '../core/math.js';
+import { beat, drawArc, jitter } from './effects/arcs.js';
 import { BEAM } from './effects/beams.js';
+import { skyLight } from './effects/flashes.js';
 import { sharedPools } from './effects/shared.js';
 import { COLOR, LOOK } from './effects/styles.js';
 import { surfaceOf } from './effects/surface.js';
@@ -13,7 +15,9 @@ import { createPollen } from './ship/pollen.js';
 import { createSea } from './ship/sea.js';
 import { lookThroughTo } from './ship/see-through.js';
 import { createShell } from './ship/shell.js';
+import { createStorm } from './ship/storm.js';
 import { createTrails } from './ship/trails.js';
+import { createVapour } from './ship/vapour.js';
 
 const CRITICAL = 0.35; // of the shield, below which the hull smokes
 const WATER_EFFECT = 4; // metres above the sea
@@ -21,6 +25,8 @@ const FLAME = [0.03, 1.5, 3.8];
 const BOOST_FLAME = [0.15, 1.6, 4.8];
 const NAV = [[0.05, 3.2, 0.5], [4, 0.04, 0.06]]; // right green, left red
 const SIDES = [1, -1];
+/** Where static gathers on the hull, in the space of the model. */
+const CORNERS = [[0.2, 0.05, -3.6], [-0.2, 0.05, -3.6], [1.3, 0.5, 0.2], [-1.3, 0.5, 0.2], [3.2, 0.2, 0.2], [-3.2, 0.2, 0.2], [0.8, 0.5, 2], [-0.8, 0.5, 2], [0, 0.6, 0.4], [0, 0.45, -1.4]];
 const PETALS = [[0.95, 0.5, 0.6], [1, 0.86, 0.72], [0.62, 0.5, 0.95]];
 
 /** Under-damped spring: a little lag, a little overshoot. */
@@ -52,6 +58,8 @@ export function* createShip(scene) {
   const clock = createClock();
   const sea = createSea();
   const pollen = createPollen();
+  const storm = createStorm();
+  const vapour = createVapour(ship);
   let surface = surfaceOf();
 
   const bank = createSpring(150, 15);
@@ -60,12 +68,13 @@ export function* createShip(scene) {
   const sweep = createSpring(90, 13);
   const flex = createSpring(210, 11);
   const stance = { fold: 0, lift: 0, flaps: [0, 0], nozzle: 0 };
-  const look = { reveal: 1, shimmer: 0, flash: 0, power: 1, wet: 0, below: sea.now.below, pollen: 0 };
+  const look = { reveal: 1, shimmer: 0, flash: 0, power: 1, wet: 0, below: sea.now.below, pollen: 0, rain: 0, storm: { value: 0, x: 0, y: 1, z: 0 } };
   const offset = new THREE.Vector3();
   const tips = [new THREE.Vector3(), new THREE.Vector3()];
   const strengths = [0, 0];
   const point = new THREE.Vector3();
   const back = new THREE.Vector3();
+  const corner = new THREE.Vector3();
 
   let throttle = 1;
   let boost = 0;
@@ -172,7 +181,7 @@ export function* createShip(scene) {
 
   /** Low over the valley the slipstream picks up petals and pollen; a roll shakes the pollen off the hull. */
   function stirPetals(speed, dt) {
-    if (surface.wet) return;
+    if (!surface.petals) return;
     const { x, y, z } = ship.position;
     const near = clamp((8 - y) / 6, 0, 1);
     whirl += dt * near * (26 + boost * 34);
@@ -195,7 +204,8 @@ export function* createShip(scene) {
 
   /** Water that falls on the craft, and drops that leave its wings and tail. */
   function shedWater(speed, dt) {
-    const { wet, raining } = sea.now;
+    const { raining } = sea.now;
+    const { wet } = look;
     if (wet < 0.05) return;
     drip += dt * (raining ? 90 : wet * 26);
     for (; drip > 1; drip -= 1) {
@@ -209,6 +219,21 @@ export function* createShip(scene) {
       const { position } = ship;
       particles.spawn(LOOK.droplet, position.x + (x - position.x) * k, position.y + (y - position.y) * k, z + random(0, 1.4), random(-1, 1), random(-1, 1), -speed * 0.72, 1.1);
     }
+  }
+
+  /** Sparks that creep over the hull, from one corner of it to another. */
+  function crackle(amount, time) {
+    if (amount < 0.03) return;
+    const now = beat(time);
+    for (let i = 0; i < 1 + amount * 4; i++) {
+      const from = CORNERS[Math.floor((jitter(now + i * 3) * 0.5 + 0.5) * CORNERS.length)];
+      const to = CORNERS[Math.floor((jitter(now + i * 7 + 1) * 0.5 + 0.5) * CORNERS.length)];
+      if (from === to) continue;
+      const { x, y, z } = root.localToWorld(corner.fromArray(from));
+      root.localToWorld(corner.fromArray(to));
+      drawArc(beams, x, y, z, corner.x, corner.y, corner.z, now + i * 29, 0.035, 0.35 + amount * 0.65);
+    }
+    for (const tip of tips) beams.glow(tip.x, tip.y, tip.z, 0.5, COLOR.volt, amount * 0.5);
   }
 
   function emitFumes(rate, speed, size, dt) {
@@ -277,8 +302,9 @@ export function* createShip(scene) {
   function updateTrails(state, dt, broken) {
     const p = state.player;
     const turning = smoothstep(0.24, 0.42, Math.abs(p.yaw)) + smoothstep(0.24, 0.34, Math.abs(p.pitch)) * 0.8;
-    const vapour = state.status === 'title' ? 0 : clamp(turning + boost + (p.rollT > 0 ? 0.9 : 0), 0, 1);
-    strengths[0] = strengths[1] = broken ? 0 : damp(strengths[0], vapour, 14, dt);
+    // Humid air condenses at the wing tips all the time.
+    const vapours = state.status === 'title' ? 0 : clamp(turning + boost + (p.rollT > 0 ? 0.9 : 0) + storm.now.humid * 0.55, 0, 1);
+    strengths[0] = strengths[1] = broken ? 0 : damp(strengths[0], vapours, 14, dt);
     if (broken) trails.reset(tips);
     trails.update(dt, tips, strengths);
   }
@@ -310,6 +336,7 @@ export function* createShip(scene) {
       player = p;
       sea.update(dt, p, time);
       pollen.update(dt, p);
+      storm.update(dt, p);
       pose(state, dt, time);
       lookThroughTo(ship.position, playing || falling ? 1 : 0);
       root.position.z = chargeKick;
@@ -321,12 +348,19 @@ export function* createShip(scene) {
       look.shimmer = playing ? smoothstep(0, 0.5, p.invulnerable) : 0;
       look.flash = flash * (prefersReducedMotion() ? 0.4 : 1);
       look.power = 0.85 + boost * 0.7 - brake * 0.35;
-      look.wet = sea.now.wet;
+      look.wet = Math.max(sea.now.wet, storm.now.wet);
+      look.rain = storm.now.rain;
+      look.storm.value = skyLight.value * 0.8;
+      look.storm.x = skyLight.x - p.x;
+      look.storm.y = skyLight.y - p.y;
+      look.storm.z = skyLight.z - p.z;
       look.pollen = pollen.now.dusted;
       setLook(look, time, ship.position.z);
 
       const spinning = p.rollT > 0 ? Math.min(1, p.rollT / 0.14, (PLAYER.rollTime - p.rollT) / 0.05 + 0.25) : 0;
       shell.update(dt, spinning, p.rollDir);
+
+      vapour.update(dt, storm.now.humid, boost, skyLight.value, time);
 
       ship.updateMatrixWorld(true);
       SIDES.forEach((side, i) => {
@@ -341,6 +375,7 @@ export function* createShip(scene) {
       drawEngines(time, scale);
       drawNavigationLights(time, scale, state.status === 'title' ? 0.55 : 1);
       if (playing) {
+        crackle(storm.now.static, time);
         drawCharge(p, state.speed, dt, time);
         drawMuzzleFlash();
       }
@@ -356,6 +391,7 @@ export function* createShip(scene) {
     onEvent(event) {
       sea.onEvent(event, player ?? ship.position);
       pollen.onEvent(event, player ?? ship.position);
+      storm.onEvent(event, player ?? ship.position);
       if (event.type === 'start') surface = surfaceOf(event.stage);
       if (event.type === 'laser') {
         muzzle = 1;

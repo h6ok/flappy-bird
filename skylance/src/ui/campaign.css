@@ -40,7 +40,7 @@
 .place-card:not([data-status="open"]) { border-color: #48657a; }
 .place-name { font-size: 1.7rem; font-weight: 700; line-height: 1.1; }
 .place-text { min-height: 2.6em; color: var(--soft); text-wrap: pretty; }
-.medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin: auto 0 0; padding: 0; list-style: none; }
+.medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: auto 0 0; padding: 0; list-style: none; }
 .medals li { display: grid; justify-items: center; padding: 0.35rem 0.2rem 0.3rem; background: rgb(4 24 44 / 0.6); border-bottom: 3px solid transparent; font-size: 0.82rem; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .medals li.chosen { border-color: var(--cyan); color: var(--ink); }
 .medals b { font-size: 1.9rem; line-height: 1.15; font-style: italic; color: #6d8ba0; }
@@ -48,7 +48,7 @@
 .medals [data-rank="S"] b { color: #ffe08a; }
 .medals :is([data-rank="C"], [data-rank="D"]) b { color: #a9c4d2; }
 .medals small { font-size: 0.75rem; }
-.voyage-list { grid-area: list; grid-template-columns: 1fr 1fr; }
+.voyage-list { grid-area: list; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .voyage-list :is(.primary, .option) { grid-column: 1 / -1; }
 .voyage-list .item[hidden] + .item { grid-column: 1 / -1; }
 .panel.voyage .primary:not(:focus) { background: rgb(95 227 255 / 0.32); }
@@ -64,7 +64,7 @@
 .briefing h1 { padding: 0; font-size: 2.2rem; }
 .briefing .goal { margin-top: 0.2rem; font-size: 1.1rem; }
 .intel { display: grid; gap: 0.4rem; }
-.intel div { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid rgb(185 219 234 / 0.2); }
+.intel div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid rgb(185 219 234 / 0.2); }
 .intel dt { color: var(--cyan); font-weight: 600; }
 .intel dd { text-wrap: pretty; }
 .loading p { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.4em; font-size: 0.95rem; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -74,12 +74,12 @@
 .loading[data-state="failed"] .loading-bar i { background: var(--warm); }
 
 @media (max-aspect-ratio: 4/5) {
-  .voyage { grid-template: "head" auto "map" auto "card" auto "list" auto / 1fr; gap: 0.7rem; }
+  .voyage { grid-template: "head" auto "map" auto "card" auto "list" auto / minmax(0, 1fr); gap: 0.7rem; }
   .place-card { padding: 0.7rem 0.9rem; }
   .place-name { font-size: 1.45rem; }
   .briefing { padding-top: 0; }
   .briefing-map { margin: 0 -1rem; flex-basis: 11rem; }
-  .intel div { grid-template-columns: 1fr; gap: 0; }
+  .intel div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 @media (max-aspect-ratio: 4/5) and (max-height: 660px) {
   .voyage { padding-block: 0.7rem; gap: 0.45rem; }
@@ -101,8 +101,8 @@
   .place-name { font-size: 1.25rem; }
   .place-text { font-size: 0.85rem; min-height: 0; }
   .medals b { font-size: 1.3rem; }
-  .panel.voyage .voyage-list { grid-template-columns: 1fr 1fr; gap: 0.35rem; }
-  #menu .briefing { display: grid; grid-template: "map head" auto "map intel" 1fr "map loading" auto "map nav" auto / minmax(0, 0.8fr) 1.6fr; width: min(54rem, 100%); padding: 0.8rem 1.1rem 0.8rem 0; gap: 0.35rem 1.1rem; }
+  .panel.voyage .voyage-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.35rem; }
+  #menu .briefing { display: grid; grid-template: "map head" auto "map intel" 1fr "map loading" auto "map nav" auto / minmax(0, 0.8fr) minmax(0, 1.6fr); width: min(54rem, 100%); padding: 0.8rem 1.1rem 0.8rem 0; gap: 0.35rem 1.1rem; }
   .briefing-map { grid-area: map; margin: -0.8rem 0; }
   .briefing-map::after { background: linear-gradient(90deg, transparent 60%, rgb(4 24 44 / 0.95)); }
   .briefing header { grid-area: head; }

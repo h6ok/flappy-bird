@@ -1,9 +1,9 @@
 /** Sequencer and instruments. Schedules notes a little ahead of the clock. */
 import { clamp } from '../core/math.js';
 import { createVoices } from './graph.js';
-import { BAR, TRACKS, chord, melody, voicing } from './score.js';
+import { BAR, TRACKS, chord, melody, midi, voicing } from './score.js';
 
-const LAYERS = ['drums', 'perc', 'bass', 'pad', 'arp', 'lead'];
+const LAYERS = ['drums', 'perc', 'bass', 'pad', 'arp', 'lead', 'drone', 'swell', 'glass'];
 const BASS_NOTES = { r: 0, s: 1, 5: 7, R: 12 };
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -15,14 +15,19 @@ const LAYER_RESPONSE = {
   pad: () => 1,
   arp: (i) => 0.45 + 0.55 * i,
   lead: (i) => 0.8 + 0.2 * i,
+  drone: () => 1,
+  swell: () => 1,
+  glass: () => 1,
 };
 
 /** Flatten a track into one list of notes per sixteenth. */
 export function compile(track) {
   const steps = [];
   let loopStep = 0;
+  const starts = [];
   track.sections.forEach((section, index) => {
     const from = steps.length;
+    starts.push(from);
     if (index === track.loopFrom) loopStep = from;
     const bars = section.chords.length;
     for (let i = 0; i < bars * BAR; i++) steps.push([]);
@@ -33,12 +38,16 @@ export function compile(track) {
       const low = 33 + ((chord(name).root + 3) % 12); // from A1 up
       const ladder = [...voicing(name, 62), ...voicing(name, 74)];
       if (section.crash && bar === 0) add(start, 'drums', 'crash');
-      add(start, 'pad', 'pad', { notes: voicing(name, 55), length: BAR });
+      if (section.pad !== false) add(start, 'pad', 'pad', { notes: voicing(name, 55), length: BAR });
+      const held = section.drone?.[bar] ?? '-';
+      if (held !== '-') add(start, 'drone', 'drone', { note: midi(held), length: BAR });
+      if (section.rests?.includes(bar)) return;
       for (let i = 0; i < BAR; i++) {
         const at = (key) => section[key]?.[i] ?? '.';
         const step = start + i;
         const filling = section.fill && bar === bars - 1 && i >= 8;
         if (at('kick') === 'x') add(step, 'drums', 'kick');
+        if (at('heart') === 'x') add(step, 'drums', 'heart');
         if (filling && i % 4 !== 3) add(step, 'drums', 'tom', { note: 52 - i });
         else if (filling || at('snare') !== '.') add(step, 'drums', 'snare', { accent: at('snare') === 'x' ? 1 : 0.4 });
         if (at('hat') !== '.') add(step, 'drums', 'hat', { accent: at('hat') === 'x' ? 1 : 0.55 });
@@ -49,9 +58,20 @@ export function compile(track) {
         if (rung >= 0) add(step, 'arp', 'pluck', { note: ladder[rung % ladder.length], accent: i % 4 === 0 ? 1 : 0.7 });
       }
     });
-    for (const n of melody(section.lead ?? [])) add(n.step, 'lead', 'lead', { note: n.midi, length: n.length, double: section.double });
+    for (const line of ['lead', 'swell', 'glass']) for (const n of melody(section[line] ?? [])) add(n.step, line, line, { note: n.midi, length: n.length, double: section.double });
   });
-  return { steps, loopStep, loops: track.loopFrom !== null };
+  const parts = track.parts?.map((section, i) => ({ from: starts[section], to: starts[track.parts[i + 1]] ?? steps.length }));
+  return { steps, loopStep, loops: track.loopFrom !== null, parts };
+}
+
+/** Keep a place inside its part, or take it to the part that is wanted once a bar is over. */
+export function turn(place, parts) {
+  if (place.wanted !== place.part && place.index % BAR === 0) {
+    place.part = place.wanted;
+    place.index = parts[place.part].from;
+  }
+  const { from, to } = parts[place.part];
+  if (place.index >= to) place.index = from + ((place.index - from) % (to - from));
 }
 
 /** Each instrument plays one note: `(out, time, note, secondsPerStep)`. */
@@ -126,6 +146,48 @@ function createInstruments(graph) {
       if (double) voices.push(osc('triangle', hz(note + 12), t, end + 0.1, graph.gain(0.8, tone)));
       for (const v of voices) vibratoDepth.connect(v.detune);
     },
+    /** Two chambers of a heart, far away. */
+    heart(out, t) {
+      for (const [later, peak] of [[0, 0.62], [0.27, 0.4]]) {
+        const o = osc('sine', 74, t + later, t + later + 0.4, envelope(out, t + later, peak, 0.012, 0.03, 0.3));
+        o.frequency.exponentialRampToValueAtTime(40, t + later + 0.16);
+        // The knock that small speakers can play.
+        osc('triangle', 118, t + later, t + later + 0.14, envelope(out, t + later, peak * 0.22, 0.006, 0.01, 0.1));
+      }
+    },
+    /** One low note that beats against itself, with a breath of water over it. */
+    drone(out, t, { note, length }, step) {
+      const end = t + step * length;
+      const g = envelope(out, t, 0.2, step * 4, Math.max(0.1, end - t - step * 4), 1.2);
+      const f = hz(note);
+      osc('sine', f, t, end + 1.2, g);
+      osc('sine', f * 2 + 0.7, t, end + 1.2, graph.gain(0.55, g));
+      const tone = filter('lowpass', 150, graph.gain(0.5, g), 3);
+      tone.frequency.setValueAtTime(150, t);
+      tone.frequency.linearRampToValueAtTime(330, t + (end - t) * 0.55);
+      tone.frequency.linearRampToValueAtTime(150, end + 1);
+      for (const detune of [-11, 9]) osc('sawtooth', f * 2, t, end + 1.2, tone, detune);
+      hiss(t, end + 1.2, filter('bandpass', 420, graph.gain(0.09, g), 0.6));
+    },
+    /** Bowed: comes out of nothing, leans in and sinks back. */
+    swell(out, t, { note, length }, step) {
+      const seconds = step * length;
+      const g = envelope(out, t, 0.085, seconds * 0.55, seconds * 0.1, seconds * 0.45 + 0.4);
+      const tone = filter('lowpass', 500, g, 2.2);
+      tone.frequency.setValueAtTime(420, t);
+      tone.frequency.linearRampToValueAtTime(1500, t + seconds * 0.6);
+      tone.frequency.linearRampToValueAtTime(360, t + seconds * 1.1 + 0.4);
+      for (const detune of [-13, 0, 12]) {
+        const o = osc('sawtooth', hz(note) * 0.985, t, t + seconds * 1.1 + 0.45, tone, detune);
+        o.frequency.linearRampToValueAtTime(hz(note), t + Math.min(0.5, seconds * 0.3)); // slides into its pitch
+      }
+    },
+    glass(out, t, { note, length }, step) {
+      const ring = Math.max(1.1, Math.min(3.2, step * length * 1.4));
+      for (const [ratio, peak, seconds] of [[1, 0.15, 1], [2.004, 0.05, 0.7], [2.76, 0.035, 0.45], [5.4, 0.014, 0.18]]) {
+        osc('sine', hz(note) * ratio, t, t + ring * seconds + 0.02, envelope(out, t, peak, 0.004, 0.01, ring * seconds));
+      }
+    },
   };
 }
 
@@ -157,10 +219,15 @@ export function createMusic(graph) {
       const step = 60 / track.bpm / 4;
       const out = graph.gain(1, graph.music);
       const layers = Object.fromEntries(LAYERS.map((layer) => [layer, graph.gain(level(track, layer), out)]));
-      for (const [layer, amount] of [['lead', 0.55], ['arp', 0.5]]) layers[layer].connect(graph.gain(amount, graph.musicSends.echo));
-      for (const [layer, amount] of [['lead', 0.5], ['pad', 0.8]]) layers[layer].connect(graph.gain(amount, graph.musicSends.space));
+      for (const [layer, amount] of [['lead', 0.55], ['arp', 0.5], ['glass', 0.6]]) layers[layer].connect(graph.gain(amount, graph.musicSends.echo));
+      for (const [layer, amount] of [['lead', 0.5], ['pad', 0.8], ['swell', 0.9], ['glass', 0.8]]) layers[layer].connect(graph.gain(amount, graph.musicSends.space));
       graph.musicSends.setEcho(step * 3);
-      playing.push({ track, song: songs[name], out, layers, step, index: 0, next: at + gap, end: Infinity });
+      playing.push({ track, song: songs[name], out, layers, step, index: 0, next: at + gap, end: Infinity, part: 0, wanted: 0 });
+    },
+    /** Go to another part of the current track at the next bar line. */
+    cue(part) {
+      const p = playing.at(-1);
+      if (p?.end === Infinity && p.song.parts?.[part]) p.wanted = part;
     },
     /** 0 calm to 1 frantic. */
     setIntensity(value, at = ctx.currentTime) {
@@ -174,7 +241,7 @@ export function createMusic(graph) {
     advance(until) {
       for (let i = playing.length - 1; i >= 0; i--) {
         const p = playing[i];
-        const { steps, loopStep, loops } = p.song;
+        const { steps, loopStep, loops, parts } = p.song;
         // After a stall, rejoin the clock instead of rushing through old notes.
         const late = Math.ceil((ctx.currentTime - p.next) / p.step);
         if (late > 1) {
@@ -182,7 +249,8 @@ export function createMusic(graph) {
           p.index += late;
         }
         while (p.next < Math.min(until, p.end)) {
-          if (p.index >= steps.length) {
+          if (parts) turn(p, parts);
+          else if (p.index >= steps.length) {
             if (!loops) break;
             p.index = loopStep + ((p.index - steps.length) % (steps.length - loopStep));
           }
