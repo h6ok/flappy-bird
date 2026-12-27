@@ -44,7 +44,7 @@ export function buildWing(options) {
     { edge: [2.08, -0.4, -1.42], chord: 0.6, thick: 0.02 },
     { edge: [2.2, -0.66, -1.12], chord: 0.3, thick: 0.01 },
   ], (c, s) => (s > 0.65 ? P.amber : P.slate));
-  return kit.build(options);
+  return kit.build({ ...options, welded: true });
 }
 
 /** Trailing-edge flap, relative to its own hinge line. */
@@ -60,5 +60,5 @@ export function buildFlap(options) {
     const [x, y, z] = flap(s, 0.05, -1, 0.02);
     kit.at({ move: [x, y, z], turn: [0, 0, -0.18] }, () => kit.box(0.06, 0.07, 0.3, P.graphite, 0.2));
   }
-  return kit.build(options);
+  return kit.build({ ...options, welded: true });
 }
