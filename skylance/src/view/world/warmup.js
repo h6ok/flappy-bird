@@ -49,6 +49,30 @@ export function createWarmUp(scene) {
   }
 
   return {
+    /**
+     * Get a whole tree ready that is hidden by its root, such as the next stage,
+     * by drawing `size` of its objects at a time without a triangle.
+     * @returns {(() => void)[]} one step per batch
+     */
+    steps(root, draw, size = 12) {
+      const meshes = [];
+      root.traverse((object) => {
+        if (object.isMesh || object.isPoints) meshes.push(object);
+      });
+      const batches = [];
+      for (let i = 0; i < meshes.length; i += size) batches.push(new Set(meshes.slice(i, i + size)));
+      return batches.map((batch) => () => {
+        const { visible } = root;
+        const seen = meshes.map((mesh) => mesh.visible);
+        root.visible = true;
+        for (const mesh of meshes) mesh.visible = false;
+        const restore = [...batch].map(showNothingOf);
+        draw();
+        for (const undo of restore.reverse()) undo();
+        meshes.forEach((mesh, i) => { mesh.visible = seen[i]; });
+        root.visible = visible;
+      });
+    },
     /** Call once every model is in the scene. */
     start() {
       queue ??= collect();
