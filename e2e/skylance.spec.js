@@ -168,8 +168,11 @@ test.describe('SKYLANCE interface', () => {
       const { state, advance: run } = window.skylance;
       Object.assign(state, { score: 4321, hits: 12, lives: 0, status: 'over' });
       state.events.push({ type: 'over' });
-      run(0.02);
+      run(0.5);
     });
+    await expect(page.locator('#menu')).toBeHidden(); // the crash plays first
+    await expect(page.locator('.aim')).toBeHidden();
+    await page.evaluate(() => window.skylance.advance(1.1));
     await expect(page.getByRole('heading', { name: 'Mission failed' })).toBeVisible();
     await expect(page.locator('#menu .total')).toContainText('4,321');
     await expect(page.locator('#menu .record')).toContainText('New record');

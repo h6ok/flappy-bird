@@ -1,7 +1,8 @@
 /**
  * Keyboard, mouse, touch and gamepad merged into one control state.
  *
- * In `menu` mode the same devices emit `nav`, `confirm` and `back` instead.
+ * In `menu` mode the same devices emit `nav`, `confirm` and `back` instead, and
+ * `tap` for a press beside the menu items.
  * The device used last decides which hints and on-screen controls are shown.
  */
 import { clamp } from './core/math.js';
@@ -37,7 +38,7 @@ const RUMBLES = {
 
 /** @param {object} settings live settings from ui/settings.js */
 export function createInput(root, settings) {
-  const listeners = { confirm: [], back: [], nav: [], pause: [], gesture: [], device: [] };
+  const listeners = { confirm: [], back: [], nav: [], pause: [], gesture: [], device: [], tap: [] };
   const notify = (name, ...data) => listeners[name].forEach((fn) => fn(...data));
 
   let mode = 'menu';
@@ -125,7 +126,11 @@ export function createInput(root, settings) {
   root.addEventListener('pointerdown', (event) => {
     const byTouch = event.pointerType !== 'mouse';
     use(byTouch ? 'touch' : 'mouse');
-    if (mode === 'menu' || isControl(event.target)) return;
+    if (isControl(event.target)) return;
+    if (mode === 'menu') {
+      notify('tap');
+      return;
+    }
     if (byTouch) {
       touch.down(event);
       return;

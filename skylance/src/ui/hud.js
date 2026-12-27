@@ -71,11 +71,12 @@ const TEMPLATE = `
   <p class="hints" data-id="hints"></p>`;
 
 const key = (...names) => names.map((name) => `<kbd>${name}</kbd>`).join('');
+const hint = (list) => list.map((item) => `<span>${item}</span>`).join(' ');
 const HINTS = {
-  keyboard: `${key('↑', '↓', '←', '→')} Steer ${key('Space')} Fire, hold to lock ${key('Shift')} Boost ${key('C')} Brake ${key('Q', 'E')} Roll ${key('B')} Bomb`,
-  mouse: `${key('Move')} Steer ${key('Left')} Fire, hold to lock ${key('Right')} Bomb ${key('Shift')} Boost ${key('C')} Brake ${key('Q', 'E')} Roll`,
-  gamepad: `${key('Stick')} Steer ${key('A')} Fire, hold to lock ${key('RT')} Boost ${key('LT')} Brake ${key('LB', 'RB')} Roll ${key('B')} Bomb`,
-  touch: 'Drag to steer. Hold fire to lock on. Flick sideways to roll.',
+  keyboard: hint([`${key('↑', '↓', '←', '→')} Steer`, `${key('Space')} Fire, hold to lock`, `${key('Shift')} Boost`, `${key('C')} Brake`, `${key('Q', 'E')} Roll`, `${key('B')} Bomb`]),
+  mouse: hint([`${key('Move')} Steer`, `${key('Left')} Fire, hold to lock`, `${key('Right')} Bomb`, `${key('Shift')} Boost`, `${key('C')} Brake`, `${key('Q', 'E')} Roll`]),
+  gamepad: hint([`${key('Stick')} Steer`, `${key('A')} Fire, hold to lock`, `${key('RT')} Boost`, `${key('LT')} Brake`, `${key('LB', 'RB')} Roll`, `${key('B')} Bomb`]),
+  touch: hint(['Drag to steer.', 'Hold fire to lock on.', 'Flick sideways to roll.']),
 };
 const ROLL_HINT = { keyboard: 'Roll Q / E', mouse: 'Roll Q / E', gamepad: 'Roll LB / RB', touch: 'Flick to roll' };
 
@@ -126,6 +127,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
   let hintsFor = 0;
   let bannerFor = 0;
   let rollHints = 3;
+  let rearFor = 0;
   let threatened = false;
   let device = 'keyboard';
 
@@ -187,6 +189,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (Number.isFinite(e.x)) pop('bonus wide', `${BONUSES[e.kind] ?? 'Bonus'}<b>+${e.bonus}</b>`, e, 1.7);
       else toast(['wing', BONUSES[e.kind] ?? 'Bonus', `+${e.bonus}`]);
     },
+    gate: (e) => pop('points', e.count ? `Ring ${e.passed ?? e.index + 1}/${e.count}` : 'Ring', e, 0.9),
+    warning(e) {
+      if (e.kind === 'rear') rearFor = 1.5;
+    },
     item(e) {
       toast(ITEMS[e.item] ?? ['ring', 'Supply', '+1']);
       if (e.item === 'ring') replay(el.shieldBox, 'gain');
@@ -212,6 +218,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     score = 0;
     chainFor = 0;
     rollHints = 3;
+    rearFor = 0;
     for (const name of ['hit', 'jolt', 'gain']) for (const box of [el.vignette, el.shieldBox]) box.classList.remove(name);
     el.chain.classList.remove('on');
     text('stage', state.stage.name);
@@ -276,7 +283,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     if (shots.length && !threatened && rollHints > 0) rollHints -= 1;
     if ((shots.length > 0 || wall) && !threatened) onSound('danger');
     threatened = shots.length > 0 || wall;
-    const caution = wall ? 'Obstacle' : shots.length && rollHints > 0 && p.rollT === 0 ? ROLL_HINT[device] : '';
+    const caution = wall ? 'Obstacle' : shots.length && rollHints > 0 && p.rollT === 0 ? ROLL_HINT[device] : rearFor > 0 ? 'Behind you' : '';
     show('caution', Boolean(caution));
     if (caution) {
       text('cautionText', caution);
@@ -318,6 +325,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
         timed.splice(i, 1);
       }
       if (chainFor > 0 && (chainFor -= dt) <= 0) el.chain.classList.remove('on');
+      rearFor = Math.max(0, rearFor - dt);
       if (hintsFor > 0 && (hintsFor -= dt) <= 0) hideHints();
       if (bannerFor > 0 && (bannerFor -= dt) <= 0) hideBanner();
     },

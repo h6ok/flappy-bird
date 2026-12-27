@@ -9,6 +9,8 @@ const LIMITS = {
   enemyHit: { max: 4, gap: 0.035 },
   spark: { max: 2, gap: 0.06 },
   deflect: { max: 3, gap: 0.05 },
+  shieldHit: { max: 3, gap: 0.05 },
+  telegraph: { max: 1, gap: 0.3 },
   explosion: { max: 5, gap: 0.03 },
 };
 
@@ -96,7 +98,8 @@ export function createSfx(graph) {
       sweep('square', filter('bandpass', 2400, out, 1.5), t, 980 + rng() * 160, 520, 0.05, 0.34);
       wind('bandpass', out, t, 4200, 2600, 0.035, 0.3, { q: 2 });
     },
-    spark(out, t) {
+    spark(out, t, { armor }) {
+      if (armor) sweep('triangle', out, t, 2900 + rng() * 500, 2300, 0.09, 0.2); // glances off
       wind('bandpass', out, t, 5200, 2400, 0.06, 0.25, { q: 2 });
     },
     explosion(out, t, { size = 2 }) {
@@ -183,6 +186,36 @@ export function createSfx(graph) {
     formation(out, t) {
       notes(out, t, [587.3, 698.5, 880, 1174.7, 1396.9], 0.05, 0.34, 0.16);
     },
+    /** Each hoop of a course rings one step higher. */
+    gate(out, t, { index = 0 }) {
+      const base = 587.3 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(index, 7)] / 12);
+      notes(out, t, [base, base * 1.5], 0.06, 0.3, 0.17);
+    },
+    shieldHit(out, t) {
+      sweep('sine', out, t, 1150, 760, 0.13, 0.26);
+      sweep('sine', out, t, 1720, 1140, 0.09, 0.12);
+    },
+    shieldDown(out, t) {
+      wind('highpass', out, t, 6500, 2200, 0.4, 0.3);
+      sweep('sine', out, t, 1500, 180, 0.35, 0.34);
+    },
+    mineLaunch(out, t) {
+      sweep('sine', out, t, 210, 480, 0.18, 0.4, 0.01);
+      wind('bandpass', out, t, 700, 1600, 0.16, 0.22);
+    },
+    telegraph(out, t) {
+      for (const i of [0, 1, 2]) sweep('square', filter('lowpass', 2600, out), t + i * 0.1, 622, 622, 0.05, 0.15);
+    },
+    beam(out, t) {
+      const g = envelope(out, t, 0.12, 0.06, 0.7, 0.35);
+      const tone = filter('lowpass', 1700, g, 2);
+      for (const f of [98, 98.9, 147.4]) osc('sawtooth', f, t, t + 1.15, tone);
+      wind('bandpass', out, t, 2800, 1300, 0.9, 0.18, { attack: 0.05 });
+    },
+    bossRam(out, t) {
+      sweep('sawtooth', filter('lowpass', 900, out), t, 52, 210, 1.2, 0.4, 0.1);
+      wind('lowpass', out, t, 220, 2200, 1.2, 0.55, { attack: 0.3 });
+    },
     alarm(out, t) {
       for (const i of [0, 1]) sweep('square', filter('lowpass', 2100, out), t + i * 0.13, 932, 880, 0.09, 0.17);
     },
@@ -222,7 +255,7 @@ export function createSfx(graph) {
   };
 
   /** Rough lengths, used for voice counting only. */
-  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, explosion: 0.6 };
+  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6 };
 
   return {
     /**
