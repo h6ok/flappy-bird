@@ -6,7 +6,7 @@
 import { clamp, smoothstep } from '../../src/core/math.js';
 
 /** Kinds of surface, see `creatures/skin.js`. */
-export const KIND = { SKIN: 0, FIN: 1, EYE: 2, WET: 3, CORAL: 4 };
+export const KIND = { SKIN: 0, FIN: 1, EYE: 2, WET: 3, CORAL: 4, ORGAN: 5, SCALES: 6 };
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

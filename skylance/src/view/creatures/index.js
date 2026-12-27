@@ -5,12 +5,14 @@
 import { loadCreature } from './load.js';
 import { animateFinling } from './finling.js';
 import { createBody, createSchool } from './school.js';
+import { animateUndertow } from './undertow.js';
 
 /** Files, and what moves the bones; it returns the name of the file to draw. */
 const CREATURES = {
   finling: { files: ['finling', 'finlingFar'], animate: animateFinling },
+  undertow: { files: ['undertow'], animate: animateUndertow },
 };
-const BY_STAGE = { reef: ['finling'] };
+const BY_STAGE = { reef: ['finling', 'undertow'] };
 /** Seconds a body takes to fray into light; the motes are up to effects/living.js. */
 const FADE = 0.75;
 

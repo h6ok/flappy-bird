@@ -84,6 +84,18 @@ const SUBJECTS = {
   wardenLantern: enemy('warden', { damage: 0.2, down: ['batteryLeft', 'batteryRight'], pose: OPEN_LANTERN }, { quarter: ENEMY_VIEWS.quarter }),
   wardenHeart: enemy('warden', { damage: 0.5, down: ['batteryLeft', 'batteryRight', 'lantern'], pose: OPEN_HEART }, { front: ENEMY_VIEWS.front, eye: { azimuth: 20, elevation: 8, zoom: 2.4, at: [0, 1, 5] } }),
   finling: creature('finling', {}, { ...CREATURE_VIEWS, face: { azimuth: 22, elevation: 8, zoom: 3.4, at: [0, 0.05, 0.9] } }),
+  undertow: creature('undertow', { scale: 0.3 }, {
+    ...CREATURE_VIEWS,
+    face: { azimuth: 30, elevation: 8, zoom: 9, at: [0, 0, 2] },
+    mouth: { azimuth: 4, elevation: -6, zoom: 11, at: [0, -0.5, 4] },
+    profile: { azimuth: 90, elevation: 5, zoom: 7, at: [0, 0.5, -1] },
+    flank: { azimuth: 70, elevation: 24, zoom: 4.6, at: [0, 0, -34] },
+    tail: { azimuth: 60, elevation: 20, zoom: 4.6, at: [0, 0, -138] },
+  }),
+  undertowRoar: creature('undertow', { scale: 0.3, pose: { jaw: { turn: [0.62, 0, 0] }, head: { turn: [-0.2, 0, 0] } }, looks: { throat: [0, 0, 1.6, 0] } }, {
+    mouth: { azimuth: 14, elevation: -2, zoom: 9, at: [0, -1.5, 4] },
+    face: { azimuth: 38, elevation: 12, zoom: 7, at: [0, 0, 0] },
+  }),
   finlingFar: creature('finlingFar', {}, { quarter: CREATURE_VIEWS.quarter }),
   finlingGone: creature('finling', { gone: 0.45 }, { quarter: CREATURE_VIEWS.quarter }),
 };

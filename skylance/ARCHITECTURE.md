@@ -51,7 +51,7 @@ another blast, so that a chain of them does not hide the target.
 | `sim/combat.js` | damage, kills, bonuses, drops, losing a life |
 | `sim/enemies.js` | enemy types; `sim/harrow.js` (mid-boss), `sim/warden.js` (boss) |
 | `sim/paths.js`, `sim/stage.js` | flight paths, stage script |
-| `sim/reef/` | creatures of the reef and their shoals |
+| `sim/reef/` | creatures of the reef: `finling.js` (shoal), `undertow.js` (boss), `serpent.js` (its body as points on a track) |
 | `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
 | `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
 | `sim/bot.js` | test pilots for balancing |

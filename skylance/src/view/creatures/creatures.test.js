@@ -24,15 +24,17 @@ describe.each(files)('creature %s', (name) => {
   });
 
   it('hangs every vertex on bones that exist, with weights that add up', () => {
+    let broken = 0; // counted, as asking `expect` for each of 50 000 vertices takes seconds
     for (let i = 0; i < joints.count; i++) {
       let sum = 0;
+      let known = true;
       for (let k = 0; k < 4; k++) {
-        expect(joints.array[i * 4 + k]).toBeLessThan(bones.length);
+        known &&= joints.array[i * 4 + k] < bones.length;
         sum += weights.array[i * 4 + k];
       }
-      expect(sum).toBe(255);
-      expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeGreaterThan(0.9);
+      if (!known || sum !== 255 || Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 0.9) broken += 1;
     }
+    expect(broken).toBe(0);
   });
 
   it('rests in the shape it was sculpted in', () => {

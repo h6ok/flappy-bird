@@ -3,6 +3,7 @@ import { emit, fireFan, fireShot, say, warn } from './core.js';
 import { HARROW } from './harrow.js';
 import { pathDuration, samplePath } from './paths.js';
 import { FINLING } from './reef/finling.js';
+import { UNDERTOW } from './reef/undertow.js';
 import { WARDEN } from './warden.js';
 
 export { aimAtPlayer } from './core.js';
@@ -187,6 +188,7 @@ export const ENEMIES = {
   warden: WARDEN,
   // Creatures of the reef. `living` ones dissolve into light instead of exploding.
   finling: FINLING,
+  undertow: UNDERTOW,
 };
 
 for (const type of Object.values(ENEMIES)) type.update ??= (e, state) => e.path && followPath(e, state);

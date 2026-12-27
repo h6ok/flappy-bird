@@ -72,13 +72,15 @@ export function createSkinMaterials(poses) {
       attribute vec4 surface;
       varying vec4 vTint;
       varying vec4 vSurface;
+      flat varying float vKind;
       varying vec3 vRest;
       varying vec2 vPatch;
       varying vec4 vLook;
       varying vec3 vBeing;`);
     shader.vertexShader = after(vertex, 'project_vertex', /* glsl */ `
       vTint = vec4(tint.rgb * tint.rgb, tint.a);
-      vSurface = vec4(surface.xy / 255.0, surface.z / 32.0, surface.w);
+      vSurface = vec4(surface.xy / 255.0, 0.0, surface.w);
+      vKind = surface.z / 32.0;
       vRest = position * being.w;
       vPatch = uv;
       vLook = boneTexel(joints.x, 3);
@@ -87,7 +89,8 @@ export function createSkinMaterials(poses) {
     let fragment = after(shader.fragmentShader, 'common', /* glsl */ `
       uniform float uTime;
       varying vec4 vTint;
-      varying vec4 vSurface; // openness, thinness, kind, rays of a fin
+      varying vec4 vSurface; // openness, thinness, -, rays of a fin
+      flat varying float vKind;
       varying vec3 vRest;
       varying vec2 vPatch;
       varying vec4 vLook; // hit flash, hurt (eyes: pupil width), glow, temper
@@ -103,17 +106,19 @@ export function createSkinMaterials(poses) {
         return normalize(abs(det) * n - grad + 1e-9);
       }`);
     fragment = after(fragment, 'color_fragment', /* glsl */ `
-      float kind = floor(vSurface.z + 0.5);
-      float isFin = float(kind == 1.0), isEye = float(kind == 2.0), isWet = float(kind == 3.0), isCoral = float(kind == 4.0);
-      float isSkin = 1.0 - max(max(isFin, isEye), max(isWet, isCoral));
+      float kind = floor(vKind + 0.5);
+      float isFin = float(kind == 1.0), isEye = float(kind == 2.0), isWet = float(kind == 3.0), isCoral = float(kind == 4.0), isOrgan = float(kind == 5.0), isScales = float(kind == 6.0);
+      float isSkin = float(kind == 0.0);
       float open = vSurface.x, thin = vSurface.y;
       // Detail fades before it gets finer than a pixel.
       float grainSize = max(length(dFdx(vRest)), length(dFdy(vRest)));
       float near = 1.0 - smoothstep(0.012, 0.05, grainSize);
       float nearer = 1.0 - smoothstep(0.004, 0.02, grainSize);
-      float mottle = noise3(vRest * 3.1 + 4.0) * 0.6 + noise3(vRest * 8.3) * 0.4;
-      float pores = near > 0.0 ? noise3(vRest * vec3(26.0, 26.0, 17.0)) : 0.5;
-      float grain = nearer > 0.0 ? noise3(vRest * 71.0) : 0.5;
+      float mottle = noise3(vRest.yzx * mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6) * 3.1 + 4.0) * 0.6 + noise3(vRest * 8.3) * 0.4;
+      // Turned against the axes, or the lattice of the noise would show.
+      vec3 skew = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6) * vRest;
+      float pores = near > 0.0 ? noise3(skew * 21.0) * 0.6 + noise3(skew.zxy * 37.0) * 0.4 : 0.5;
+      float grain = nearer > 0.0 ? noise3(skew * 71.0) : 0.5;
       vec3 hide = vTint.rgb;
       float light = vTint.a;
       float height = 0.0; // of the bump, in metres
@@ -129,6 +134,36 @@ export function createSkinMaterials(poses) {
         hide *= 0.5 + crust;
         height = (crust * 0.05 + grain * 0.004 * nearer) * near / vBeing.z;
         wet = 0.25;
+      }
+
+      // Scales in staggered rows, each with a rim; broad plates across the belly.
+      if (isScales > 0.5) {
+        float under = smoothstep(0.7, 0.8, 1.0 - abs(vPatch.y - 0.5) * 2.0);
+        vec2 cell = vPatch * vec2(190.0, 34.0);
+        cell.y += 0.5 * mod(floor(cell.x), 2.0);
+        float tone = hash3(vec3(floor(cell), 3.0));
+        vec2 off = fract(cell) - 0.5;
+        float scale = 1.0 - length(vec2(off.x + 0.18 - off.y * off.y * 0.9, off.y * 0.94)) * 1.55;
+        float plate = 1.0 - abs(fract(vPatch.x * 130.0) - 0.4) * 1.5;
+        // From the patch itself: the staggered rows would jump at their seams.
+        float sharp = (1.0 - smoothstep(0.15, 0.6, fwidth(vPatch.x) * 190.0 + fwidth(vPatch.y) * 34.0)) * smoothstep(0.02, 0.055, vPatch.x);
+        float shape = clamp(mix(scale, plate, under), 0.0, 1.0);
+        hide *= mix(1.0, (0.35 + smoothstep(0.0, 0.5, shape)) * mix(0.72 + 0.56 * tone, 1.0, under), sharp);
+        hide *= 0.75 + 0.5 * mottle;
+        height = (smoothstep(0.0, 0.55, shape) * 0.045 * sharp + pores * 0.006 * near) / vBeing.z;
+        wet = mix(0.7, 0.98, tone) - 0.3 * (1.0 - sharp);
+      }
+
+      // Organs: a thin skin over light that drifts, with veins drawn across it.
+      if (isOrgan > 0.5) {
+        vec3 at = vRest * 2.2;
+        float drift = noise3(at + vec3(0.0, -uTime * 0.7, uTime * 0.3));
+        float vein = smoothstep(0.82, 0.98, 1.0 - abs(noise3(at * 1.7 + 9.0) * 2.0 - 1.0));
+        float spent = vLook.y; // a wounded organ goes out, it does not bleed
+        light *= (0.55 + 0.75 * drift) * (1.0 - 0.75 * vein) * (1.0 - spent);
+        hide = mix(hide * (0.5 + 0.5 * drift), vec3(0.16, 0.12, 0.18) * (0.6 + 0.6 * mottle), max(vein * 0.6, spent));
+        height = (vein * 0.03 + mottle * 0.03) * near / vBeing.z;
+        wet = 1.0;
       }
 
       // Fins: ribs of gristle with skin stretched between them.
@@ -173,7 +208,7 @@ export function createSkinMaterials(poses) {
       }
 
       // Pain drains the colour out of the hide in blotches; what is under it shines.
-      float hurt = vLook.y * (1.0 - isEye);
+      float hurt = vLook.y * (1.0 - isEye) * (1.0 - isOrgan);
       float scar = smoothstep(1.02 - hurt * 0.62, 1.12 - hurt * 0.62, mottle * 0.7 + pores * 0.12 + 0.3) * step(0.01, hurt) * (1.0 - isEye);
       hide = mix(hide, vec3(0.55, 0.78, 0.8) * (0.4 + 0.6 * mottle), scar * 0.55);
 
@@ -216,7 +251,7 @@ export function createSkinMaterials(poses) {
       totalEmissiveRadiance += hide * (1.0 - glancing) * 0.1 * open;
       // Organs of light: they pulse, and flare up with the temper.
       float pulse = 0.82 + 0.18 * sin(uTime * 2.6 + vRest.z * 1.4 + vBeing.y * 40.0);
-      totalEmissiveRadiance += vTint.rgb * light * light * vLook.z * mix(pulse * 2.6, 1.5, isEye);
+      totalEmissiveRadiance += vTint.rgb * light * light * vLook.z * mix(pulse * mix(2.6, 1.9, isOrgan), 1.5, isEye);
       totalEmissiveRadiance += mix(vec3(0.2, 0.9, 1.1), vec3(1.0, 0.95, 0.8), mottle) * scar * hurt * 0.35;
       totalEmissiveRadiance += vec3(0.75, 0.5, 0.48) * vLook.x * (0.4 + 0.6 * glancing);
       totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.4, 1.5, 1.7), min(1.0, gone * 1.2) * (0.35 + 0.65 * glancing));

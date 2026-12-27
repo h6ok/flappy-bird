@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const CREATURES = {
   finling: ['reef', 'finling', 0.85],
   finlingFar: ['reef', 'finling', 0.42],
+  undertow: ['reef', 'undertow', 1],
 };
 
 const names = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
