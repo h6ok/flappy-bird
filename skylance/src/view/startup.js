@@ -12,9 +12,12 @@ export const FRAME = 'frame';
  */
 export function createStartup(work, { budget = 12, clock = () => performance.now() } = {}) {
   let ready = false;
+  let steps = 0;
   const missed = [];
   return {
     get ready() { return ready; },
+    /** Pieces of work done so far. */
+    get steps() { return steps; },
     /**
      * Do one frame's share, or with `all` everything that is left.
      * @returns {boolean} whether the start-up is done
@@ -24,6 +27,7 @@ export function createStartup(work, { budget = 12, clock = () => performance.now
       while (!ready) {
         const { done, value } = work.next();
         ready = Boolean(done);
+        steps += 1;
         if (!all && (value === FRAME || clock() >= end)) break;
       }
       return ready;

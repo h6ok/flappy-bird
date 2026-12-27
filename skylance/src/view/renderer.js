@@ -20,6 +20,9 @@ const nextFrame = () => new Promise((resolve) => {
   else requestAnimationFrame(() => resolve());
 });
 
+/** About how many steps the start-up takes; only the loading bar uses it. */
+const ROUGH_STEPS = 60;
+
 export function createRenderer(canvas) {
   // The composer's target is multisampled; the canvas itself needs neither that nor depth.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
@@ -99,15 +102,17 @@ export function createRenderer(canvas) {
     // Browsers that compile in parallel say when they are done; the others just wait at the first draw.
     for (let frames = 0; frames < 240 && !compiled(); frames += 1) yield FRAME;
   })());
-  let started = null; // tells whoever loads a stage that the start-up is over
+  let started = null; // tells whoever loads a stage that the first picture is drawn, which is a large part of the wait
+  let drawn = false;
   const start = new Promise((resolve) => { started = resolve; });
   let settled = false; // still building models: frame times say nothing about rendering
   function dispatch(event, state) {
     for (const part of parts) part.onEvent(event, state);
   }
   function prepare(state) {
-    if (!startup.advance(debug || state.status !== 'title')) return;
-    started();
+    const ready = startup.advance(debug || state.status !== 'title');
+    for (const { tell } of loading.values()) tell(Math.min(1, startup.steps / ROUGH_STEPS));
+    if (!ready) return;
     canvas.style.opacity = 1;
     startup.replay((event) => dispatch(event, state));
     if (debug) world.work(Infinity);
@@ -118,9 +123,13 @@ export function createRenderer(canvas) {
   let warmed = false; // what the first stage left hidden is being warmed up
   const draw = () => post.render(world.look);
 
-  async function load(id, onProgress) {
+  async function load(id, tell) {
+    // A start-up still going on takes its part of the bar: nearly all of it for the stage it builds.
+    const from = drawn ? 0 : world.has(id) ? 0.95 : 0.2;
+    loading.get(id).tell = (share) => tell(share * from);
     await start;
     if (world.has(id)) return;
+    const onProgress = (share) => tell(from + share * (1 - from));
     // Fetching is the first half of the bar, building the second. The scenery is the larger part of the files.
     const share = { scenery: 0, creatures: 0 };
     const fetched = (part, value) => {
@@ -163,7 +172,7 @@ export function createRenderer(canvas) {
       const tell = (share) => { for (const listener of listeners) listener(share); };
       const done = last.then(() => load(stageId, tell)).finally(() => loading.delete(stageId));
       last = done.catch(() => {});
-      loading.set(stageId, { done, listeners });
+      loading.set(stageId, { done, listeners, tell() {} });
     }
     const { done, listeners } = loading.get(stageId);
     listeners.add(onProgress);
@@ -200,6 +209,9 @@ export function createRenderer(canvas) {
       settled = world.work(4);
       if (settled && !warmed) warmUp.start();
       warmed ||= settled;
+      if (drawn) return;
+      drawn = true;
+      started();
     },
     /** Move only the camera, for scripts that need `project` but no picture. */
     follow(state, dt, time) {
