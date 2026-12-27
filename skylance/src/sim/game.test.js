@@ -244,7 +244,7 @@ describe('boss', () => {
       for (let i = 0; i < 60 * 5; i++) step(state, noInput(), STEP);
       phases.push(...drainEvents(state).filter((e) => e.type === 'bossPhase').map((e) => e.phase));
     };
-    run(state, 4);
+    run(state, 6);
     destroy('batteryLeft', 'batteryRight');
     fight();
     destroy('lantern');
@@ -297,7 +297,7 @@ describe('boss', () => {
   it('every attack leaves a place to be safe', () => {
     // A pilot that only follows the marks survives a long fight without shooting.
     const { state } = bossFight();
-    const pilot = createPilot({ reaction: 0.15, error: 0.5 });
+    const pilot = createPilot({ reaction: 0.15, error: 0.5, attention: 1 });
     for (let phase = 1; phase <= 3; phase++) {
       const boss = state.enemies.find((e) => e.id === state.bossId);
       boss.bossPhase = phase;
