@@ -93,11 +93,14 @@ export function createFleetMaterials(poses) {
       // Far out by day only the silhouette counts: pale trim would melt into the
       // bright haze, so small craft go dark there and keep nothing but their reds.
       float distant = 0.0;
+      float toSun = 0.0;
       #ifdef USE_FOG
-        distant = smoothstep(26.0, 90.0, vFogDepth) * smoothstep(60.0, 85.0, fogNear) * (1.0 - stone) * solid;
+        // In front of the sun its glow lies over everything: go dark sooner there.
+        toSun = smoothstep(0.945, 0.985, dot(normalize((vec4(vFogView, 0.0) * viewMatrix).xyz), SUN_DIR));
+        distant = smoothstep(mix(26.0, 6.0, toSun), mix(90.0, 42.0, toSun), vFogDepth) * smoothstep(60.0, 85.0, fogNear) * (1.0 - stone) * solid;
       #endif
       float red = smoothstep(0.08, 0.3, diffuseColor.r - 1.5 * diffuseColor.g);
-      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.012, 0.15), vec3(0.4, 0.003, 0.016), red), distant * 0.92);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.012, 0.15), vec3(0.4, 0.003, 0.016), red) * (1.0 - 0.6 * toSun), distant * 0.92);
       // Scorched where it was hit hardest; the rims of the burns still glow.
       float wound = vLook.y * 0.62 + 0.14 - (broad.b * 0.88 + skin.b * 0.12);
       float burn = smoothstep(-0.03, 0.05, wound) * step(0.02, vLook.y) * solid;
@@ -122,6 +125,8 @@ export function createFleetMaterials(poses) {
       totalEmissiveRadiance += mix(vec3(1.0, 0.12, 0.26), vec3(0.5, 0.42, 0.6), stone) * smoothstep(0.76, 1.0, glancing) * 0.36 * occlusion * solid * (1.0 - distant);
       // The sun is behind them: a little light of their own from the front, more on the pale stone.
       totalEmissiveRadiance += diffuseColor.rgb * (1.0 - glancing) * mix(0.12, 0.42, stone) * (0.4 + 0.6 * occlusion) * solid;
+      // No paint is dark behind that glow, but a deeper hue still comes through it.
+      totalEmissiveRadiance += mix(vec3(0.004, 0.0, 0.075), vec3(0.16, 0.0, 0.0), red) * distant * toSun;
       totalEmissiveRadiance += vec3(1.5, 1.05, 0.95) * vLook.x;`);
     fragment = after(fragment, 'aomap_fragment', /* glsl */ `
       float ambient = mix(0.2, 1.0, occlusion);
