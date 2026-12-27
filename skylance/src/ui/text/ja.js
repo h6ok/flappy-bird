@@ -2,6 +2,22 @@
 export default {
   tagline: '紺碧の海岸を駆けるレールシューター',
   stage: { coast: '紺碧の海岸' },
+  campaign: {
+    title: '海岸の海図', places: '行き先', stage: 'ステージ{number}', fly: '出撃する', story: 'ストーリー', back: 'タイトルへ', noRank: '未出撃',
+    unknown: '未知の海域', locked: '「{stage}」をクリアすると進めます。', uncharted: 'この先は、まだ誰も海図にしていない。',
+    status: { open: '{name}', cleared: '{name}、クリア済み', locked: '{name}、未開放', uncharted: '未知の海域' },
+  },
+  briefing: {
+    label: 'ブリーフィング', launch: '発進', chart: '海図に戻る',
+    loading: 'ステージを準備中', waiting: '準備ができしだい発進します', ready: '準備完了', leaving: 'まもなく発進',
+    failed: 'ステージを読み込めませんでした。通信環境を確認して、もう一度お試しください。', retry: 'もう一度試す',
+    coast: [
+      ['進路', '海面すれすれを飛び、岩の柱と古い信号リングの間を抜ける。'],
+      ['敵影', 'ダート、ガンシップ、機雷。海岸の中ほどを、ハロウが守っている。'],
+      ['目標', 'ウォーデン。両腕に砲台、鉄の扉の奥に心臓がある。'],
+    ],
+  },
+  story: { label: 'ストーリー', skip: 'スキップ', log: 'ログ', logTitle: 'これまでの会話', close: '閉じる' },
   objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ' },
   difficulty: { easy: 'イージー', normal: 'ノーマル', hard: 'ハード' },
 
@@ -42,7 +58,7 @@ export default {
   results: {
     clear: 'ミッション成功', over: 'ミッション失敗', score: 'スコア', rank: 'ランク',
     hits: '撃破数', accuracy: '命中率', chain: '最大連鎖', formations: '編隊撃破', damage: '被ダメージ', lives: '残機',
-    record: '新記録', best: 'ベスト {score}', again: 'もう一度出撃', retry: '再挑戦', title: 'タイトルへ',
+    record: '新記録', best: 'ベスト {score}', again: 'もう一度出撃', retry: '再挑戦', next: '次へ', chart: '海図へ',
   },
 
   next: {

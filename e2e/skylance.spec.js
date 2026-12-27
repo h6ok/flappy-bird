@@ -73,8 +73,24 @@ test('SKYLANCE starts from the keyboard and pauses', async ({ page }) => {
   try {
     await page.goto(`${site.url}skylance/index.html`);
     await expect(page.locator('#menu h1')).toBeVisible();
-    // Right away: the models are still being built.
+    // The first time there is a story: chart, two scenes skipped at once, briefing.
+    const screen = page.locator('#menu');
     await page.keyboard.press('Space');
+    await expect(screen).toHaveAttribute('data-screen', 'chart');
+    await page.keyboard.press('Enter');
+    await expect(screen).toHaveAttribute('data-screen', 'story');
+    await expect(page.locator('.story-text')).toContainText('For eleven years');
+    await page.keyboard.press('Escape');
+    await expect(screen).toHaveAttribute('data-screen', 'briefing');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+
+    // From then on two confirms are enough, even while the models are still being built.
+    await page.reload();
+    await expect(page.locator('#menu h1')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(screen).toHaveAttribute('data-screen', 'chart');
+    await page.keyboard.press('Enter');
     await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
     await expect(page.locator('#view')).toHaveCSS('opacity', '1');
     await page.keyboard.press('KeyP');
@@ -96,6 +112,13 @@ test.describe('SKYLANCE interface', () => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
   }));
+  /** From the title into flight as somebody who knows the story. */
+  const heard = { seen: ['coast-lamps', 'coast-hangar'], last: 'coast' };
+  const knowTheStory = (page) => page.addInitScript((journey) => localStorage.setItem('skylance.journey', JSON.stringify(journey)), heard);
+  const launch = (page) => test.step('launch', async () => {
+    for (const name of ['Launch', 'Fly', 'Take off']) await page.getByRole('button', { name, exact: true }).tap();
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+  });
   const advance = (page, seconds) => page.evaluate((time) => {
     window.skylance.advance(time);
     const { player, status } = window.skylance.state;
@@ -150,7 +173,7 @@ test.describe('SKYLANCE interface', () => {
     await context.close();
   });
 
-  const sizes = [[390, 844], [844, 390], [960, 540], [1920, 1080]];
+  const sizes = [[390, 844], [320, 568], [844, 390], [667, 375], [960, 540], [800, 1000], [1920, 1080]];
   for (const [language, [width, height]] of ['en', 'ja'].flatMap((name) => sizes.map((size) => [name, size]))) {
     test(`nothing overflows at ${width}x${height} in ${language}`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 180 });
@@ -168,7 +191,7 @@ test.describe('SKYLANCE interface', () => {
           const scrolls = (e) => e.closest('.scroll');
           return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
             const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
-            if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e)) return false;
+            if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e) || getComputedStyle(e).clipPath === 'inset(50%)') return false;
             const box = e.getBoundingClientRect();
             if (box.left < -1 || box.right > innerWidth + 1) return true;
             if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
@@ -186,6 +209,25 @@ test.describe('SKYLANCE interface', () => {
         await page.keyboard.press('Escape');
       }
       await inspect('title');
+      const go = (action) => page.locator(`[data-act="${action}"]:visible`).first().click();
+      await go('chart');
+      await inspect('chart');
+      await go('fly');
+      const lines = await page.evaluate(async () => {
+        const { scenesOf } = await import('./src/ui/story/index.js');
+        return scenesOf('coast', 'before').flatMap((scene) => scene.lines).length;
+      });
+      for (let i = 0; i < lines; i++) {
+        await inspect(`story ${i}`);
+        if (i === 6) {
+          await go('story-log');
+          await inspect('log');
+          await go('story-log');
+        }
+        await page.keyboard.press('ArrowRight');
+      }
+      await expect(page.locator('.briefing')).toBeVisible();
+      await inspect('briefing');
       await page.evaluate(() => {
         const { state, start, advance: run } = window.skylance;
         start({ seed: 3 });
@@ -388,8 +430,9 @@ test.describe('SKYLANCE interface', () => {
   test('turning the phone keeps the flight and lets go of every button', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en-US' });
     const page = await context.newPage();
+    await knowTheStory(page);
     await open(page);
-    await page.getByRole('button', { name: 'Launch' }).tap();
+    await launch(page);
     const touch = (type, id, clientX, clientY) => page.evaluate(([name, init]) => {
       document.elementFromPoint(init.clientX, init.clientY).dispatchEvent(new PointerEvent(name, { ...init, pointerType: 'touch', bubbles: true, cancelable: true }));
     }, [type, { pointerId: id, clientX, clientY }]);
@@ -485,17 +528,82 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.locator('#menu .record')).toContainText('New record');
     await expect(page.getByLabel('Rank D')).toBeVisible();
     await expect(page.locator('.rank .next')).toHaveText('Complete the mission for a better rank');
-    await page.getByRole('button', { name: 'Title' }).click();
+    await page.getByRole('button', { name: 'Chart' }).click();
+    await expect(page.locator('.medals .chosen')).toContainText('4,321');
+    await page.keyboard.press('Escape');
     await expect(page.locator('#menu .best')).toContainText('004321');
+  });
+
+  test('a cleared stage tells what happened next, once, and keeps its rank on the chart', async ({ page }) => {
+    await knowTheStory(page);
+    await open(page);
+    await fly(page);
+    await page.evaluate(() => {
+      const { state, advance: run } = window.skylance;
+      Object.assign(state, { score: 48250, hits: 112, status: 'clear' });
+      Object.assign(state.stats, { shotsFired: 400, shotsHit: 180, enemiesSpawned: 95, formations: 17, maxChain: 4, damageTaken: 80 });
+      state.events.push({ type: 'clear' });
+      run(6.1);
+    });
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('.story-text')).toContainText('The Warden goes down');
+    await page.locator('.story').click({ position: { x: 300, y: 200 } });
+    await expect(page.locator('.figure.speaks')).toHaveAttribute('data-mood', 'laugh');
+    await expect(page.locator('.story-name')).toContainText('TOBI');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.story-log dd')).toHaveCount(2);
+    await page.keyboard.press('Escape'); // closes the log, not the story
+    await expect(page.locator('.story-log')).toBeHidden();
+    await page.getByRole('button', { name: 'Skip' }).click();
+
+    await expect(page.getByRole('button', { name: 'AZURE COAST, completed' })).toBeFocused();
+    await expect(page.locator('.medals').getByLabel('Rank A')).toBeVisible();
+    // Unknown places can be looked at, but not flown to.
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.place-name')).toHaveText('Unknown waters');
+    await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#menu')).toHaveAttribute('data-screen', 'chart');
+    await page.keyboard.press('ArrowLeft');
+    await page.getByRole('button', { name: 'Story' }).click();
+    await expect(page.locator('.story-text')).toContainText('For eleven years');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.briefing')).toBeVisible(); // no story again
+  });
+
+  test('the briefing shows how a stage loads, and tries again when that fails', async ({ page }) => {
+    await knowTheStory(page);
+    await open(page);
+    await page.evaluate(() => {
+      window.skylance.view.prepare = (stage, onProgress) => new Promise((resolve, reject) => { window.load = { stage, onProgress, resolve, reject }; });
+    });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    const bar = page.getByRole('progressbar');
+    await expect(bar).toHaveAttribute('aria-valuenow', '0');
+    expect(await page.evaluate(() => window.load.stage)).toBe('coast');
+    await page.evaluate(() => {
+      window.load.onProgress(0.42);
+      window.skylance.advance(0);
+    });
+    await expect(bar).toHaveAttribute('aria-valuenow', '42');
+    await page.evaluate(() => window.load.reject(new Error('offline')));
+    await expect(page.locator('.loading')).toContainText('could not be loaded');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'title');
+    await expect(page.locator('.loading')).toContainText('Taking off as soon as');
+    await page.evaluate(() => window.load.resolve());
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
   });
 
   for (const [name, viewport] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
     test(`every action is reachable by touch in ${name}`, async ({ browser }) => {
       const context = await browser.newContext({ viewport, hasTouch: true, locale: 'en-US' }); // isMobile is Chromium and WebKit only
       const page = await context.newPage();
+      await knowTheStory(page);
       await open(page);
-      await page.getByRole('button', { name: 'Launch' }).tap();
-      await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+      await launch(page);
       await advance(page, 0.1);
       for (const pad of ['Fire, hold to charge', 'Boost', 'Brake', 'Smart bomb', 'Barrel roll', 'Pause']) {
         const box = await page.getByRole('button', { name: pad, exact: true }).boundingBox();
@@ -551,9 +659,14 @@ test.describe('SKYLANCE interface', () => {
       navigator.getGamepads = () => [pad];
       window.pad = { pad, press: (i, on) => { buttons[i] = { pressed: on, value: on ? 1 : 0 }; } };
     });
+    await knowTheStory(page);
     await open(page, '');
     const button = (i, on) => page.evaluate(([index, value]) => window.pad.press(index, value), [i, on]);
     const game = page.locator('#game');
+    await button(0, true);
+    await expect(page.locator('#menu')).toHaveAttribute('data-screen', 'chart');
+    await button(0, false);
+    await page.waitForTimeout(100);
     await button(0, true);
     await expect(game).toHaveAttribute('data-status', 'playing');
     await expect(game).toHaveAttribute('data-device', 'gamepad');
