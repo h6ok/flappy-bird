@@ -111,9 +111,13 @@ export function createWorld(scene, renderer) {
   scene.add(...sky.objects, ocean.object, scenery.object, ...life.objects, streaks.object);
 
   // Hidden, but part of the scene: compiled with everything else at start-up.
+  // Each is hidden by itself, which lets the warm-up take them one at a time.
   const samples = new THREE.Group();
-  samples.visible = false;
-  samples.add(...obstacles.samples, ...items.samples, ocean.sample);
+  function sample(object) {
+    object.traverse((mesh) => { mesh.visible = !mesh.isMesh; });
+    samples.add(object);
+  }
+  for (const object of [...obstacles.samples, ...items.samples, ocean.sample]) sample(object);
   scene.add(samples);
 
   const look = { mood: 0, blur: 0 };
@@ -124,7 +128,7 @@ export function createWorld(scene, renderer) {
   let rush = 0;
   let underway = 0; // seconds since the mission began
   // What the title can do without, in the order the journey needs it.
-  const chores = [...scenery.steps, ...items.steps, ...obstacles.steps, () => reflect(1)];
+  const chores = [...scenery.steps, ...[...items.steps, ...obstacles.steps].map((build) => () => sample(build())), () => reflect(1)];
 
   return {
     /** Start-up in pieces, so the page can paint and answer in between. */
