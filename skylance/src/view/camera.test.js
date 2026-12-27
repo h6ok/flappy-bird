@@ -180,3 +180,90 @@ it('the camera eases into boost and brake, and into the ending', () => {
   expect(turn(() => ({ brake: true }))).toBeLessThan(1);
   expect(turn(() => ({ boost: true }))).toBeLessThan(1);
 });
+
+/** A stand-in for the serpent of the reef: it breaches ahead, winds around the course, then goes under. */
+const HEAD = { id: 'serpent', type: 'none', radius: 6 };
+function serpent(t) {
+  if (t < 1) return { x: 9, y: -20 + t * 14, ahead: 62 };
+  if (t < 3) return { x: 9 - (t - 1) * 4, y: 16 * Math.sin(((t - 1) / 2) * 2) - 2, ahead: 62 - (t - 1) * 8 };
+  const turn = (t - 3) * 1.4;
+  return { x: Math.sin(turn + 0.1) * 20, y: 9 + Math.cos(turn) * 9, ahead: 45 + Math.sin(turn * 0.5) * 60 };
+}
+const CUES = [[1, 'breach'], [3, 'coil'], [8, 'dive']];
+
+/** Two cameras on the same flight, one of which is told about the serpent. */
+function meetSerpent(aspect, stick, seconds = 13) {
+  const state = createGame();
+  startGame(state, { seed: 3 });
+  state.stage = { ...state.stage, script: [] };
+  const views = [true, false].map((told) => {
+    const camera = new THREE.PerspectiveCamera(60, aspect, 0.3, 1000);
+    const rig = createCameraRig(camera);
+    rig.onEvent({ type: 'start' });
+    return { told, camera, rig };
+  });
+  drainEvents(state);
+  const frames = [];
+  const craft = new THREE.Vector3();
+  for (let t = -2; t < seconds; t += STEP) {
+    state.player.invulnerable = 9;
+    state.enemies = [];
+    step(state, { ...noInput(), ...stick(t) }, STEP);
+    drainEvents(state);
+    const { x, y, ahead } = serpent(Math.max(0, t));
+    const enemies = [{ ...HEAD, x, y, z: state.player.z - ahead }];
+    for (const { told, camera, rig } of views) {
+      for (const [at, type] of CUES) if (told && t < at && t + STEP >= at) rig.onEvent({ ...HEAD, type, x, y: 0, z: state.player.z - ahead });
+      state.enemies = enemies;
+      rig.update(state, STEP, t);
+      camera.updateMatrixWorld();
+    }
+    if (t < 0) continue;
+    frames.push(views.map(({ camera }) => ({
+      marks: placeMarkers(camera, state.player, []),
+      craft: craft.copy(state.player).project(camera).clone(),
+      place: camera.position.clone().setZ(camera.position.z - state.player.z),
+      turn: camera.quaternion.clone(),
+      t,
+    })));
+  }
+  return frames;
+}
+
+describe.each(SCREENS)('while a serpent breaches, coils and dives, %s', (_, aspect) => {
+  it('the aim markers stay where the read-outs leave room, and the craft in the picture', () => {
+    let [higher, wider, lower] = [-Infinity, -Infinity, -Infinity];
+    for (const [x, y] of STICKS) {
+      for (const [staged, plain] of meetSerpent(aspect, () => ({ x, y }))) {
+        MARKERS.forEach((_range, i) => {
+          const [mx, my] = [staged.marks[i * 2], staged.marks[i * 2 + 1]];
+          higher = Math.max(higher, my - plain.marks[i * 2 + 1]);
+          lower = Math.max(lower, plain.marks[i * 2 + 1] - my);
+          wider = Math.max(wider, Math.abs(mx) - Math.max(0.15, Math.abs(plain.marks[i * 2])));
+          expect(Math.max(Math.abs(mx), Math.abs(my))).toBeLessThan(0.75);
+        });
+        expect(Math.abs(staged.craft.x)).toBeLessThan(1);
+        expect(Math.abs(staged.craft.y)).toBeLessThan(1);
+      }
+    }
+    expect(higher).toBeLessThan(0.04);
+    expect(wider).toBeLessThan(0.04);
+    expect(lower).toBeLessThan(0.33); // not down onto the craft either
+  });
+
+  it('it moves a good deal, but glides', () => {
+    const frames = meetSerpent(aspect, () => ({ x: 0, y: 0 }));
+    let [most, jolt, spin] = [0, 0, 0];
+    frames.forEach(([staged, plain], i) => {
+      most = Math.max(most, staged.place.distanceTo(plain.place));
+      if (i < 2) return;
+      const [a, b] = [frames[i - 1][0], frames[i - 2][0]];
+      const quiet = CUES.every(([at, kind]) => kind === 'coil' || staged.t < at || staged.t > at + 1.2); // apart from the shaking
+      if (quiet) jolt = Math.max(jolt, staged.place.clone().sub(a.place).distanceTo(a.place.clone().sub(b.place)));
+      if (quiet) spin = Math.max(spin, THREE.MathUtils.radToDeg(staged.turn.angleTo(a.turn)));
+    });
+    expect(most).toBeGreaterThan(2.5);
+    expect(jolt).toBeLessThan(0.12); // metres per frame, from one frame to the next
+    expect(spin).toBeLessThan(0.8); // degrees per frame
+  });
+});
