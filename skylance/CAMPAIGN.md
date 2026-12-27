@@ -81,9 +81,10 @@ limits. Size is not a goal of its own: what counts is what a player sees.
 | Creature models | `src/view/creatures/`, separate from the machines in `src/view/enemies/`; both follow the same enemy state |
 | Story | `src/ui/story/`: scenes as data `{ id, picture, lines: [{ speaker, text }] }`, before and after each stage; can be skipped, never shown again unasked |
 | Progress | `src/ui/settings.js`: stages open once the one before is cleared, on any difficulty; best result per stage and difficulty. Records saved before the campaign count for `coast` |
-| Creatures in effects | `living: true` on the type in `ENEMIES`, or on the event, which wins (`bossBurst` needs it there): light instead of fire, ripples instead of sparks. The skin itself reacts through `hitFlash` |
+| Creatures in effects | `living: true` (sea), `'insect'` or `'plant'` on the type in `ENEMIES`, or on the event, which wins (`bossBurst` needs it there): light instead of fire, ripples instead of sparks. The skin itself reacts through `hitFlash` |
 | Long bodies | `enemies[].spine: [{ x, y, z, radius }]`, relative to the enemy, head first |
-| Creature shots | `enemyShots[].kind = 'spat'` |
+| Creature shots | `enemyShots[].kind = 'spat'`, or `'silk'` with a thread behind it |
+| Valley events | `spores` and `silk` `{ x, y, z, radius }`; spores nearby also dust the craft. `breach` and `dive` throw up soil there |
 | Creature events | `splat` and `ink` `{ x, y, z, radius }`; `breach` and `dive` `{ id, x, z, radius }`; `coil` `{ id, radius, seconds }`. The camera reacts from radius 5 |
 | Creature voices | `cry { id, enemy, kind, x, y, z }`, `kind` one of `call`, `threat`, `hurt`, `sink`; small creatures send only `sink`. The audio picks the voice by type |
 
