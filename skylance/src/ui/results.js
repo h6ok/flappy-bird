@@ -34,7 +34,7 @@ const STEPS = {
     const now = stats.shotsFired ? Math.round((100 * stats.shotsHit) / stats.shotsFired) : 50;
     return count(now, 50, (n) => ({ stats: { shotsHit: (stats.shotsFired * n) / 100 } })).map((step) => ({ ...step, value: now + step.value }));
   },
-  formations: ({ stats, groups }) => count(stats.formations, Object.keys(groups).length, (n) => ({ stats: { formations: n } })),
+  formations: ({ stats, groups, stage }) => count(stats.formations, Math.min(Object.keys(groups).length, stage?.flights ?? Infinity), (n) => ({ stats: { formations: n } })),
   chain: ({ stats }) => count(stats.maxChain, 5, (n) => ({ stats: { maxChain: n } })).map((step) => ({ ...step, value: stats.maxChain + step.value })),
   // Every craft lost took a whole shield of damage, so less damage can also mean fewer losses.
   damage({ stats, lives }) {

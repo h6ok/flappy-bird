@@ -1,7 +1,7 @@
 /** What the health bar needs to know about a large machine, read from its parts. */
 
-/** `batteryLeft` and `batteryRight` belong together: both have to go before the next stage. */
-const groupOf = (name) => name.replace(/(Left|Right)$/, '');
+/** `batteryLeft` and `batteryRight` belong together, like `heart0` to `heart2`: all have to go before the next stage. */
+const groupOf = (name) => name.replace(/(Left|Right|\d+)$/, '');
 
 /**
  * Health fractions at which a machine enters its next stage. Its parts are
