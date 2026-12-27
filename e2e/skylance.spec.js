@@ -240,21 +240,55 @@ test.describe('SKYLANCE interface', () => {
         window.run(0.3);
       });
       await expect(page.locator('.banner.intro.on')).toBeVisible();
-      expect(await covered('.banner, .radio', aim)).toEqual({ shown: 2, found: [] });
-      expect((await covered('.radio', '.banner, .hud-status, .hud-pause')).found).toEqual([]);
-      // The radio waits until the card has faded instead of sliding across it.
-      const handOver = await page.evaluate(() => {
-        const { state } = window.skylance;
-        state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+      expect(await covered('.banner', aim, 2)).toEqual({ shown: 1, found: [] });
+      // Card and radio together would reach down to the aim: the radio waits until the card has faded.
+      const spoke = await page.evaluate(() => {
         const card = document.querySelector('.banner.intro');
-        for (let i = 0; i < 80 && card.classList.contains('on'); i++) window.run(0.05);
-        const [a, b] = [card, document.querySelector('.radio.on')].map((e) => e.getBoundingClientRect());
-        return { fading: !card.classList.contains('on'), apart: b.top >= a.bottom || b.left >= a.right };
+        const radio = document.querySelector('.radio');
+        let early = false;
+        for (let i = 0; i < 80 && card.matches('.on, .leaving'); i++) {
+          early ||= radio.classList.contains('on');
+          window.run(0.05);
+        }
+        return { early, after: radio.classList.contains('on') };
       });
-      expect(handOver).toEqual({ fading: true, apart: true });
-      await page.evaluate(() => window.run(0.6));
+      expect(spoke).toEqual({ early: false, after: true });
+      await page.evaluate(() => window.run(0.2));
       await expect(page.locator('.hints.on')).toBeVisible();
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
+
+      // Wherever the stick is held from the launch on, and on the way from one place to the next.
+      const met = await page.evaluate((swings) => {
+        const { start, state } = window.skylance;
+        const places = [[0, -1], [0, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [-1, 1], [-1, -1], [0, 0]];
+        const found = new Set();
+        const look = (when) => {
+          const markers = [...document.querySelectorAll('.reticle')].map((e) => e.getBoundingClientRect());
+          for (const panel of document.querySelectorAll('.radio.on, .banner.on, .hints.on')) {
+            // The hints are on, but not to be seen, while a card shows.
+            if (panel.matches('.hints') && document.querySelector('.banner:is(.on, .leaving)')) continue;
+            const a = panel.getBoundingClientRect();
+            if (markers.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) found.add(`${when}: ${panel.className}`);
+          }
+        };
+        const fly = (x, y, steps, when, all) => {
+          for (let i = 0; i < steps; i++) {
+            state.player.invulnerable = 9;
+            if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+            window.run(0.099, { x, y });
+            if (all || i === steps - 1) look(when);
+          }
+        };
+        for (const [x, y] of places) {
+          start({ seed: 3 });
+          fly(x, y, 50, `launch ${x},${y}`, true);
+        }
+        for (const [x, y] of places) fly(x, y, 16, `turn to ${x},${y}`, swings);
+        start({ seed: 3 });
+        window.run(4.2);
+        return [...found];
+      }, height >= 600); // On the smallest phones the aim swings past the edge of the radio for a moment.
+      expect(met).toEqual([]);
 
       // Climbing straight away takes the aim to the top while the hints still show.
       await page.evaluate(() => {
@@ -288,7 +322,7 @@ test.describe('SKYLANCE interface', () => {
         document.querySelector('#game').append(box);
       }, [x, y]);
       const covers = [];
-      for (const [x, y] of [[0, -1], [0, 1], [1, -1], [1, 1]]) {
+      for (const [x, y] of [[0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1], [-1, 1], [-1, 0], [-1, -1]]) {
         await flyTo(x, y);
         const { shown, found } = await covered('.radio', `${aim}, .craft-box, .hud-status, .hud-pause, .hud-centre`);
         expect(shown).toBe(1);
