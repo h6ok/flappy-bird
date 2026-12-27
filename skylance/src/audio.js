@@ -23,6 +23,7 @@ export function createAudio({ settings }) {
   let loops;
   let paused = false;
   let status = 'title';
+  let scene = null; // music of a story scene, instead of the title's
   let alarmIn = 0;
   let action = 0;
   let ship = { x: 0, z: 0 };
@@ -68,7 +69,7 @@ export function createAudio({ settings }) {
         sfx = createSfx(graph);
         loops = sfx.createLoops();
         applyVolumes();
-        music.play(MUSIC[status]);
+        music.play(scene ?? MUSIC[status]);
         // A timer rather than animation frames, so slow frames never stall it.
         setInterval(pump, 60);
       }
@@ -104,7 +105,7 @@ export function createAudio({ settings }) {
       if (state.status !== status) {
         status = state.status;
         action = 0;
-        music.play(MUSIC[status], status === 'playing' ? { fade: 0.5, gap: 0.45 } : { fade: status === 'title' ? 0.8 : 1.2, gap: status === 'title' ? 0.4 : 0.9 });
+        if (!scene) music.play(MUSIC[status], status === 'playing' ? { fade: 0.5, gap: 0.45 } : { fade: status === 'title' ? 0.8 : 1.2, gap: status === 'title' ? 0.4 : 0.9 });
       } else if (status === 'playing' && state.bossId === null && music.current === 'boss') music.play('stage'); // restarted during the boss
       const flying = status === 'playing' && !paused;
       loops.update({ on: flying, speed: state.speed, boosting: state.player.boosting, charge: state.player.charge });
@@ -126,6 +127,12 @@ export function createAudio({ settings }) {
       graph.muffle.gain.setTargetAtTime(value ? 0 : 1, now, 0.03);
       graph.hush.gain.setTargetAtTime(value ? 0.4 : 1, now, 0.12);
       graph.musicTone.frequency.setTargetAtTime(value ? 520 : 18000, now, 0.12);
+    },
+    /** Music while a scene of the story is told; null when it is over. @param {string | null} name a track */
+    setScene(name) {
+      if (name === scene) return;
+      scene = name;
+      if (context) music.play(scene ?? MUSIC[status], { fade: 1.6, gap: scene ? 0.9 : 0.4 });
     },
     setHidden(hidden) {
       if (!context) return;
