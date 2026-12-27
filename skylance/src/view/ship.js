@@ -9,6 +9,7 @@ import { createClock, prefersReducedMotion, random, smoothstep } from './effects
 import { RELAUNCH, VICTORY, fallOffset, fallTime, relaunchOffset, victoryOffset } from './ship/flourish.js';
 import { buildModel } from './ship/model.js';
 import { createSea } from './ship/sea.js';
+import { lookThroughTo } from './ship/see-through.js';
 import { createShell } from './ship/shell.js';
 import { createTrails } from './ship/trails.js';
 
@@ -280,6 +281,7 @@ export function* createShip(scene) {
       player = p;
       sea.update(dt, p, time);
       pose(state, dt, time);
+      lookThroughTo(ship.position, playing || falling ? 1 : 0);
       root.position.z = chargeKick;
 
       const arriving = playing && downFor < RELAUNCH.arrive;
