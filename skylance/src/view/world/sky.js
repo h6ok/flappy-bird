@@ -1,13 +1,16 @@
 /** Sky dome, drifting cloud banks and the hazy mountains on the horizon. */
 import * as THREE from 'three';
 import { createRng } from '../../core/math.js';
-import { LOW_SKY } from './atmosphere.js';
+import { LOW_SKY, glslVec3 } from './atmosphere.js';
 import { cloudGeometry, mountainGeometry } from './models/sky.js';
 
 /** Depth of the slow parallax layers; inside the camera's far plane. */
 const DEPTH = 820;
+/** Direction of the moon. */
+const MOON = new THREE.Vector3(-0.72, 0.36, 0.55).normalize();
 
-function createDome({ uniforms }, tile) {
+/** The backdrop: sky, high clouds, sun and moon. */
+export function createDome({ uniforms }, tile) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -25,6 +28,7 @@ function createDome({ uniforms }, tile) {
       uniform sampler2D tile;
       varying vec3 vDir;
       ${LOW_SKY}
+      const vec3 MOON = ${glslVec3(MOON)};
       void main() {
         vec3 dir = normalize(vDir);
         float s = max(dot(dir, SUN_DIR), 0.0);
@@ -39,7 +43,20 @@ function createDome({ uniforms }, tile) {
         cover *= smoothstep(0.03, 0.22, dir.y) * mix(0.62, 0.92, uMood);
         vec3 high = mix(cloudShade, cloudLit, clamp(0.45 + veil * 0.5 + s * s * 0.5 - uMood * 0.35, 0.0, 1.2));
         sky = mix(sky, high, cover);
-        sky += vec3(0.5, 0.55, 0.95) * uFlash * (0.25 + veil) * smoothstep(0.75, 0.0, up);
+        sky += vec3(0.5, 0.55, 0.95) * uFlash * (0.25 + veil) * (1.0 - smoothstep(0.0, 0.75, up));
+
+        // Shafts of light fan out from the sun and slowly turn.
+        vec3 side = normalize(cross(SUN_DIR, vec3(0.0, 1.0, 0.0)));
+        float turn = atan(dot(dir, side), dot(dir, cross(side, SUN_DIR)));
+        float shafts = texture2D(tile, vec2(turn * 0.32, uTime * 0.004 + 0.4)).a * texture2D(tile, vec2(turn * 0.95, 0.7 - uTime * 0.006)).a;
+        sky += sun * smoothstep(0.16, 0.5, shafts) * pow(s, 7.0) * (1.0 - s) * 1.1 * (1.0 - uMood * 0.6);
+
+        // A pale moon stands opposite, in the clear part of the sky.
+        vec3 toMoon = dir - MOON;
+        float far = length(toMoon);
+        float bright = 1.0 - smoothstep(0.03, 0.09, length(toMoon - vec3(0.028, 0.016, 0.0)) - 0.045);
+        float moon = (1.0 - smoothstep(0.066, 0.069, far)) * step(0.0, dot(dir, MOON));
+        sky = mix(sky, cloudLit * (0.82 + 0.18 * texture2D(tile, toMoon.xy * 3.0).a), moon * (0.16 + 0.5 * bright) * (1.0 - cover * 0.6));
 
         // Halo, then a crisp disc for the bloom to catch.
         float halo = pow(s, 90.0) * 0.2 + pow(s, 900.0) * 0.6;
@@ -61,7 +78,7 @@ function createDriftLayer(geometry, places, uniforms, speed, fragmentShader) {
   const material = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: /* glsl */ `
-      uniform float uTravel;
+      uniform float uTravel, uBehind;
       varying vec3 vNormalW;
       varying vec3 vDir;
       varying float vHaze;
@@ -69,9 +86,9 @@ function createDriftLayer(geometry, places, uniforms, speed, fragmentShader) {
       void main() {
         vLocal = position;
         vec4 world = instanceMatrix * vec4(position, 1.0);
-        float middle = mod(instanceMatrix[3].z + uTravel * ${speed.toFixed(3)}, ${DEPTH.toFixed(1)}) - ${DEPTH.toFixed(1)};
+        float middle = mod(instanceMatrix[3].z + uTravel * ${speed.toFixed(3)}, ${DEPTH.toFixed(1)}) - ${DEPTH.toFixed(1)} + uBehind;
         world.z += middle - instanceMatrix[3].z + cameraPosition.z;
-        vHaze = smoothstep(-${(DEPTH * 0.3).toFixed(1)}, -${DEPTH.toFixed(1)}, middle);
+        vHaze = smoothstep(${(DEPTH * 0.3).toFixed(1)}, ${DEPTH.toFixed(1)}, abs(middle) + uBehind * 0.5);
         vNormalW = mat3(instanceMatrix) * normal;
         vDir = world.xyz - cameraPosition;
         gl_Position = projectionMatrix * viewMatrix * world;
@@ -152,5 +169,5 @@ export function createSky(atmosphere, tile) {
   );
   clouds.renderOrder = 9;
 
-  return { objects: [mountains, clouds, dome], dome };
+  return { objects: [mountains, clouds, dome] };
 }
