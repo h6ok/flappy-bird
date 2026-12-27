@@ -5,6 +5,8 @@ const MAX_BARS = 160;
 const MAX_FILLS = 8;
 const DANGER = 0xff3322;
 const SAFE = 0x3dffc0;
+/** Flashes per second: always the same, and below the three that can trigger a seizure. */
+const BLINK = 2.2;
 
 /** Draws `state.warnings` and `state.beams` with a handful of instanced boxes. */
 export function createTelegraphs(scene) {
@@ -70,7 +72,7 @@ export function createTelegraphs(scene) {
       for (const w of state.warnings) {
         const age = 1 - w.t / w.duration;
         const margin = Math.max(0, 1 - age * 4) * 6;
-        const blink = Math.sin(time * (10 + age * 24)) > -0.4;
+        const blink = Math.sin(w.t * BLINK * Math.PI * 2) > -0.4;
         if (w.kind === 'gap') {
           brackets(w, margin, SAFE, 0.36);
           put(fills, w.x, w.y, w.z, w.hw * 2, w.hh * 2, 0.1, SAFE);
@@ -84,6 +86,7 @@ export function createTelegraphs(scene) {
         }
       }
       for (const b of state.beams) {
+        if (b.living) continue; // see creatures/breath.js
         const flicker = 0.9 + Math.sin(time * 70) * 0.1;
         const length = b.z + 16 - b.from.z;
         const z = b.from.z + length / 2;

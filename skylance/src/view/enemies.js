@@ -2,6 +2,7 @@
 import { Euler, Matrix4, Vector3 } from 'three';
 import { damp, smoothstep } from '../core/math.js';
 import { CORE_BLAST } from '../sim/game.js';
+import { createCreatureViews, isCreature } from './creatures/index.js';
 import { ANIMATIONS } from './enemies/animate.js';
 import { createRig, createFleet } from './enemies/fleet/fleet.js';
 import { createLights } from './enemies/fleet/lights.js';
@@ -25,6 +26,7 @@ export function createEnemyViews(scene) {
   const fleet = createFleet(scene, models);
   const lights = createLights(scene);
   const telegraphs = createTelegraphs(scene);
+  const creatures = createCreatureViews(scene);
   const views = new Map(); // by entity id
   const spare = {}; // views to use again, by type
   const point = new Vector3();
@@ -202,6 +204,9 @@ export function createEnemyViews(scene) {
   }
 
   return {
+    /** Load what lives in a stage; resolves when it can be drawn. @param {string} stage */
+    prepare: (stage) => creatures.prepare(stage),
+    setQuality: (level) => creatures.setQuality(level),
     update(state, dt, time) {
       frame += 1;
       smokeIn -= dt;
@@ -210,7 +215,8 @@ export function createEnemyViews(scene) {
       fleet.begin(time);
       lights.begin(time);
       if (frame === 1) rehearse(state);
-      for (const enemy of state.enemies) updateView(viewOf(enemy.id, enemy.type), enemy, state, dt, time);
+      creatures.update(state, dt, time);
+      for (const enemy of state.enemies) if (!isCreature(enemy.type)) updateView(viewOf(enemy.id, enemy.type), enemy, state, dt, time);
       const next = state.gates.find((gate) => gate.state === 'open');
       for (const gate of state.gates) {
         const view = viewOf(gate.id, 'hoop');
@@ -232,6 +238,7 @@ export function createEnemyViews(scene) {
       now = time;
     },
     onEvent(event) {
+      creatures.onEvent(event);
       if (event.type !== 'shieldHit') return;
       const view = views.get(event.id);
       if (!view) return;

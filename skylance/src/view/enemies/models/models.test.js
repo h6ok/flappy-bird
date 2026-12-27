@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMIES, createEnemy } from '../../../sim/enemies.js';
 import { ANIMATIONS } from '../animate.js';
 import { JETS, MODELS, MUZZLES } from './index.js';
+import { isCreature } from '../../creatures/index.js';
 
 /** Triangles of the big machines; everything else flies in groups. */
 const LIMIT = { warden: 20000, harrow: 11000 };
@@ -9,8 +10,7 @@ const LIMIT = { warden: 20000, harrow: 11000 };
 const jointNames = (type) => MODELS[type]().joints.map(({ name }) => name);
 
 describe('enemy models', () => {
-  // Creatures get bodies of their own.
-  it.each(Object.keys(ENEMIES).filter((type) => !ENEMIES[type].living))('there is a model and a motion for the %s', (type) => {
+  it.each(Object.keys(ENEMIES).filter((type) => !isCreature(type)))('there is a model and a motion for the %s', (type) => {
     expect(MODELS[type]).toBeTypeOf('function');
     expect(ANIMATIONS[type]).toBeTypeOf('function');
   });
