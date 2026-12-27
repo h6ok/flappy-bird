@@ -214,6 +214,8 @@ test.describe('SKYLANCE interface', () => {
       const page = await context.newPage();
       if (side) await page.addInitScript((touchSide) => localStorage.setItem('skylance.settings', JSON.stringify({ touchSide })), side);
       await open(page);
+      // Only boxes on the page count here. Drawing the world is what takes the time in CI, so these steps only move the camera and the interface.
+      await page.evaluate(() => { window.run = (seconds, controls) => window.skylance.advance(seconds, controls, { draw: false }); });
       // Every system brings its own font: the layout has to hold with a wide one.
       await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
       const launch = page.getByRole('button', { name: 'Launch' });
@@ -231,39 +233,39 @@ test.describe('SKYLANCE interface', () => {
       const aim = '.reticle, .pad';
 
       await page.evaluate(() => {
-        const { start, state, advance: run } = window.skylance;
+        const { start, state } = window.skylance;
         start({ seed: 3 });
-        run(1.2);
+        window.run(1.2);
         state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
-        run(0.3);
+        window.run(0.3);
       });
       await expect(page.locator('.banner.intro.on')).toBeVisible();
       expect(await covered('.banner, .radio', aim)).toEqual({ shown: 2, found: [] });
       expect((await covered('.radio', '.banner, .hud-status, .hud-pause')).found).toEqual([]);
       // The radio waits until the card has faded instead of sliding across it.
       const handOver = await page.evaluate(() => {
-        const { state, advance: run } = window.skylance;
+        const { state } = window.skylance;
         state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
         const card = document.querySelector('.banner.intro');
-        for (let i = 0; i < 80 && card.classList.contains('on'); i++) run(0.05, {}, { draw: false });
+        for (let i = 0; i < 80 && card.classList.contains('on'); i++) window.run(0.05);
         const [a, b] = [card, document.querySelector('.radio.on')].map((e) => e.getBoundingClientRect());
         return { fading: !card.classList.contains('on'), apart: b.top >= a.bottom || b.left >= a.right };
       });
       expect(handOver).toEqual({ fading: true, apart: true });
-      await advance(page, 0.6);
+      await page.evaluate(() => window.run(0.6));
       await expect(page.locator('.hints.on')).toBeVisible();
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
 
       // Low in the middle, out in the corners and straight up the craft and the aim come closest to the read-outs.
       const flyTo = (x, y) => page.evaluate(([dx, dy]) => {
-        const { state, project, advance: run } = window.skylance;
+        const { state, project } = window.skylance;
         state.stage = { ...state.stage, script: [] };
         for (let i = 0; i < 20; i++) {
           state.player.invulnerable = 9;
-          run(0.099, { x: dx, y: dy }, { draw: i % 4 === 3 });
+          window.run(0.099, { x: dx, y: dy });
         }
         if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
-        run(0.05, { x: dx, y: dy });
+        window.run(0.05, { x: dx, y: dy });
         // A stand-in as large as the craft on the screen: 3.3 m to each wing tip, and in a bank they reach almost as far up and down.
         const { x: px, y: py, z } = state.player;
         const [left, right] = [project({ x: px - 3.3, y: py, z }), project({ x: px + 3.3, y: py, z })];
@@ -289,10 +291,10 @@ test.describe('SKYLANCE interface', () => {
         await flyTo(x, y);
         for (const [card, event] of [['.banner.warning', { type: 'boss' }], ['.banner.alert', { type: 'playerDown', lives: 2, x: 0, y: 12, z: 0 }]]) {
           await page.evaluate(([dx, dy, event]) => {
-            const { state, advance: run } = window.skylance;
+            const { state } = window.skylance;
             Object.assign(state, { score: 1234567, hits: 123 });
             state.events.push(event);
-            run(0.05, { x: dx, y: dy });
+            window.run(0.05, { x: dx, y: dy });
           }, [x, y, event]);
           const { shown, found } = await covered(card, `${aim}, .craft-box, .hud-score, .hud-status, .hud-lives, .hud-pause, .hud-centre, .radio.on`, 2);
           expect(shown).toBe(1);
