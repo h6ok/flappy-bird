@@ -1,5 +1,6 @@
 /** Turns the camera so that the craft sits where it should in the picture. */
 import * as THREE from 'three';
+import { MARKERS } from '../../config.js';
 import { clamp, lerp } from '../../core/math.js';
 import { aimDirection } from '../../sim/game.js';
 
@@ -59,8 +60,6 @@ export function frame(camera, craft) {
   turnTo(camera, clamp(local.x, -side, side) / depth, Math.max(local.y, -low) / depth);
 }
 
-/** Metres ahead of the ship at which the interface draws its two aim markers. */
-export const MARKERS = [26, 62];
 /** Staging may always move a marker this far to the side, in half pictures. */
 const SIDE_PLAY = 0.12;
 

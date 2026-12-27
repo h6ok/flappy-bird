@@ -4,7 +4,7 @@
  *
  * `tick(dt)` runs the timers, `update(state, project)` shows the state.
  */
-import { PLAYER } from '../config.js';
+import { MARKERS, PLAYER } from '../config.js';
 import { aimDirection, findEnemy } from '../sim/game.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
@@ -20,7 +20,7 @@ const CARD_UNTIL = 170;
 /** Seconds a card takes to fade, as in hud.css. */
 const BANNER_FADE = 0.35;
 const HINTS_UNTIL = 480;
-const RETICLES = [['near', 26], ['far', 62]]; // metres ahead of the ship
+const RETICLES = [['near', MARKERS[0]], ['far', MARKERS[1]]];
 const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
 
 /** A crescent beside the ship on the side a shot comes from: dark casing, warm body, bright core. */

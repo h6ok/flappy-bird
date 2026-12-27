@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { STEP } from '../config.js';
+import { MARKERS, STEP } from '../config.js';
 import { createGame, drainEvents, noInput, startGame, step } from '../sim/game.js';
 import { createCameraRig } from './camera.js';
-import { MARKERS, placeMarkers } from './ship/framing.js';
+import { placeMarkers } from './ship/framing.js';
 
 const RISE = 3.5; // seconds from the boss's entrance until the camera is long back
 
