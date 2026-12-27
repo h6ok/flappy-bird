@@ -42,7 +42,11 @@ Look:
 - Craft use `MeshStandardMaterial`; reflections come from `scene.environment`.
   Opaque meshes attached before the object joins the scene get shadows
   automatically.
-- Glowing amber bands mean "solid, will hurt". Keep amber off harmless scenery.
+- Glowing amber bands mean "solid, will hurt". Keep amber off harmless scenery;
+  decorative lights are teal.
+- Never toggle lights or `castShadow` at runtime: it recompiles shaders. Anything
+  that first appears in flight needs a hidden sample before the start-up compile.
+- The coast changes with distance; its regions are in `view/world/coast.js`.
 - Scenery, obstacle and item models are registries of factories in
   `view/world/models/`, separate from placement.
 

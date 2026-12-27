@@ -27,7 +27,7 @@ vec3 lowSky(vec3 horizon, vec3 dir) {
   float s2 = s * s, s4 = s2 * s2, s16 = s4 * s4 * s4 * s4;
   vec3 c = horizon * mix(vec3(1.0), vec3(0.5, 0.86, 1.36), smoothstep(0.0, 0.26, up));
   c *= mix(vec3(0.74, 0.88, 1.08), vec3(1.0), smoothstep(-0.2, 0.9, dot(dir, SUN_DIR)));
-  return c * (1.0 + vec3(0.16, 0.05, -0.05) * s4 + vec3(0.34, 0.13, -0.04) * s16);
+  return c * (1.0 + vec3(0.06, 0.0, -0.08) * s4 + vec3(0.3, 0.1, -0.06) * s16);
 }
 #endif
 `;
@@ -55,7 +55,7 @@ function patchFog() {
   ${LOW_SKY}
   float hazeAt(float depth) {
     float t = clamp((depth - fogNear) / (fogFar - fogNear), 0.0, 1.0);
-    return t * (1.4 - 0.4 * t);
+    return t * (1.15 - 0.15 * t);
   }
 #endif`;
   ShaderChunk.fog_fragment = `
@@ -67,15 +67,15 @@ function patchFog() {
 
 const COLORS = {
   // name: [clear morning, stormy dusk]
-  horizon: [0xeac29c, 0x8a5560],
+  horizon: [0xe6bd98, 0x8c5a68],
   zenith: [0x1f66c4, 0x171a35],
   sun: [0xffe2b0, 0xff8a5a],
   key: [0xffdcae, 0xd9a0b0],
   rim: [0xffc58a, 0xff7a5c],
   fillSky: [0xa9cdf5, 0x5a5f96],
-  fillGround: [0x7d8f8c, 0x2c2a44],
-  deep: [0x044a72, 0x12284a],
-  shallow: [0x1fa9a8, 0x2a4a60],
+  fillGround: [0x7d8f8c, 0x423e62],
+  deep: [0x044a72, 0x1a3a63],
+  shallow: [0x1fa9a8, 0x3a6a86],
   foam: [0xfff4e6, 0xa8a4bc],
   cloudLit: [0xfff3e4, 0xa8707a],
   cloudShade: [0x8facd8, 0x2f3050],
@@ -87,7 +87,7 @@ const NUMBERS = {
   rimPower: [2.4, 1.7],
   fillPower: [1.5, 1.35],
   reflections: [0.55, 0.4],
-  fogNear: [105, 50],
+  fogNear: [120, 60],
   fogFar: [600, 430],
   swell: [1, 1.7],
 };
@@ -151,8 +151,17 @@ export function createAtmosphere(scene) {
       uniforms.uFlash.value = amount;
       fill.intensity = uniforms.fillPower.value * (1 + amount * 1.2);
     },
-    setShadows(enabled) {
-      key.castShadow = enabled;
+    /**
+     * Freeze and empty the shadow map instead of toggling `castShadow`: that would
+     * recompile every lit material, just when frames are slow.
+     */
+    setShadows(renderer, enabled) {
+      if (enabled === renderer.shadowMap.autoUpdate) return;
+      renderer.shadowMap.autoUpdate = enabled;
+      if (enabled || !key.shadow.map) return;
+      renderer.setRenderTarget(key.shadow.map);
+      renderer.clear();
+      renderer.setRenderTarget(null);
     },
     follow(z) {
       key.target.position.set(0, 6, z - 18);

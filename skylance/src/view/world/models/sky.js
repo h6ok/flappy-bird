@@ -6,7 +6,7 @@ import { noise2, roughen } from '../shaping.js';
 /** A cumulus: overlapping puffs on a flat base. */
 export function cloudGeometry(rng) {
   const puffs = [];
-  const puff = (x, y, z, size) => puffs.push(new THREE.IcosahedronGeometry(size, 2).translate(x, y, z));
+  const puff = (x, y, z, size) => puffs.push(new THREE.IcosahedronGeometry(size, size > 0.36 ? 2 : 1).translate(x, y, z));
   for (let i = 0; i < 7; i += 1) {
     const x = (i / 6 - 0.5) * 2;
     const size = (1 - x * x * 0.62) * (0.4 + rng() * 0.16);

@@ -86,7 +86,7 @@ export function createWorld(scene, renderer) {
   // Hidden, but part of the scene: compiled with everything else at start-up.
   const samples = new THREE.Group();
   samples.visible = false;
-  samples.add(...obstacles.samples, ...items.samples);
+  samples.add(...obstacles.samples, ...items.samples, ocean.sample);
   scene.add(samples);
 
   const look = { mood: 0, blur: 0 };
@@ -123,6 +123,10 @@ export function createWorld(scene, renderer) {
       look.blur = reducedMotion.matches ? 0 : rush;
     },
     onEvent(_event) {},
-    setShadows: atmosphere.setShadows,
+    /** @param {{ shadows: boolean, sea: 'full' | 'lite' }} level see LEVELS in quality.js */
+    setQuality({ shadows, sea }) {
+      atmosphere.setShadows(renderer, shadows);
+      ocean.setDetail(sea);
+    },
   };
 }
