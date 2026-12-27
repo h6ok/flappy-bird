@@ -130,7 +130,7 @@ export function* createHullMaterial() {
       totalEmissiveRadiance += vec3(0.5, 0.66, 0.8) * (drops * (0.28 + glancing) + glancing * 0.16 * uWet);
       if (uStorm.w > 0.0) {
         float facing = 0.5 + 0.5 * dot(inverseTransformDirection(normal, viewMatrix), uStorm.xyz);
-        totalEmissiveRadiance += (diffuseColor.rgb * vec3(0.8, 1.0, 1.75) * facing * facing * mix(0.4, 1.0, occlusion) + vec3(0.7, 0.85, 1.4) * (drops * 0.7 + glancing * 0.3)) * uStorm.w;
+        totalEmissiveRadiance += (diffuseColor.rgb * vec3(1.2, 1.45, 2.4) * facing * facing * mix(0.4, 1.0, occlusion) + vec3(0.7, 0.85, 1.4) * (drops * 0.7 + glancing * 0.3)) * uStorm.w;
       }
       if (uPollen > 0.0) {
         // Pollen lies on what faces up or forward, thickest in the seams, in clumps and bright grains.

@@ -27,7 +27,7 @@ export function createVapour(parent) {
         float back = 1.0 - vUv.y; // 0 at the narrow end
         float streaks = 0.6 + 0.22 * sin(a * 7.0 + back * 3.0) + 0.18 * sin(a * 17.0 - uTime * 21.0 + back * 9.0);
         // Dense at the front edge, torn off towards the back.
-        float show = smoothstep(0.0, 0.08, back) * pow(1.0 - back, 1.3) * streaks * (0.3 + 0.9 * side * side) * uShow;
+        float show = smoothstep(0.0, 0.08, back) * pow(1.0 - back, 1.3) * streaks * (0.62 + 0.7 * side) * uShow;
         gl_FragColor = vec4(vec3(0.8, 0.88, 1.0) * (1.0 + uLight) * show, show * 0.8);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

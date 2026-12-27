@@ -181,9 +181,10 @@ export function createCameraRig(camera) {
         sway[axis] = damp(sway[axis], push[axis], 4, dt);
       }
       if (sway.lengthSq() > 1e-5) {
-        from.x += sway.x * 1.3;
+        const wide = 1 - tall * 0.6; // little room on an upright phone
+        from.x += sway.x * 1.3 * wide;
         from.y += sway.y * 0.8;
-        look.x += sway.x * 0.5;
+        look.x += sway.x * 0.5 * wide;
         lean -= sway.x * 0.3 * dt; // it recovers by itself
         staged = true;
       }

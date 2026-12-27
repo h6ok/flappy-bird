@@ -215,7 +215,7 @@ export function createLiving(particles, { sparks }, { beams, husks } = {}) {
     meltDrift = -speed;
     due = 0;
     // At first the whole body holds its shape in light.
-    const each = Math.ceil(160 / count);
+    const each = Math.ceil((flesh.hollow ? 60 : 160) / count);
     for (let i = 0; i < count; i++) {
       const { x, y, z, radius } = body[i];
       if (y < -radius) continue;
@@ -233,7 +233,7 @@ export function createLiving(particles, { sparks }, { beams, husks } = {}) {
     melt -= dt;
     const done = 1 - Math.max(0, melt) / MELT_TIME;
     for (let i = 0; i < count; i++) body[i].z += meltDrift * dt;
-    due += dt * 42;
+    due += dt * (bodyFlesh.hollow ? 14 : 42);
     for (; due > 1; due -= 1) {
       const at = Math.min(count - 1, Math.max(0, Math.round((1 - done) * (count - 1) + random(-0.12, 0.12) * count)));
       const p = body[at];
@@ -245,7 +245,7 @@ export function createLiving(particles, { sparks }, { beams, husks } = {}) {
         spawn(LOOK.glow, p.x, p.y, p.z, 0, 0, meltDrift, p.radius * 2.4, 1.6, flesh.ichor);
       }
     }
-    if (melt > 0) return;
+    if (melt > 0 || bodyFlesh.hollow) return; // a hollow one just goes dim
     const { x, y, z, radius } = body[0];
     spawn(LOOK.glow, x, y, z, 0, 0, meltDrift, radius * (prefersReducedMotion() ? 3 : 6), 2.4, flesh.soul);
     spawn(LOOK.ripple, x, y, z, 0, 0, meltDrift, radius * 5, 3, flesh.soul);

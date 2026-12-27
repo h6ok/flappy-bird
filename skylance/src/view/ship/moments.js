@@ -13,7 +13,7 @@ export const LARGE = 5;
 const KINDS = ['breach', 'coil', 'dive', 'loom'];
 const SECONDS = { breach: 2.1, coil: 5, dive: 1.9, loom: 4.5 };
 /** How far each moment turns the view towards its subject. */
-const PULL = { breach: 0.32, coil: 0.16, dive: 0.34, loom: 0.42 };
+const PULL = { breach: 0.32, coil: 0.16, dive: 0.34, loom: 0.3 };
 /** Slow, wide views; the others are quick. */
 const CALM = { coil: 1, loom: 1 };
 /** Below this share nothing is left to see of a moment. */
@@ -58,7 +58,7 @@ export function createMoments() {
       const foe = left.dive > 0 ? null : enemies.find((e) => e.id === id);
       if (foe) wanted.set(foe.x, foe.y, foe.z - p.z);
       // It may well wind around the craft: only ever look ahead.
-      wanted.set(clamp(wanted.x, p.x - 24, p.x + 24), clamp(wanted.y, 1, left.loom > 0 || share.loom > 0.05 ? 34 : 15), Math.min(wanted.z, -28));
+      wanted.set(clamp(wanted.x, p.x - 24, p.x + 24), clamp(wanted.y, 1, left.loom > 0 || share.loom > 0.05 ? 30 : 15), Math.min(wanted.z, -28));
       if (fresh) gaze.copy(wanted);
       fresh = false;
       for (const axis of ['x', 'y', 'z']) gaze[axis] = damp(gaze[axis], wanted[axis], 3.5, dt);
