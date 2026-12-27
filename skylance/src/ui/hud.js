@@ -108,7 +108,9 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     size.inset = scoreBox.offsetLeft;
     placeRadio();
   }).observe(root);
-  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css). */
+  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css).
+   * hud.css takes 41dvh where this takes 41% of the root's height. Both are the same wherever the sum decides: #game is fixed
+   * with inset 0, so on a desktop it is as high as the window, and touch screens, whose bars come and go, always use the top. */
   function placeRadio() {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     root.classList.toggle('up', device === 'touch' || size.width / 2 - size.inset - size.height * 0.41 < 18 * rem);
@@ -231,7 +233,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       kick('struck');
     },
     playerDown(e) {
-      if (e.lives > 0) banner('alert', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
+      if (e.lives > 0) banner(el.boss.hidden ? 'alert' : 'alert fight', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
     },
     boss() {
       // Short: the boss takes its time to rise and wants to be seen.

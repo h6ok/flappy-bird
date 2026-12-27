@@ -190,6 +190,13 @@
 .banner.alert h2 { margin-top: 0.55rem; font-size: min(4.8dvh, 2.8rem, (100vw - 29rem) / 11); letter-spacing: 0.08em; animation: track 0.35s var(--pop); }
 .banner.alert p { margin-bottom: 0.5rem; }
 .banner.alert span { display: inline-block; margin: 0 0.4em; }
+/* In a boss fight the card is one row over the boss's name, and the gauge below it stays in sight. */
+#hud .banner.fight { display: flex; justify-content: center; align-items: center; gap: 0.8rem; height: 1.75rem; padding: 0; }
+#hud .banner.fight h2 { margin: 0; font-size: 1.25rem; line-height: 1; }
+#hud .banner.fight p { margin: 0; font-size: 0.85rem; line-height: 1; white-space: nowrap; }
+#hud .banner.fight span:first-child { display: none; }
+.banner.fight:is(.on, .leaving) ~ .hud-centre { opacity: 1; }
+.banner.fight:is(.on, .leaving) ~ .hud-centre .boss p { visibility: hidden; }
 @keyframes glow { 50% { opacity: 0.7; } }
 .stripes { height: 0.6rem; margin: 0 var(--tip); overflow: hidden; }
 .stripes::before { content: ""; display: block; height: 100%; margin: 0 -4rem; background: repeating-linear-gradient(120deg, var(--warm) 0 1.4rem, #2a0d02 1.4rem 2.8rem); animation: march 0.9s linear infinite; }
@@ -293,13 +300,27 @@
   .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2.1rem; }
   .banner.intro .label { font-size: 0.85rem; }
   #hud .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(4.4rem); }
-  .hints, #hud.up .hints { max-width: 92vw; top: 32%; bottom: auto; line-height: 1.6; }
+  #hud .banner.fight { height: 1.3rem; }
+  #hud .banner.fight h2 { font-size: 1.1rem; }
+  /* The hints take the place of the course line: further down the aim would run into them. */
+  .hints, #hud.up .hints { top: calc(var(--edge-top) + 5.9rem); max-width: 96vw; padding: 0 0.8rem; font-size: 0.78rem; line-height: 1.55; }
+  .hints.on ~ .hud-centre { opacity: 0; }
+  /* The key caps make them taller. */
+  #game:not([data-device="touch"]) .banner:not(.on, .leaving) ~ .hints.on ~ .radio.on { transform: translateY(1.2rem); }
 }
 /* A short phone held upright: a flatter radio stays above the aim when the craft climbs. */
 @media (max-aspect-ratio: 4/5) and (max-height: 740px) {
   .radio-body { padding: 0.15rem 0.7rem 0.1rem; }
   .radio-name { line-height: 1.1; }
   .radio-text, #hud.up .radio-text { min-height: 2.4em; font-size: 0.85rem; line-height: 1.2; }
+}
+/* The smallest phones: the name stands in the first line of the message. */
+@media (max-aspect-ratio: 4/5) and (max-height: 600px) {
+  .banner:is(.warning, .alert) { column-gap: 0.5rem; }
+  .banner:is(.warning, .alert) h2 { font-size: 1.2rem; }
+  .radio-name { float: left; margin-right: 0.5rem; line-height: 1.275; }
+  .radio-face, #hud.up .radio-face { width: 2.8rem; }
+  .radio-text, #hud.up .radio-text { min-height: 2.55em; font-size: 0.8rem; }
 }
 /*
  * A phone on its side: thumbs own the lower corners and the craft the middle,

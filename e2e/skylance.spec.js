@@ -208,7 +208,7 @@ test.describe('SKYLANCE interface', () => {
     });
   }
 
-  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null]]) {
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [320, 568, 'left'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null], [800, 1000, null]]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: Boolean(side), locale: 'en-US' });
       const page = await context.newPage();
@@ -255,6 +255,18 @@ test.describe('SKYLANCE interface', () => {
       await page.evaluate(() => window.run(0.6));
       await expect(page.locator('.hints.on')).toBeVisible();
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
+
+      // Climbing straight away takes the aim to the top while the hints still show.
+      await page.evaluate(() => {
+        for (let i = 0; i < 12; i++) {
+          window.skylance.state.player.invulnerable = 9;
+          window.run(0.099, { x: 0, y: 1 });
+        }
+        window.skylance.state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+        window.run(0.05, { x: 0, y: 1 });
+      });
+      expect(await covered('.hints, .radio', aim, 2)).toEqual({ shown: 2, found: [] });
+      expect(await covered('.hints', '.hud-status, .hud-score, .hud-lives, .hud-centre, .radio.on')).toEqual({ shown: 1, found: [] });
 
       // Low in the middle, out in the corners and straight up the craft and the aim come closest to the read-outs.
       const flyTo = (x, y) => page.evaluate(([dx, dy]) => {
@@ -312,6 +324,22 @@ test.describe('SKYLANCE interface', () => {
         }
       }
       expect(hidden).toEqual([]);
+
+      // In the boss fight the gauge of the boss stays in sight, too.
+      await page.evaluate(() => {
+        const { state } = window.skylance;
+        state.distance = state.stage.length;
+        // Until the boss has risen the camera watches the water, not the aim.
+        for (let i = 0; i < 80; i++) {
+          state.player.invulnerable = 9;
+          window.run(0.099, { x: 0, y: 1 });
+        }
+        state.events.push({ type: 'playerDown', lives: 2, x: 0, y: 12, z: 0 });
+        window.run(0.05, { x: 0, y: 1 });
+      });
+      // It fades in, so it takes a frame to count as shown.
+      await expect.poll(async () => (await covered('.boss-gauge', '.none')).shown).toBe(1);
+      expect(await covered('.banner.alert', `${aim}, .boss-gauge, .hud-score, .hud-status, .hud-lives, .hud-pause, .radio.on`, 2)).toEqual({ shown: 1, found: [] });
       await context.close();
     });
   }
