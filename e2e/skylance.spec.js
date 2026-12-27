@@ -684,6 +684,55 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeEnabled();
   });
 
+  test('the reef can be lost, tried again, restarted and left for the coast', async ({ page }) => {
+    test.slow(); // it loads two whole stages
+    const problems = [];
+    page.on('pageerror', (error) => problems.push(error.message));
+    await open(page);
+    /** Fly without a picture until something of this kind is there, then draw it. */
+    const meet = (type, id = null) => page.evaluate(([kind, reused]) => {
+      const { state, advance: run } = window.skylance;
+      let found = null;
+      for (let i = 0; i < 3600 && !found; i++) {
+        run(1 / 60, {}, { draw: false });
+        state.player.shield = 100;
+        found = state.enemies.find((enemy) => enemy.type === kind);
+      }
+      if (reused !== null) found.id = reused;
+      run(1 / 60);
+      return found.id;
+    }, [type, id]);
+    await page.evaluate(async () => {
+      await window.skylance.view.prepare('reef');
+      window.skylance.start({ seed: 5, stage: 'reef' });
+    });
+    const first = await meet('jelly');
+    // A new game counts its ids from the start again: the same one may now be another creature.
+    await page.evaluate(() => window.skylance.start({ seed: 6, stage: 'reef' }));
+    await meet('anemone', first);
+    await page.evaluate(() => {
+      const { state, advance: run } = window.skylance;
+      Object.assign(state, { status: 'over' });
+      state.events.push({ type: 'over' });
+      run(2);
+    });
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+    await meet('anemone');
+    await page.keyboard.press('KeyP');
+    await page.getByRole('button', { name: 'Restart mission' }).click();
+    await meet('anemone');
+    await page.evaluate(async () => {
+      await window.skylance.view.prepare('coast');
+      window.skylance.start({ seed: 5, stage: 'coast' });
+      window.skylance.advance(1);
+      await window.skylance.view.prepare('reef');
+      window.skylance.start({ seed: 5, stage: 'reef' });
+    });
+    await meet('anemone', first);
+    expect(problems).toEqual([]);
+  });
+
   test('the briefing shows how a stage loads, and tries again when that fails', async ({ page }) => {
     await knowTheStory(page);
     await open(page);
