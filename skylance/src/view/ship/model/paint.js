@@ -3,6 +3,7 @@ export const PAINT = {
   ivory: { hex: '#eceef0', rough: 0.36, metal: 0.08 },
   pale: { hex: '#b4bfd0', rough: 0.42, metal: 0.12 },
   slate: { hex: '#434e68', rough: 0.4, metal: 0.2 },
+  belly: { hex: '#a3aec2', rough: 0.45, metal: 0.15 },
   graphite: { hex: '#262e40', rough: 0.45, metal: 0.35 },
   coal: { hex: '#0b0d13', rough: 0.75, metal: 0.1, detail: 0 },
   amber: { hex: '#ff8f0f', rough: 0.34, metal: 0.08, detail: 0.5 },

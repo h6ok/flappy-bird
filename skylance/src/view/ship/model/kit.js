@@ -135,7 +135,8 @@ export function createKit() {
       const middle = surfaceAt(span, chord, side);
       const [a, b] = [surfaceAt(span - 0.05, 0, 0), surfaceAt(span + 0.05, 0, 0)];
       const along = unit([b[0] - a[0], 0, b[2] - a[2]]);
-      const u = [along[0] * size, 0, along[2] * size];
+      // Seen from below, left and right change places.
+      const u = [along[0] * size * side, 0, along[2] * size * side];
       const v = [-along[2] * size, 0, along[0] * size];
       kit.decal(cell, { origin: middle.map((m, k) => m - (u[k] + v[k]) / 2), u, v, facing: [0, side, 0] }, draw);
     },
