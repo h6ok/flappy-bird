@@ -37,6 +37,8 @@ playerDown, item, over, clear`, and for the richer rules:
 | `partDown` | `id, enemy, part, radius, score` | a part of a machine was destroyed |
 | `bossBurst` | `radius` | secondary explosions while the boss reels from losing a part, or sinks |
 
+`enemyDown` has the `radius` of the fireball; it is halved for a mine set off by
+another blast, so that a chain of them does not hide the target.
 `enemyHit` has `part` and the position of that part for machines with parts;
 `spark` has `armor: true` when closed armour was hit; `over` and `clear` have
 `stats` and `rank`.
