@@ -241,7 +241,7 @@ export function createMenu(root, { onAction, onLoad, onSpeak, onMusic, onSound, 
     const scenes = unseen(stage, 'before');
     // Whoever has heard it all is taken straight on.
     const brief = () => {
-      briefing = { stage, eager: false, auto: !scenes.length, age: 0 };
+      briefing = { stage, eager: false, auto: !scenes.length, age: 0, since: performance.now() };
       open('briefing', briefing, 'forward');
       watchLoading(0);
     };
@@ -251,7 +251,8 @@ export function createMenu(root, { onAction, onLoad, onSpeak, onMusic, onSound, 
 
   function watchLoading(dt) {
     if (screen !== 'briefing') return;
-    briefing.age += dt;
+    // By the clock: frame time is capped, so a slow device would wait far longer. Tests step it.
+    briefing.age = instant ? briefing.age + dt : (performance.now() - briefing.since) / 1000;
     showLoading(root, job, briefing);
     if (job.state === 'ready' && (briefing.eager || (briefing.auto && briefing.age >= BRIEF))) launch();
   }

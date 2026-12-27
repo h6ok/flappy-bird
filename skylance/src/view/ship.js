@@ -5,10 +5,13 @@ import { clamp, damp } from '../core/math.js';
 import { BEAM } from './effects/beams.js';
 import { sharedPools } from './effects/shared.js';
 import { COLOR, LOOK } from './effects/styles.js';
+import { surfaceOf } from './effects/surface.js';
 import { createClock, prefersReducedMotion, random, smoothstep } from './effects/timing.js';
 import { RELAUNCH, VICTORY, fallOffset, fallTime, relaunchOffset, victoryOffset } from './ship/flourish.js';
-import { createModel } from './ship/model.js';
+import { buildModel } from './ship/model.js';
+import { createPollen } from './ship/pollen.js';
 import { createSea } from './ship/sea.js';
+import { lookThroughTo } from './ship/see-through.js';
 import { createShell } from './ship/shell.js';
 import { createTrails } from './ship/trails.js';
 
@@ -18,6 +21,7 @@ const FLAME = [0.03, 1.5, 3.8];
 const BOOST_FLAME = [0.15, 1.6, 4.8];
 const NAV = [[0.05, 3.2, 0.5], [4, 0.04, 0.06]]; // right green, left red
 const SIDES = [1, -1];
+const PETALS = [[0.95, 0.5, 0.6], [1, 0.86, 0.72], [0.62, 0.5, 0.95]];
 
 /** Under-damped spring: a little lag, a little overshoot. */
 function createSpring(stiffness, damping) {
@@ -35,9 +39,11 @@ function createSpring(stiffness, damping) {
   };
 }
 
-export function createShip(scene) {
+/** @yields wherever the start-up may interrupt it */
+export function* createShip(scene) {
   const { particles, beams } = sharedPools(scene);
-  const { root, anchors, wings, setPose, setLook } = createModel();
+  const { root, anchors, wings, setPose, setLook } = yield* buildModel();
+  yield;
   const ship = new THREE.Group();
   ship.add(root);
   scene.add(ship);
@@ -45,6 +51,8 @@ export function createShip(scene) {
   const trails = createTrails(scene);
   const clock = createClock();
   const sea = createSea();
+  const pollen = createPollen();
+  let surface = surfaceOf();
 
   const bank = createSpring(150, 15);
   const pitch = createSpring(190, 19);
@@ -52,7 +60,7 @@ export function createShip(scene) {
   const sweep = createSpring(90, 13);
   const flex = createSpring(210, 11);
   const stance = { fold: 0, lift: 0, flaps: [0, 0], nozzle: 0 };
-  const look = { reveal: 1, shimmer: 0, flash: 0, power: 1, wet: 0, below: sea.now.below };
+  const look = { reveal: 1, shimmer: 0, flash: 0, power: 1, wet: 0, below: sea.now.below, pollen: 0 };
   const offset = new THREE.Vector3();
   const tips = [new THREE.Vector3(), new THREE.Vector3()];
   const strengths = [0, 0];
@@ -75,6 +83,7 @@ export function createShip(scene) {
   let fume = 0;
   let drip = 0;
   let glimmer = 0;
+  let whirl = 0;
   let player = null;
 
   /** World position of an anchor, on the right or mirrored to the left. */
@@ -141,8 +150,8 @@ export function createShip(scene) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const from = z + random(0, 2.4);
       const out = random(2.5, 6.5) * side;
-      particles.spawn(LOOK.spray, x + side * random(0.5, 1.4), 0.15, from, out, random(2, 4.5) * (0.5 + near), -speed * 0.5, 0.26 + near * 0.24);
-      for (let i = 0; i < 2; i++) particles.spawn(LOOK.droplet, x + side * random(0.5, 1.8), 0.15, from, out * random(1, 2), random(2, 8) * (0.5 + near), -speed * random(0.3, 0.7), 0.6 + near * 0.7);
+      particles.spawn(surface.spray, x + side * random(0.5, 1.4), 0.15, from, out, random(2, 4.5) * (0.5 + near), -speed * 0.5, 0.26 + near * 0.24);
+      for (let i = 0; i < 2; i++) particles.spawn(surface.droplet, x + side * random(0.5, 1.8), 0.15, from, out * random(1, 2), random(2, 8) * (0.5 + near), -speed * random(0.3, 0.7), 0.6 + near * 0.7);
     }
   }
 
@@ -158,6 +167,29 @@ export function createShip(scene) {
       particles.spawn(LOOK.plankton, x + side * random(0.2, 2), random(0.2, 0.5), from, side * random(1, 5), 0, -speed * random(0.5, 0.75), random(0.6, 1.7) * (0.5 + near * 0.6), 0.6);
       if (y > 3.4 || Math.random() > 0.35 + boost * 0.4) continue;
       particles.spawn(LOOK.jet, x + side * random(1, 2), 0.2, from, side * random(5, 9), random(4, 8) * (0.7 + boost * 0.5), -speed * 0.55, 0.42, 0.5);
+    }
+  }
+
+  /** Low over the valley the slipstream picks up petals and pollen; a roll shakes the pollen off the hull. */
+  function stirPetals(speed, dt) {
+    if (surface.wet) return;
+    const { x, y, z } = ship.position;
+    const near = clamp((8 - y) / 6, 0, 1);
+    whirl += dt * near * (26 + boost * 34);
+    for (; whirl > 1; whirl -= 1) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const from = z + random(-1, 4);
+      const lift = random(3, 8) * (0.5 + near * 0.6);
+      particles.spawn(LOOK.petal, x + side * random(0.3, 3), random(0.3, 1.2), from, side * random(1, 6), lift, -speed * random(0.6, 0.85), random(0.7, 1.4), 1, PETALS[Math.floor(Math.random() * PETALS.length)]);
+      if (Math.random() < 0.6) particles.spawn(LOOK.pollen, x + side * random(0.3, 3), random(0.3, 1.5), from, side * random(1, 5), lift * 0.7, -speed * random(0.5, 0.8), random(0.6, 1.4), 0.7);
+    }
+    const { shaken } = pollen.now;
+    if (Math.random() < shaken * dt * 220) {
+      for (let i = 0; i < 3; i++) {
+        const a = random(0, Math.PI * 2);
+        const reach = random(0.6, 2.2);
+        particles.spawn(LOOK.pollen, x + Math.cos(a) * reach, y + Math.sin(a) * reach * 0.6, z + random(-1.5, 1.5), Math.cos(a) * 9, Math.sin(a) * 9, -speed * 0.9, random(0.8, 1.7), 0.9);
+      }
     }
   }
 
@@ -189,10 +221,10 @@ export function createShip(scene) {
   }
 
   function splashDown(x, z) {
-    particles.spawn(LOOK.wave, x, 0.12, z, 0, 0, 0, 9, 1.6);
+    particles.spawn(surface.wave, x, 0.12, z, 0, 0, 0, 9, 1.6);
     for (let i = 0; i < 26; i++) {
-      particles.spawn(LOOK.spray, x, 0.2, z, random(-7, 7), random(9, 24), random(-7, 7), 1.6, 1.8);
-      particles.spawn(LOOK.droplet, x, 0.2, z, random(-12, 12), random(10, 26), random(-12, 12), 2, 2);
+      particles.spawn(surface.spray, x, 0.2, z, random(-7, 7), random(9, 24), random(-7, 7), 1.6, 1.8);
+      particles.spawn(surface.droplet, x, 0.2, z, random(-12, 12), random(10, 26), random(-12, 12), 2, 2);
     }
     for (let i = 0; i < 10; i++) particles.spawn(LOOK.damage, x, 0.4, z, random(-5, 5), random(2, 8), random(-5, 5), 2.4, 2);
   }
@@ -277,7 +309,9 @@ export function createShip(scene) {
 
       player = p;
       sea.update(dt, p, time);
+      pollen.update(dt, p);
       pose(state, dt, time);
+      lookThroughTo(ship.position, playing || falling ? 1 : 0);
       root.position.z = chargeKick;
 
       const arriving = playing && downFor < RELAUNCH.arrive;
@@ -288,6 +322,7 @@ export function createShip(scene) {
       look.flash = flash * (prefersReducedMotion() ? 0.4 : 1);
       look.power = 0.85 + boost * 0.7 - brake * 0.35;
       look.wet = sea.now.wet;
+      look.pollen = pollen.now.dusted;
       setLook(look, time, ship.position.z);
 
       const spinning = p.rollT > 0 ? Math.min(1, p.rollT / 0.14, (PLAYER.rollTime - p.rollT) / 0.05 + 0.25) : 0;
@@ -312,6 +347,7 @@ export function createShip(scene) {
       if (dt === 0 || state.status === 'title') return;
       emitWater(state.speed, dt);
       stirLight(state.speed, dt);
+      stirPetals(state.speed, dt);
       shedWater(state.speed, dt);
       const share = p.shield / PLAYER.maxShield;
       if (falling) emitFumes(90, 14, 1.6, dt);
@@ -319,6 +355,8 @@ export function createShip(scene) {
     },
     onEvent(event) {
       sea.onEvent(event, player ?? ship.position);
+      pollen.onEvent(event, player ?? ship.position);
+      if (event.type === 'start') surface = surfaceOf(event.stage);
       if (event.type === 'laser') {
         muzzle = 1;
         muzzleTwin = event.level > 1;

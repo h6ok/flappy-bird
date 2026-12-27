@@ -4,6 +4,7 @@
  * deep water, which does none of this.
  */
 import { clamp, damp } from '../../core/math.js';
+import { surfaceOf } from '../effects/surface.js';
 import { smoothstep } from '../effects/timing.js';
 
 /** `below`: light the water throws up (linear RGB); `alive`: 0..1, glowing plankton in the wake. */
@@ -18,6 +19,7 @@ const DRYING = 6.5;
 
 export function createSea() {
   let sea = DARK;
+  let surface = surfaceOf();
   let soakIn = 0; // seconds until the falling water hits
   let soak = 0; // seconds it goes on
   const now = {
@@ -31,8 +33,9 @@ export function createSea() {
     onEvent(event, player) {
       if (event.type === 'start') {
         sea = SEAS[event.stage] ?? DARK;
+        surface = surfaceOf(event.stage);
         soakIn = soak = now.wet = 0;
-      } else if (event.type === 'breach' && event.radius >= 5 && Math.abs(event.z - player.z) < REACH) {
+      } else if (event.type === 'breach' && surface.wet && event.radius >= 5 && Math.abs(event.z - player.z) < REACH) {
         soakIn = 0.55;
         soak = 1.3;
       }

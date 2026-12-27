@@ -1,5 +1,6 @@
 #menu { pointer-events: auto; padding: var(--edge-top) var(--edge) var(--edge-bottom); }
-#menu[data-screen]:not([data-screen="title"]) { display: grid; place-items: center; align-content: center; gap: 0.8rem; background: rgb(4 18 34 / 0.55); }
+/* The column never grows past the screen, whatever its content would like. */
+#menu[data-screen]:not([data-screen="title"]) { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; align-content: center; gap: 0.8rem; background: rgb(4 18 34 / 0.55); }
 
 /* Going deeper comes in from the right, going back from the left; closing fades out. */
 #menu.leaving { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
@@ -70,8 +71,8 @@
 .panel.wide > .primary { width: 11rem; align-self: flex-end; }
 .panel h2.label { margin: 0.2rem 0 0.4rem; }
 .scroll { overflow-y: auto; min-height: 0; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cyan) transparent; }
-.two { grid-template-columns: 1fr 1fr; gap: 1.4rem; align-items: start; }
-.two > div { display: grid; gap: 0.45rem; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; align-items: start; }
+.two > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
 .note { font-size: 0.85rem; color: var(--soft); }
 .tabs { display: flex; gap: 0.4rem; }
 .tab { justify-content: center; }
@@ -174,7 +175,7 @@
   [data-screen="title"] .prompt { left: 0; right: 0; bottom: var(--edge-bottom); text-align: center; }
   [data-screen="title"] { background: none; }
   .panel { padding: 1.2rem 1rem; }
-  .two, .controls { grid-template-columns: 1fr; }
+  .two, .controls { grid-template-columns: minmax(0, 1fr); }
   .tab { padding: 0.4rem 0.2rem; font-size: 0.92rem; }
   .results { grid-template: "head" auto "rank" auto "tally" auto "total" auto "nav" auto / 1fr; }
   .rank { grid-template: "badge label" auto "badge next" 1fr / 8.5rem 1fr; }
