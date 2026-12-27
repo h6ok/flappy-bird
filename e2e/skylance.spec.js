@@ -851,6 +851,24 @@ test.describe('SKYLANCE interface', () => {
     for (const kind of ['endless', 'notANumber', 'huge']) expect(Math.abs(rise[kind]), kind).toBeLessThan(2);
   });
 
+  test('a stage whose files fail to arrive once loads at the second attempt', async ({ page }) => {
+    test.setTimeout(90_000);
+    const asked = [];
+    page.on('request', (request) => { if (request.url().includes('/assets/reef/')) asked.push(request.url()); });
+    await page.route('**/assets/reef/world/scenery*.bin', (route) => route.fulfill({ status: 503, body: '' }), { times: 1 });
+    await open(page);
+    await page.waitForFunction(() => window.skylance);
+    const load = () => page.evaluate(async () => {
+      const shares = [];
+      const outcome = await window.skylance.view.prepare('reef', (share) => shares.push(share)).then(() => 'loaded', (error) => `failed: ${error.message}`);
+      return { outcome, last: shares.at(-1), falls: shares.some((share, i) => share < shares[i - 1]) };
+    });
+    await page.evaluate(() => window.skylance.view.prepare('coast'));
+    expect(asked).toHaveLength(0); // the first stage does not pay for the second
+    expect((await load()).outcome).toMatch(/^failed/);
+    expect(await load()).toEqual({ outcome: 'loaded', last: 1, falls: false });
+  });
+
   test('a gamepad runs the menu and flies', async ({ page }) => {
     await page.addInitScript(() => {
       const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
