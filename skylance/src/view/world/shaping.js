@@ -31,28 +31,50 @@ export function hash(x, y = 0) {
 }
 
 /**
+ * Negative values of the `glow` attribute give a part another nature, see
+ * `createSolidMaterial`. Flags use FLAG minus 0 (at the pole) to 1 (loose end).
+ */
+export const ROCK = -1;
+export const FLAG = -2;
+export const WATER = -4;
+
+/**
  * Turn a geometry into a flat shaded, vertex coloured part.
  * @param {THREE.BufferGeometry} source consumed
- * @param {number | ((centre: THREE.Vector3, normal: THREE.Vector3) => number)} paint colour per face
- * @param {{ glow?: number, vary?: number, seed?: number }} [options]
+ * @param {number | ((centre: THREE.Vector3, normal: THREE.Vector3) => number | THREE.Color)} paint colour per face
+ *   (per quad for the first `source.userData.quads` pairs of faces, which then read as one facet)
+ * @param {{ glow?: number | ((x: number, y: number, z: number) => number), vary?: number, seed?: number }} [options]
  */
 export function part(source, paint, { glow = 0, vary = 0.06, seed = 1 } = {}) {
+  const pairs = (source.userData.quads ?? 0) * 6;
   const geometry = source.index ? source.toNonIndexed() : source;
   for (const name of Object.keys(geometry.attributes)) if (name !== 'position') geometry.deleteAttribute(name);
   geometry.computeVertexNormals();
-  const { position } = geometry.attributes;
+  const { position, normal: normals } = geometry.attributes;
   const colors = new Float32Array(position.count * 3);
-  const glows = new Float32Array(position.count).fill(glow);
+  const glows = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i += 1) glows[i] = typeof glow === 'function' ? glow(position.getX(i), position.getY(i), position.getZ(i)) : glow;
   const rng = createRng(seed);
-  for (let i = 0; i < position.count; i += 3) {
-    a.fromBufferAttribute(position, i);
-    b.fromBufferAttribute(position, i + 1);
-    c.fromBufferAttribute(position, i + 2);
-    centre.copy(a).add(b).add(c).divideScalar(3);
-    normal.copy(b).sub(a).cross(c.sub(a)).normalize();
+  for (let i = 0; i < position.count;) {
+    const size = i < pairs ? 6 : 3;
+    centre.set(0, 0, 0);
+    normal.set(0, 0, 0);
+    for (let k = i; k < i + size; k += 3) {
+      a.fromBufferAttribute(position, k);
+      b.fromBufferAttribute(position, k + 1);
+      c.fromBufferAttribute(position, k + 2);
+      centre.add(a).add(b).add(c);
+      normal.add(b.sub(a).cross(c.sub(a)));
+    }
+    centre.divideScalar(size);
+    normal.normalize();
     color.set(typeof paint === 'function' ? paint(centre, normal) : paint);
     color.multiplyScalar(1 + (rng() - 0.5) * 2 * vary);
-    for (let k = 0; k < 3; k += 1) color.toArray(colors, (i + k) * 3);
+    for (let k = i; k < i + size; k += 1) {
+      color.toArray(colors, k * 3);
+      if (size === 6) normals.setXYZ(k, normal.x, normal.y, normal.z);
+    }
+    i += size;
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.setAttribute('glow', new THREE.BufferAttribute(glows, 1));
@@ -183,23 +205,62 @@ export const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h,
 export const column = (top, bottom, height, sides, x = 0, y = 0, z = 0) =>
   new THREE.CylinderGeometry(top, bottom, height, sides).translate(x, y + height / 2, z);
 
+/** A cloth on a pole at x = 0, streaming towards +x. */
+export function flag(w, h, x, y, z, tone, turn = 0) {
+  const cloth = new THREE.PlaneGeometry(w, h, 4, 1).translate(w / 2, 0, 0).toNonIndexed();
+  const both = new Float32Array(cloth.attributes.position.count * 6);
+  const front = cloth.attributes.position.array;
+  both.set(front);
+  for (let i = 0; i < front.length; i += 9) for (let k = 0; k < 3; k += 1) both.set(front.subarray(i + (2 - k) * 3, i + (3 - k) * 3), front.length + i + k * 3);
+  return part(triangles(both), tone, { vary: 0.03, glow: (at) => FLAG - at / w }).rotateY(turn).translate(x, y, z);
+}
+
+const LIVING_VERTEX = /* glsl */ `
+  vGlow = max(glow, 0.0);
+  #ifdef LIVING
+    vNature = glow < -3.5 ? 2.0 : (glow < -0.5 && glow > -1.5 ? 1.0 : 0.0);
+    vGrain = abs(normal.x) > abs(normal.z) ? position.zy : position.xy;
+    if (glow < -1.5 && glow > -3.5) {
+      float loose = -glow - 2.0;
+      float beat = uTime * 6.0 - loose * 5.0 + position.y * 0.4;
+      transformed += vec3(cos(beat) * 0.15, sin(beat * 0.7) * 0.35 - loose * 0.3, sin(beat)) * loose * 0.9;
+    }
+  #endif`;
+const LIVING_FRAGMENT = /* glsl */ `
+  #include <color_fragment>
+  #ifdef LIVING
+    // Rock: bedding planes, weathering and cracks. Falling water: running strands.
+    vec4 bed = texture2D(tile, vGrain * vec2(0.017, 0.085));
+    vec4 chips = texture2D(tile, vGrain * vec2(0.09, 0.12) + bed.rg * 0.12);
+    float strand = texture2D(tile, vGrain * vec2(0.07, 0.012) + vec2(0.0, uTime * 0.32)).b;
+    float stone = (0.62 + bed.a * 0.72) * (0.86 + (chips.r + chips.a) * 0.16) * (1.0 - chips.b * bed.b * 0.4);
+    if (vNature > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.99, 0.96), smoothstep(0.1, 0.6, strand + chips.a * 0.3));
+    else diffuseColor.rgb *= mix(1.0, stone, clamp(vNature, 0.0, 1.0));
+  #endif`;
+
 /**
  * Material for models made of `part`s: vertex colours plus `glow`, an emissive
  * amount per vertex. Matt and cheap, or physically based when `surface` is given.
- * @param {{ fade?: [number, number], surface?: { roughness: number, metalness: number } }} [options]
- *   `fade` is the distance over which the model appears, for things that spawn in full view
+ * @param {{ fade?: [number, number], surface?: { roughness: number, metalness: number },
+ *   life?: { uTime: { value: number }, tile: { value: THREE.Texture } } }} [options]
+ *   `fade` is the distance over which the model appears, for things that spawn in full view.
+ *   `life` brings the natures above to life: rock grain, waving flags, falling water.
  */
-export function createSolidMaterial({ fade, surface } = {}) {
+export function createSolidMaterial({ fade, surface, life } = {}) {
   const common = { vertexColors: true, transparent: Boolean(fade) };
   const material = surface
     ? new THREE.MeshStandardMaterial({ ...common, ...surface })
     : new THREE.MeshLambertMaterial(common);
+  if (life) material.defines = { ...material.defines, LIVING: '' };
+  const living = '#ifdef LIVING\nuniform float uTime;\nvarying float vNature;\nvarying vec2 vGrain;\n#endif';
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, life);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+      .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;\n${living}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${LIVING_VERTEX}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
+      .replace('#include <common>', `#include <common>\nvarying float vGlow;\n${living}\n#ifdef LIVING\nuniform sampler2D tile;\n#endif`)
+      .replace('#include <color_fragment>', LIVING_FRAGMENT)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vGlow;');
     if (fade) {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -209,6 +270,6 @@ export function createSolidMaterial({ fade, surface } = {}) {
       );
     }
   };
-  material.customProgramCacheKey = () => `solid-${fade ?? ''}-${Boolean(surface)}`;
+  material.customProgramCacheKey = () => `solid-${fade ?? ''}-${Boolean(surface)}-${Boolean(life)}`;
   return material;
 }
