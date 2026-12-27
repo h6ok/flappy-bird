@@ -47,7 +47,7 @@ function footprint({ attributes: { position } }) {
  * @param {(x: number, along: number) => number} options.ground height of the ground
  * @param {number} [options.detail] copies further away than this use the light version
  */
-export function createProcession({ models, material, plan, lanes, ground, detail = 78 }) {
+export function createProcession({ models, material, plan, lanes, ground, detail = 66 }) {
   const root = new THREE.Group();
   const kinds = new Map();
   const { biomeAt, biomes, landmarks, spans = [] } = plan;

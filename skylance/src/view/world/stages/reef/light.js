@@ -7,6 +7,8 @@ import { KEY, LOW_SKY, glslVec3 } from '../../atmosphere.js';
 
 /** Ripples of light that can run at the same time. */
 export const PULSES = 6;
+/** Points along the body of the serpent for which the water knows where it is. */
+export const BEAST = 6;
 /** The moon stands to the right, where the sun does not. */
 export const MOON = new THREE.Vector3(0.42, 0.36, -1).normalize();
 /** Evening light comes low from the left, moonlight from the right; between the two it is the sky that lights. */
@@ -17,6 +19,8 @@ export function createReefUniforms(atmosphere, tile) {
     ...atmosphere.uniforms,
     tile: { value: tile },
     uNight: { value: 0 }, // 0 sunset .. 1 night
+    uDread: { value: 0 }, // 1 where the serpent lives: the moon is veiled and the reef falls silent
+    uBeast: { value: Array.from({ length: BEAST }, () => new THREE.Vector4(0, 0, 1, 0)) }, // x, z, radius, how much the water glows around it
     uShip: { value: new THREE.Vector4(0, 8, 0, 0) }, // place, and how much the reef notices it
     uPulse: { value: Array.from({ length: PULSES }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x, z, radius, strength
   };
@@ -24,7 +28,7 @@ export function createReefUniforms(atmosphere, tile) {
 
 export const REEF_HEAD = /* glsl */ `
   uniform vec3 horizon, zenith, sun, key, rim, fillSky, fillGround, deep, shallow, foam, cloudLit, cloudShade, mountain;
-  uniform float uTime, uTravel, uNight, uMood, uBehind, keyPower, rimPower, fillPower, sunPower, fogNear, fogFar, swell;
+  uniform float uTime, uTravel, uNight, uDread, uMood, uBehind, keyPower, rimPower, fillPower, sunPower, fogNear, fogFar, swell;
   uniform sampler2D tile;
   uniform vec4 uShip;
   uniform vec4 uPulse[${PULSES}];
@@ -126,6 +130,8 @@ export function createReefMaterial(uniforms) {
           albedo *= 1.0 - fine.b * 0.45 * close;
         #endif
         albedo *= 0.72 + skin.a * 0.56;
+        // Nothing lives near the serpent: the corals are bleached stone, dark with slime.
+        albedo = mix(albedo, vec3(0.1, 0.12, 0.115) * (0.35 + dot(albedo, vec3(0.7, 0.9, 0.5))), uDread * 0.88);
 
         float facing = dot(n, KEY_DIR);
         vec3 light = key * keyPower * (max(facing * 0.8 + 0.2, 0.0) * mix(0.55, 1.0, shade));
@@ -143,7 +149,7 @@ export function createReefMaterial(uniforms) {
         // Living light.
         float drift = texture2D(tile, vWorld.xz * 0.011 + 0.4).a;
         vec3 hue = mix(vec3(0.05, 0.95, 0.72), vec3(0.32, 0.36, 1.0), smoothstep(0.38, 0.62, drift));
-        float burn = vGlow * (0.1 + 0.9 * uNight);
+        float burn = vGlow * (0.1 + 0.9 * uNight) * (1.0 - 0.6 * uDread);
         if (burn > 0.004) {
           c *= mix(vec3(1.0), hue * 0.45 + 0.1, min(burn * 0.9, 0.85));
           // Below the water it only shimmers, or it would outshine what flies above.

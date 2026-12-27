@@ -55,8 +55,8 @@ export function createReefDome(uniforms) {
         sky = mix(sky, under, cover * 0.85);
         // Thin veils high up.
         float veil = texture2D(tile, p * vec2(0.13, 0.05) + uTime * 0.001).a * 0.6 + texture2D(tile, p * vec2(0.37, 0.12) + 0.3).a * 0.4;
-        float high = smoothstep(0.52, 0.78, veil) * smoothstep(0.1, 0.35, dir.y);
-        sky = mix(sky, mix(cloudShade, cloudLit, 0.5), high * 0.4);
+        float high = smoothstep(0.52 - 0.3 * uDread, 0.78 - 0.14 * uDread, veil) * smoothstep(0.1, 0.35, dir.y);
+        sky = mix(sky, mix(cloudShade, cloudLit, 0.5 - 0.3 * uDread), high * (0.4 + 0.45 * uDread));
 
         // Stars, and the band of the galaxy across them.
         if (dark > 0.0 && dir.y > 0.0) {
@@ -67,7 +67,7 @@ export function createReefDome(uniforms) {
           float band = exp(-lane * lane * 26.0) * smoothstep(0.32, 0.72, cloud + 0.12);
           vec3 galaxy = mix(vec3(0.16, 0.22, 0.52), vec3(0.42, 0.28, 0.5), texture2D(tile, q * 0.023 + 0.5).a) * band;
           galaxy += vec3(0.7, 0.8, 1.0) * star(q * 3.7 + 3.0, 0.6) * band * 0.9;
-          sky += (vec3(0.85, 0.93, 1.0) * shine * 1.5 + galaxy * 0.55) * dark * smoothstep(0.03, 0.3, dir.y) * (1.0 - cover) * (1.0 - high * 0.6);
+          sky += (vec3(0.85, 0.93, 1.0) * shine * 1.5 + galaxy * 0.55) * dark * smoothstep(0.03, 0.3, dir.y) * (1.0 - cover) * (1.0 - high * 0.6) * (1.0 - 0.7 * uDread);
         }
 
         // The sun sinks to the horizon, wide and red, and is gone by dusk.
@@ -86,8 +86,8 @@ export function createReefDome(uniforms) {
         float seas = texture2D(tile, m.xy * 1.5 + 0.62).a * 0.65 + texture2D(tile, m.xy * 4.3).a * 0.35;
         vec3 moon = mix(vec3(0.52, 0.66, 0.86), vec3(1.0, 0.97, 0.9), smoothstep(0.35, 0.66, seas)) * (1.0 - r * r * 22.0);
         float risen = smoothstep(0.3, 0.75, uNight);
-        sky += vec3(0.3, 0.48, 0.72) * (exp(-r * 5.0) * 0.2 + exp(-r * 17.0) * 0.32) * risen * (1.0 - face);
-        sky = mix(sky, moon * 1.25, face * risen * (1.0 - cover * 0.75));
+        sky += vec3(0.3, 0.48, 0.72) * (exp(-r * 5.0) * 0.2 + exp(-r * 17.0) * 0.32) * risen * (1.0 - face) * (1.0 - 0.55 * uDread);
+        sky = mix(sky, moon * mix(vec3(1.25), vec3(0.34, 0.5, 0.52), uDread), face * risen * (1.0 - cover * 0.75) * (1.0 - high * 0.55 * uDread));
 
         gl_FragColor = vec4(sky, 1.0);
         ${REEF_TAIL}

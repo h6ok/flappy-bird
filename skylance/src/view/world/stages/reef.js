@@ -6,43 +6,43 @@ import { openPack } from '../pack.js';
 import { createReflections } from '../reflections.js';
 import { createFloor, createGround } from './reef/floor.js';
 import { createPlankton, createShafts, createShoals, createSpawning } from './reef/life.js';
-import { PULSES, createReefMaterial, createReefUniforms } from './reef/light.js';
+import { BEAST, PULSES, createReefMaterial, createReefUniforms } from './reef/light.js';
 import { layOutReef } from './reef/plan.js';
 import { createFarReefs, createReefDome } from './reef/sky.js';
 import { createWater } from './reef/water.js';
 
 /**
- * Sunset, violet dusk, night, and the light around the deep: a pale violet mist
- * over indigo water, against which the dark serpent with its red fins stands out.
+ * Sunset, violet dusk, night, and the deep: black water under a veiled moon, and
+ * low over it a cold pale mist, against which the black serpent is a silhouette.
  * @type {import('../atmosphere.js').Palette}
  */
 export const PALETTE = {
   storm: 0,
   key: new THREE.Vector3(-0.6, 0.74, 0.3).normalize(),
   colors: {
-    horizon: [0xf2824e, 0xa8508c, 0x24617f, 0x6f6cb8],
-    zenith: [0x43327f, 0x1c1c5c, 0x060d2c, 0x0d0f3a],
-    sun: [0xffb070, 0xff6a62, 0x9fc6ff, 0xc4c8ff],
-    key: [0xffc79a, 0xd6a4d8, 0xa9c8ff, 0xc4d2ff],
-    rim: [0xff9a62, 0xff6f98, 0x6fd8ff, 0x9fe4ff],
-    fillSky: [0xb79be0, 0x7a74c4, 0x4a6cb8, 0x6d78c8],
-    fillGround: [0x7a7f86, 0x4b6a86, 0x1f6a78, 0x3a5a94],
-    deep: [0x0d5f74, 0x123f6c, 0x06264a, 0x0a1440],
-    shallow: [0x3cc4b2, 0x2f8fae, 0x0f6f8c, 0x24469a],
-    foam: [0xfff0e2, 0xd8c8ee, 0xb4e4f4, 0xcfdcff],
-    cloudLit: [0xff9c72, 0xe0709a, 0x3f5f92, 0x6a68b4],
-    cloudShade: [0x6a4a92, 0x37327a, 0x0d1638, 0x14153f],
-    mountain: [0x6a4d8e, 0x3a3a7c, 0x12284e, 0x2a2c6c],
+    horizon: [0xf2824e, 0xa8508c, 0x24617f, 0x46797a],
+    zenith: [0x43327f, 0x1c1c5c, 0x060d2c, 0x02050d],
+    sun: [0xffb070, 0xff6a62, 0x9fc6ff, 0x9fc8d0],
+    key: [0xffc79a, 0xd6a4d8, 0xa9c8ff, 0xa4c8d8],
+    rim: [0xff9a62, 0xff6f98, 0x6fd8ff, 0x8cf0ff],
+    fillSky: [0xb79be0, 0x7a74c4, 0x4a6cb8, 0x3f6468],
+    fillGround: [0x7a7f86, 0x4b6a86, 0x1f6a78, 0x14444c],
+    deep: [0x0d5f74, 0x123f6c, 0x06264a, 0x010812],
+    shallow: [0x3cc4b2, 0x2f8fae, 0x0f6f8c, 0x0b3a48],
+    foam: [0xfff0e2, 0xd8c8ee, 0xb4e4f4, 0xb8e0e4],
+    cloudLit: [0xff9c72, 0xe0709a, 0x3f5f92, 0x3f6a74],
+    cloudShade: [0x6a4a92, 0x37327a, 0x0d1638, 0x070d18],
+    mountain: [0x6a4d8e, 0x3a3a7c, 0x12284e, 0x0c1e2c],
   },
   numbers: {
-    sunPower: [5, 2.4, 1, 1],
-    keyPower: [3, 2.2, 1.9, 2.4],
-    rimPower: [2.8, 2, 1.7, 2.2],
-    fillPower: [1.7, 1.6, 1.5, 1.7],
-    reflections: [0.55, 0.5, 0.42, 0.46],
-    fogNear: [80, 70, 60, 60],
-    fogFar: [580, 540, 500, 460],
-    swell: [0.5, 0.55, 0.6, 0.8],
+    sunPower: [5, 2.4, 1, 0.7],
+    keyPower: [3, 2.2, 1.9, 1.2],
+    rimPower: [2.8, 2, 1.7, 3.2],
+    fillPower: [1.7, 1.6, 1.5, 0.9],
+    reflections: [0.55, 0.5, 0.42, 0.5],
+    fogNear: [80, 70, 60, 45],
+    fogFar: [580, 540, 500, 390],
+    swell: [0.5, 0.55, 0.6, 0.9],
   },
 };
 /** Wider than the usual lanes: the shallows have to show. */
@@ -82,13 +82,26 @@ export function createStage({ atmosphere, renderer, tile }, { scenery, length })
 
   const mother = plan.landmarks.find(({ model }) => model === 'mother');
   let night = 0;
-  let deep = 0; // how near the edge where the floor falls away
+  let deep = 0; // how near the serpent's home, where the floor falls away
   let wakeful = 0; // how much the reef notices the craft
   let next = 0;
   /** A ring of light runs over the water from here. */
   function pulse(x, z, strength) {
     uniforms.uPulse.value[next].set(x, z, 1, strength);
     next = (next + 1) % PULSES;
+  }
+  /** Where the serpent swims below the surface, the water lights up around it. */
+  function watchBeast(beast) {
+    uniforms.uBeast.value.forEach((at, i) => {
+      if (!beast) {
+        at.w = 0;
+        return;
+      }
+      const p = beast.spine[Math.round((i / (BEAST - 1)) * (beast.spine.length - 1))];
+      const y = beast.y + p.y;
+      const w = THREE.MathUtils.smoothstep(y, -24, -7) * (1 - THREE.MathUtils.smoothstep(y, 0, p.radius + 2));
+      at.set(beast.x + p.x, beast.z + p.z, p.radius, w);
+    });
   }
 
   return {
@@ -97,8 +110,10 @@ export function createStage({ atmosphere, renderer, tile }, { scenery, length })
     environments: reflections.environments,
     essential: [0, 1, 2, 3].map((moment) => () => {
       uniforms.uNight.value = Math.min(1, moment / 2);
+      uniforms.uDread.value = moment === 3 ? 1 : 0;
       reflections.capture(moment);
       uniforms.uNight.value = night;
+      uniforms.uDread.value = deep;
     }),
     later: procession.steps,
     update(state, { time, elapsed, calm, title }) {
@@ -108,7 +123,9 @@ export function createStage({ atmosphere, renderer, tile }, { scenery, length })
       // Skipping about settles at once; in flight the night follows the way.
       night = Math.abs(goal - night) > 0.2 ? goal : damp(night, goal, 1.5, elapsed);
       uniforms.uNight.value = night;
-      deep = title ? 0 : THREE.MathUtils.smoothstep(distance / length, 0.925, 0.99);
+      deep = title ? 0 : THREE.MathUtils.smoothstep(distance / length, 0.87, 0.985);
+      uniforms.uDread.value = deep;
+      watchBeast(state.enemies.find((enemy) => enemy.spine));
       atmosphere.setMood((night * 2 + deep) / 3);
       wakeful = damp(wakeful, status === 'over' ? 0 : 1, 3, elapsed);
       uniforms.uShip.value.set(player.x, player.y, player.z, wakeful);
@@ -120,10 +137,10 @@ export function createStage({ atmosphere, renderer, tile }, { scenery, length })
       procession.update(distance, title);
       floor.update(distance, title);
       water.update(state);
-      plankton.setSwarm(THREE.MathUtils.smoothstep(night, 0.4, 0.95) * (calm ? 0.45 : 1));
+      plankton.setSwarm(THREE.MathUtils.smoothstep(night, 0.4, 0.95) * (calm ? 0.45 : 1) * (1 - 0.5 * deep));
       const near = 1 - THREE.MathUtils.smoothstep(Math.abs(mother.at - distance), 330, 480);
       spawning.set(mother.side * mother.x, -mother.at, near * night);
-      shafts.set(title ? 0.8 : 1);
+      shafts.set(title ? 0.8 : 1 - 0.75 * deep);
       return night * 0.5;
     },
     onEvent(event) {

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { MAX_MIRRORS, MAX_SHADOWS, createSeaWatch, seaGeometry, snapToCells } from '../../ocean.js';
-import { PULSES, REEF_HEAD, REEF_TAIL } from './light.js';
+import { BEAST, PULSES, REEF_HEAD, REEF_TAIL } from './light.js';
 import { REEF_SKY } from './sky.js';
 
 export function createWater(uniforms) {
@@ -40,6 +40,7 @@ export function createWater(uniforms) {
       uniform vec4 uMirrorAt[${MAX_MIRRORS}];
       uniform vec3 uMirrorSize[${MAX_MIRRORS}];
       uniform vec4 uShadow[${MAX_SHADOWS}];
+      uniform vec4 uBeast[${BEAST}];
       varying vec3 vWorld;
       varying float vCrest;
       void main() {
@@ -137,8 +138,25 @@ export function createWater(uniforms) {
           float off = length(p - pulse.xy) - pulse.z;
           rings += (exp(-off * off * 0.35) + 0.35 * exp(-max(-off, 0.0) * 0.09) * step(off, 0.0)) * pulse.w;
         }
+        // Around the serpent the water glows, so its body is a shadow in the light.
+        float halo = 0.0;
+        float body0 = 0.0;
+        for (int i = 0; i < ${BEAST - 1}; i++) {
+          vec4 a0 = uBeast[i];
+          vec4 b0 = uBeast[i + 1];
+          if (a0.w + b0.w <= 0.0) continue;
+          vec2 ab = b0.xy - a0.xy;
+          float k = clamp(dot(p - a0.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);
+          vec4 at = mix(a0, b0, k);
+          float off = length(p - at.xy) - at.z + (fine.a - 0.5) * 2.5;
+          halo = max(halo, at.w * exp(-max(off, 0.0) * 0.13));
+          body0 = max(body0, at.w * (1.0 - smoothstep(-1.5, 1.0, off)));
+        }
+        halo *= 1.0 - body0;
+        c *= 1.0 - 0.8 * body0;
+        a = mix(a, 1.0, body0 * 0.6);
         vec3 living = mix(vec3(0.02, 0.85, 0.72), vec3(0.16, 0.42, 1.0), smoothstep(0.4, 0.62, broad.a));
-        c += living * ((wave + stir * 0.45 + rings) * (0.3 + 0.9 * grains)) * (0.06 + 0.94 * uNight) * near * 0.75;
+        c += living * ((wave + stir * 0.45 + rings + halo * 2.0) * (0.3 + 0.9 * grains)) * (0.06 + 0.94 * uNight) * near * 0.75;
 
         // Haze takes water and floor alike, so it only goes over the water's own share.
         c = mix(c, inHaze(c / max(a, 0.02), horizon, -view, dist, fogNear, fogFar) * a, step(0.02, a));

@@ -8,10 +8,13 @@ import { writePack } from '../pack.js';
 import { CORALS } from './corals.js';
 import { WRECKS } from './wrecks.js';
 
+/** One dial for how fine everything is: 1.2 costs a third fewer triangles than 1. */
+const GRAIN = 1.2;
+
 const models = {};
 for (const [name, [build, cell, coarser]] of Object.entries({ ...CORALS, ...WRECKS })) {
-  models[name] = { mesh: build(cell) };
-  models[`${name}Far`] = { mesh: build(cell * coarser) };
+  models[name] = { mesh: build(cell * GRAIN) };
+  models[`${name}Far`] = { mesh: build(cell * coarser * GRAIN) };
 }
 const path = process.argv[2] ?? fileURLToPath(new URL('../../assets/reef/world/scenery.bin', import.meta.url));
 const head = writePack(path, models);
