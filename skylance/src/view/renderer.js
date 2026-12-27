@@ -5,24 +5,49 @@ import { createEffects } from './effects.js';
 import { createEnemyViews } from './enemies.js';
 import { createShip } from './ship.js';
 import { createWorld } from './world.js';
+import { createPost } from './world/post.js';
+import { LEVELS, createQuality } from './world/quality.js';
 
 export function createRenderer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // The composer's target is multisampled; the canvas itself needs neither that nor depth.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.info.autoReset = false; // count all passes of a frame together
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
-  const parts = [createWorld(scene), createShip(scene), createEnemyViews(scene), createEffects(scene), createCameraRig(camera)];
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1000);
+  const world = createWorld(scene, renderer);
+  // Craft and enemies shadow themselves and each other without having to ask.
+  scene.addEventListener('childadded', ({ child }) => child.traverse((mesh) => {
+    if (!mesh.isMesh || !mesh.material.isMeshStandardMaterial || mesh.material.transparent) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  }));
+  const parts = [world, createShip(scene), createEnemyViews(scene), createEffects(scene), createCameraRig(camera)];
+  const post = createPost(renderer, scene, camera);
+
+  // Tools and tests need the same picture every time.
+  const debug = new URLSearchParams(location.search).has('debug');
+  const quality = createQuality({ onChange: resize });
+  let lastFrame = null;
 
   function resize() {
+    const level = LEVELS[quality.level];
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, level.pixelRatio);
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
+    post.setSize(width, height, pixelRatio);
+    post.setBloom(level.bloom);
+    world.setShadows(level.shadows);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
+  renderer.compile(scene, camera);
+  if (debug) canvas.renderInfo = renderer.info;
 
   const point = new THREE.Vector3();
   return {
@@ -30,8 +55,12 @@ export function createRenderer(canvas) {
       for (const part of parts) part.onEvent(event);
     },
     render(state, dt, time) {
+      const now = performance.now();
+      if (!debug && lastFrame !== null) quality.sample((now - lastFrame) / 1000);
+      lastFrame = now;
       for (const part of parts) part.update(state, dt, time);
-      renderer.render(scene, camera);
+      renderer.info.reset();
+      post.render(world.look);
     },
     /** World position to CSS pixels in the canvas; `visible` is false behind the camera. */
     project({ x, y, z }) {
