@@ -5,10 +5,10 @@ import { isCreature } from './index.js';
 import { parseCreature } from './load.js';
 import { createBody } from './school.js';
 
-const folder = new URL('../../../assets/reef/', import.meta.url);
-const files = readdirSync(folder).filter((name) => name.endsWith('.bin'));
+const root = new URL('../../../assets/', import.meta.url);
+const files = ['reef', 'valley'].flatMap((stage) => readdirSync(new URL(`${stage}/`, root)).filter((name) => name.endsWith('.bin')).map((name) => `${stage}/${name}`));
 const read = (name) => {
-  const bytes = readFileSync(new URL(name, folder));
+  const bytes = readFileSync(new URL(name, root));
   return parseCreature(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 };
 
@@ -47,7 +47,7 @@ describe.each(files)('creature %s', (name) => {
   });
 });
 
-describe('the reef', () => {
+describe('living enemies', () => {
   it.each(Object.keys(ENEMIES).filter((type) => ENEMIES[type].living))('%s is drawn as a creature', (type) => {
     expect(isCreature(type)).toBe(true);
   });

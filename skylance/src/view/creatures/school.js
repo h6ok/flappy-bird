@@ -55,6 +55,15 @@ export function createSchool(scene, creatures) {
   }
 
   return {
+    dispose() {
+      for (const { mesh, geometry } of Object.values(batches)) {
+        scene.remove(mesh);
+        geometry.dispose();
+      }
+      material.dispose();
+      depth.dispose();
+      poses.dispose();
+    },
     begin(time) {
       used = 0;
       uniforms.uTime.value = time;

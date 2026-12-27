@@ -8,8 +8,12 @@ import { animateFinling } from './finling.js';
 import { createBody, createSchool } from './school.js';
 import { animateNeedle } from './needle.js';
 import { createBreath } from './breath.js';
+import { createDust } from './dust.js';
 import { createShade } from './shade.js';
 import { animateCrab, animateWrecker } from './shells.js';
+import { animateBorer, animatePod, animateSpinner } from './thicket.js';
+import { animateMoth, animateVelvet } from './moths.js';
+import { animateStag } from './stag.js';
 import { animateUndertow } from './undertow.js';
 
 /** Files, and what moves the bones; it returns the name of the file to draw. Those that swim off do not dissolve. */
@@ -22,61 +26,89 @@ const CREATURES = {
   wrecker: { files: ['wrecker'], animate: animateWrecker },
   omen: { files: ['undertow', 'undertowFar'], animate: animateUndertow, swimsOff: true },
   undertow: { files: ['undertow', 'undertowFar'], animate: animateUndertow, swimsOff: true },
+  moth: { files: ['moth', 'mothFar'], animate: animateMoth },
+  borer: { files: ['borer'], animate: animateBorer },
+  pod: { files: ['pod'], animate: animatePod },
+  spinner: { files: ['spinner'], animate: animateSpinner },
+  stag: { files: ['stag'], animate: animateStag },
+  velvet: { files: ['velvet', 'velvetFar'], animate: animateVelvet, swimsOff: true },
 };
-const BY_STAGE = { reef: ['finling', 'anemone', 'jelly', 'crab', 'needle', 'wrecker', 'undertow'] };
+const BY_STAGE = {
+  reef: ['finling', 'anemone', 'jelly', 'crab', 'needle', 'wrecker', 'undertow'],
+  valley: ['moth', 'borer', 'pod', 'spinner', 'stag', 'velvet'],
+};
 /** Seconds a body takes to fray into light; the motes are up to effects/living.js. */
 const FADE = 0.75;
 
 export const isCreature = (type) => type in CREATURES;
 
+/** The creatures of one stage, ready to be drawn. */
+function createCast(scene, creatures) {
+  return { creatures, school: createSchool(scene, creatures), views: new Map(), fading: [], spare: {}, rehearsed: false };
+}
+
+/** The renderer keeps the stage on show and the one prepared last, and so do we. */
+const KEPT = 2;
+
 export function createCreatureViews(scene) {
-  const views = new Map(); // by entity id
-  const fading = [];
-  const spare = {};
-  let school = null;
+  /** @type {Map<string, { done: Promise<void>, cast: ReturnType<typeof createCast> | null }>} by stage, the latest last */
+  const stages = new Map();
+  let playing = null; // id of the stage on show
+  let now = null; // its cast, if it has one
   let shade = null;
   let breath = null;
-  let loaded = null;
-  let loading = null;
-  let rehearsed = false;
+  let dust = null;
   let frame = 0;
   let lite = false;
+
+  function drop(stage) {
+    stages.get(stage).cast?.school.dispose();
+    stages.delete(stage);
+  }
 
   /** Load the creatures of a stage; resolves at once if it has none. */
   function prepare(stage) {
     const types = BY_STAGE[stage];
     if (!types) return Promise.resolve();
-    loading ??= Promise.all(types.flatMap((type) => CREATURES[type].files).map(async (file) => [file, await loadCreature(file)]))
+    if (stages.has(stage)) return stages.get(stage).done;
+    const own = { done: null, cast: null };
+    stages.set(stage, own);
+    own.done = Promise.all(types.flatMap((type) => CREATURES[type].files).map(async (file) => [file, await loadCreature(file)]))
       .then((entries) => {
-        loaded = Object.fromEntries(entries);
-        school = createSchool(scene, loaded);
-        shade = createShade(scene);
-        breath = createBreath(scene);
+        for (const old of [...stages.keys()]) if (stages.size > KEPT && old !== stage && old !== playing) drop(old);
+        own.cast = createCast(scene, Object.fromEntries(entries));
+        shade ??= createShade(scene);
+        breath ??= createBreath(scene);
+        dust ??= createDust(scene);
       })
       .catch((error) => {
-        loading = null; // may be tried again
+        stages.delete(stage); // may be tried again
         throw error;
       });
-    return loading;
+    return own.done;
   }
 
   function viewOf({ id, type }) {
-    let view = views.get(id);
+    let view = now.views.get(id);
+    if (view && view.type !== type) { // a new game counts its ids from the start again
+      release(view);
+      view = null;
+    }
     if (!view) {
-      const body = spare[type]?.pop() ?? createBody(loaded[CREATURES[type].files[0]]);
+      const body = now.spare[type]?.pop() ?? createBody(now.creatures[CREATURES[type].files[0]]);
       body.gone = 0;
       body.seed = (id * 0.618034) % 1;
       body.object.rotation.set(0, 0, 0, 'YXZ');
       for (const look of Object.values(body.looks)) look.splice(0, 4, 0, 0, 1, 0);
       view = { type, body, bones: body.bones, looks: body.looks, yaw: 0, fresh: true, seen: 0 };
-      views.set(id, view);
+      now.views.set(id, view);
     }
     view.seen = frame;
     return view;
   }
 
   function release(view) {
-    (spare[view.type] ??= []).push(view.body);
+    (now.spare[view.type] ??= []).push(view.body);
   }
 
   return {
@@ -85,15 +117,24 @@ export function createCreatureViews(scene) {
     setQuality({ shadows }) {
       lite = !shadows;
     },
-    get ready() { return Boolean(school); },
+    get ready() { return Boolean(now); },
     update(state, dt, time) {
-      if (!school) return; // only `prepare` loads them, so that no other stage pays for it
+      if (state.stage.id !== playing) {
+        playing = state.stage.id;
+        // Nobody of the stage before stays in the picture.
+        now?.school.begin(time);
+        now?.school.end();
+        now = null;
+      }
+      now ??= stages.get(playing)?.cast ?? null;
+      if (!now) return; // only `prepare` loads them, so that no other stage pays for it
+      const { school, creatures, views, fading } = now;
       frame += 1;
       school.begin(time);
-      if (!rehearsed) {
+      if (!now.rehearsed) {
         // Upload and compile everything before it is needed in a fight.
-        rehearsed = true;
-        for (const [file, creature] of Object.entries(loaded)) {
+        now.rehearsed = true;
+        for (const [file, creature] of Object.entries(creatures)) {
           const body = createBody(creature);
           body.object.position.set(state.player.x, -40, state.player.z - 60);
           body.object.scale.setScalar(0.01);
@@ -122,6 +163,7 @@ export function createCreatureViews(scene) {
       school.end();
       shade.update(state, time);
       breath.update(state, dt, time);
+      dust.update(state, dt, time);
       for (const [id, view] of views) {
         if (view.seen === frame) continue;
         views.delete(id);
@@ -129,6 +171,8 @@ export function createCreatureViews(scene) {
       }
     },
     onEvent(event) {
+      if (!now) return;
+      const { views, fading } = now;
       if (event.type === 'start') {
         for (const view of fading.splice(0)) release(view);
       }

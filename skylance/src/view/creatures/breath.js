@@ -20,7 +20,10 @@ const FRONT = 1;
 const DROP = 2;
 
 /** Tileable noise, two octaves: r and g apart from each other, b and a the slope of r. */
-function noiseTexture() {
+let noise = null;
+export const noiseTexture = () => (noise ??= buildNoise());
+
+function buildNoise() {
   const SIZE = 128;
   const CELLS = 8;
   const hash = (x, y, seed) => {
@@ -260,7 +263,7 @@ export function createBreath(scene) {
 
   return {
     update(state, dt, time) {
-      const beam = state.beams.find((b) => b.living);
+      const beam = state.beams.find((b) => b.living && !b.dust);
       const { uMouth, uCentre, uHalf, uLong, uSweep, uReach, uFade } = uniforms;
       if (beam) {
         const upright = beam.kind === 'vertical';

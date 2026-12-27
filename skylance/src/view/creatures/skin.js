@@ -33,7 +33,7 @@ function posed(vertexShader, uniforms, shader, extra = '') {
     uniform highp sampler2D uPoses;
     attribute vec4 joints;
     attribute vec4 weights;
-    attribute vec4 being; // first bone, how far dissolved into light, seed, skin scale
+    attribute vec4 being; // first bone, how far dissolved into light (below 0: hidden in mist), seed, skin scale
     vec4 rig0, rig1, rig2;
     vec4 boneTexel(float joint, int k) {
       int i = int(being.x + joint + 0.5) * ${TEXELS} + k;
@@ -203,6 +203,9 @@ export function createSkinMaterials(poses) {
         vec3 white = mix(vec3(0.05, 0.03, 0.07), vec3(0.2, 0.08, 0.12), mottle);
         hide = mix(white, inner * (0.35 + 1.1 * fibre) * (1.0 - 0.85 * ring), iris);
         hide *= 1.0 - pupil;
+        // In the mist only a slit of fire is left of an eye: no ball, no rim.
+        float lens = length(at / vec2(0.36, 0.82));
+        if (lens > mix(9.0, 1.0, smoothstep(0.2, 0.8, -vBeing.x))) discard;
         // Old eyes (those with an outline of their own) burn along the slit and are dark at the rim.
         float slit = exp(-abs(at.x) * 5.5) * smoothstep(0.85, 0.35, abs(at.y));
         light *= iris * (1.0 - pupil) * (0.4 + fibre) * (1.0 - ring) * mix(1.0, 0.22 + 1.1 * slit, vLook.w);
@@ -218,10 +221,13 @@ export function createSkinMaterials(poses) {
       hide = mix(hide, vec3(0.55, 0.78, 0.8) * (0.4 + 0.6 * mottle), scar * 0.55);
 
       // Dissolving: the body frays into motes of light.
-      float gone = vBeing.x;
+      float gone = max(vBeing.x, 0.0);
       float fray = noise3(vRest * 5.0 + vec3(0.0, uTime * 0.6, 0.0)) * 0.7 + noise3(vRest * 15.0) * 0.3;
       float edgeOfLight = 0.0;
       float far = 1.0;
+      // Hidden in mist: grain by grain she is not there, until only the eyes are left.
+      float mist = max(-vBeing.x, 0.0) * (1.0 - isEye);
+      if (mist > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < mist * 1.03) discard;
       if (gone > 0.0) {
         // Close to the lens it goes sooner and without the glare, or it would fill the picture.
         far = smoothstep(8.0, 34.0, vViewPosition.z);
@@ -284,7 +290,10 @@ export function createSkinMaterials(poses) {
     shader.fragmentShader = fragment.replace('#include <fog_fragment>', /* glsl */ `
       vec3 unhazed = gl_FragColor.rgb;
       #include <fog_fragment>
-      gl_FragColor.rgb = mix(unhazed, gl_FragColor.rgb, 0.35);`);
+      gl_FragColor.rgb = mix(unhazed, gl_FragColor.rgb, 0.35);
+      #ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mist * 0.7);
+      #endif`);
   };
   const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   depth.onBeforeCompile = (shader) => { shader.vertexShader = posed(shader.vertexShader, uniforms, shader); };
