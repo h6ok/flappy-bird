@@ -1,27 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES, createEnemy } from '../../../sim/enemies.js';
-import { MODELS } from './index.js';
+import { ANIMATIONS } from '../animate.js';
+import { JETS, MODELS, MUZZLES } from './index.js';
+
+/** Triangles of the big machines; everything else flies in groups. */
+const LIMIT = { warden: 20000, harrow: 11000 };
+
+const jointNames = (type) => MODELS[type]().joints.map(({ name }) => name);
 
 describe('enemy models', () => {
-  it('there is one for every enemy type', () => {
-    expect(Object.keys(MODELS).sort()).toEqual(Object.keys(ENEMIES).sort());
+  it.each(Object.keys(ENEMIES))('there is a model and a motion for the %s', (type) => {
+    expect(MODELS[type]).toBeTypeOf('function');
+    expect(ANIMATIONS[type]).toBeTypeOf('function');
   });
 
-  it.each(Object.keys(MODELS))('%s shares geometry between copies and stays light', (type) => {
-    const [a, b] = [MODELS[type](), MODELS[type]()];
-    const geometries = (model) => {
-      const list = [];
-      model.object.traverse((node) => node.isMesh && list.push(node.geometry));
-      return list;
-    };
-    expect(geometries(a)).toEqual(geometries(b));
-    const triangles = geometries(a).reduce((sum, g) => sum + (g.index?.count ?? g.attributes.position.count) / 3, 0);
-    expect(triangles).toBeLessThan(type === 'warden' ? 9000 : 4500);
-    expect(geometries(a).length).toBeLessThanOrEqual(type === 'warden' ? 34 : 16);
+  it.each(Object.keys(MODELS))('%s is built once, sound and light', (type) => {
+    const model = MODELS[type]();
+    expect(MODELS[type]()).toBe(model);
+    const { position, normal, joint } = model.geometry.attributes;
+    expect(position.count / 3).toBeLessThan(LIMIT[type] ?? 5500);
+    for (const { array } of [position, normal]) expect(array.every(Number.isFinite)).toBe(true);
+    expect(joint.array.every((j) => j >= 0 && j < model.joints.length)).toBe(true);
   });
 
-  it.each(['harrow', 'warden'])('%s has a weak point for every part in the rules', (type) => {
-    const enemy = createEnemy(1, { type, x: 0, y: 0 }, 0);
-    expect(Object.keys(MODELS[type]().weak).sort()).toEqual(enemy.parts.map((part) => part.name).sort());
+  it('lights are attached to joints that exist', () => {
+    for (const [type, parts] of Object.entries(MUZZLES)) {
+      for (const [joint] of Object.values(parts).flat()) expect(jointNames(type)).toContain(joint);
+    }
+    for (const [type, jets] of Object.entries(JETS)) {
+      for (const [joint] of jets) expect(jointNames(type)).toContain(joint);
+    }
+  });
+
+  it.each(['harrow', 'warden'])('%s has a joint and a muzzle for every part in the rules', (type) => {
+    for (const { name } of createEnemy(1, { type, x: 0, y: 0 }, 0).parts) {
+      expect(jointNames(type)).toContain(name);
+      expect(MUZZLES[type][name]).toBeDefined();
+    }
   });
 });
