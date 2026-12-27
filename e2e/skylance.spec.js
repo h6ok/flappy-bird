@@ -571,6 +571,44 @@ test.describe('SKYLANCE interface', () => {
     expect((await advance(page, 0.05)).rolling).toBe(true);
   });
 
+  test('in the valley a hint and a sign teach the light', async ({ browser }) => {
+    for (const [width, height, locale] of [[1280, 720, 'en-US'], [667, 375, 'en-US'], [667, 375, 'ja-JP'], [360, 640, 'en-US'], [360, 640, 'ja-JP']]) {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, locale });
+      const page = await context.newPage();
+      await open(page);
+      await page.waitForFunction(() => window.skylance);
+      const seen = await page.evaluate(() => {
+        const { start, state, advance } = window.skylance;
+        start({ seed: 3, stage: 'valley' });
+        const fly = (seconds, input = {}) => {
+          for (let t = 0; t < seconds; t += 0.05) {
+            state.player.invulnerable = 9;
+            advance(0.05, input, { draw: false });
+          }
+        };
+        const find = (name) => document.querySelector(name);
+        const boxes = (names) => [...document.querySelectorAll(names)].map((e) => e.getBoundingClientRect()).filter((box) => box.width);
+        const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        const sign = () => (find('.lure').hidden ? '' : `${find('.lure').className} ${find('.lure u').style.transform !== ''}`);
+        const seen = {};
+        fly(14.5);
+        seen.hint = find('.hints').classList.contains('on') && find('.hints').childElementCount;
+        const hint = find('.hints').getBoundingClientRect();
+        seen.free = !boxes('.hud-score, .hud-lives, .hud-pause, .hud-status').some((box) => meets(hint, box)) && hint.left >= 0 && hint.right <= innerWidth;
+        seen.before = sign();
+        fly(1.4, { fire: true });
+        seen.drawn = sign();
+        fly(1.3, { fire: true });
+        seen.angry = sign();
+        fly(0.1);
+        seen.after = sign();
+        return seen;
+      });
+      expect(seen, `${width}x${height} ${locale}`).toEqual({ hint: 2, free: true, before: '', drawn: 'lure true', angry: 'lure hot true', after: '' });
+      await context.close();
+    }
+  });
+
   test('queued radio messages are all shown', async ({ page }) => {
     await open(page);
     await fly(page);

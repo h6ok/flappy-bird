@@ -84,7 +84,7 @@ export default {
     lives: '残り{count}機', shield: 'シールド', low: '危険', boost: 'ブースト', recharging: '回復待ち', boosting: '加速中', braking: '減速中',
     noBombs: 'ボムなし', twin: 'ツイン', lock: 'ロック',
     obstacle: '障害物', behind: '後方注意', shieldLow: 'シールド低下',
-    lure: { drawn: '誘引中', angry: '放て！', asleep: '光を消せ' },
+    lure: { drawn: '引き寄せ中', angry: '放て！', asleep: '光を消せ' },
   },
   pop: { part: '部位破壊', freed: '光を解放', formation: '編隊撃破', gates: 'リング全通過', bonus: 'ボーナス', ring: 'リング {index}/{count}' },
   toast: {

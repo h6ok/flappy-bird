@@ -59,6 +59,10 @@ export function createRadio(root, announcer, onSpeak) {
       silent = on;
       if (!silent && !current && queue.length) open(queue.shift());
     },
+    /** What still waits is out of date; the line on screen may finish. */
+    skip() {
+      queue.length = 0;
+    },
     clear() {
       queue.length = 0;
       current = null;
