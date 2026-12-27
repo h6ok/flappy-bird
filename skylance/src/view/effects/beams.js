@@ -1,0 +1,172 @@
+/**
+ * Glowing capsules (bolts, flames, lights) in one instanced draw call. They are
+ * drawn as camera-facing tapered capsules, so a bolt seen end-on, which is the
+ * usual view from the cockpit, still shows as a round glow. Anyone may `add`
+ * during a frame; `flush` uploads them and starts the next frame empty.
+ */
+import * as THREE from 'three';
+
+export const BEAM_BUDGET = 256;
+
+export const BEAM = { GLOW: 0, BOLT: 1, HOSTILE: 2, FLAME: 3, CHARGE: 4 };
+
+const STRIDE = 14;
+
+const vertexShader = /* glsl */ `
+  attribute vec4 aFrom;  // xyz, radius
+  attribute vec4 aTo;    // xyz, radius
+  attribute vec4 aColor; // rgb, strength
+  attribute vec2 aStyle; // style, seed
+  varying vec2 vPoint;
+  varying vec4 vSegment;
+  varying vec2 vRadii;
+  varying vec4 vColor;
+  varying vec2 vStyle;
+
+  void main() {
+    vec4 a = projectionMatrix * viewMatrix * vec4(aFrom.xyz, 1.0);
+    vec4 b = projectionMatrix * viewMatrix * vec4(aTo.xyz, 1.0);
+    vColor = aColor;
+    vStyle = aStyle;
+    vPoint = vec2(0.0);
+    vSegment = vec4(0.0);
+    vRadii = vec2(1.0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    if (a.w < 0.4 || b.w < 0.4) return;
+    vec2 stretch = vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.0);
+    vec2 pa = a.xy / a.w * stretch;
+    vec2 pb = b.xy / b.w * stretch;
+    float ra = aFrom.w * projectionMatrix[1][1] / a.w;
+    float rb = aTo.w * projectionMatrix[1][1] / b.w;
+    if (aStyle.x == 2.0) { ra = max(ra, 0.03); rb = max(rb, 0.01); } // hostile fire never gets too small to see
+    if (aStyle.x == 1.0) { ra = max(ra, 0.012); rb = max(rb, 0.012); }
+    vec2 along = pb - pa;
+    float len = length(along);
+    along = len > 0.00001 ? along / len : vec2(0.0, 1.0);
+    vec2 side = vec2(-along.y, along.x);
+    float r = max(ra, rb);
+    bool head = position.y > 0.0;
+    vec2 p = (head ? pb : pa) + along * position.y * 2.0 * r + side * position.x * 2.0 * r;
+    vPoint = p;
+    vSegment = vec4(pa, pb);
+    vRadii = vec2(ra, rb);
+    float depth = head ? b.z / b.w : a.z / a.w;
+    gl_Position = vec4(p / stretch, depth, 1.0);
+  }`;
+
+const fragmentShader = /* glsl */ `
+  uniform float uTime;
+  varying vec2 vPoint;
+  varying vec4 vSegment;
+  varying vec2 vRadii;
+  varying vec4 vColor;
+  varying vec2 vStyle;
+  #include <common>
+
+  void main() {
+    vec2 ab = vSegment.zw - vSegment.xy;
+    float along = clamp(dot(vPoint - vSegment.xy, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+    float d = length(vPoint - vSegment.xy - ab * along) / max(mix(vRadii.x, vRadii.y, along), 1e-5);
+    if (d >= 1.0) discard;
+    float strength = vColor.a;
+    float soft = (1.0 - d) * (1.0 - d);
+    vec3 light = vec3(0.0);
+    float cover = 0.0;
+
+    if (vStyle.x < 0.5) {
+      light = vColor.rgb * soft + vec3(0.55) * (1.0 - smoothstep(0.0, 0.3, d)) * min(strength, 1.0);
+      light *= strength;
+      cover = min(0.55, soft * strength * 0.7); // dims the backdrop, so the hue survives
+    } else if (vStyle.x < 1.5) {
+      float core = (1.0 - smoothstep(0.2, 0.36, d));
+      float tail = mix(0.45, 1.0, along);
+      light = (vColor.rgb * (soft * 1.1 + core * 0.5) + (vec3(2.2) + vColor.rgb * 0.5) * core) * strength * tail;
+      cover = min(0.95, core + soft * 0.9) * tail;
+    } else if (vStyle.x < 2.5) {
+      // Hot core, dark rim, coloured halo: stands out on bright sky and dark sea.
+      float h = length(vPoint - vSegment.xy) / max(vRadii.x, 1e-5);
+      float pulse = 0.86 + 0.14 * sin(uTime * 26.0 + vStyle.y * 6.28);
+      float core = 1.0 - smoothstep(0.32 * pulse, 0.42 * pulse, h);
+      float rim = (1.0 - smoothstep(0.6, 0.74, h)) * (1.0 - core);
+      float halo = smoothstep(0.6, 0.74, h) * max(0.0, 1.0 - h) * 2.4;
+      float tail = soft * (1.0 - along) * smoothstep(0.7, 1.0, h);
+      cover = max(max(core, rim * 0.97), min(0.6, halo + tail));
+      light = mix(vColor.rgb, vec3(4.2, 2.6, 3.0), 1.0 - smoothstep(0.06, 0.26, h)) * core;
+      light += vec3(0.05, 0.0, 0.03) * rim + vColor.rgb * (halo + tail * 0.8);
+      light *= strength;
+    } else if (vStyle.x < 3.5) {
+      // Exhaust: a hot throat, shock diamonds, then a thin tongue.
+      float lick = sin(along * 21.0 - uTime * 70.0 + vStyle.y * 40.0) * 0.5 + sin(along * 47.0 - uTime * 113.0) * 0.5;
+      float fade = pow(1.0 - along, 1.7) * (0.88 + 0.12 * lick);
+      float diamonds = 0.62 + 0.38 * cos(along * 32.0);
+      float core = (1.0 - smoothstep(0.08, 0.5, d + along * 0.3)) * diamonds;
+      light = (vColor.rgb * soft * 1.15 + vec3(0.9, 1.6, 2.2) * core) * fade * strength;
+      cover = min(0.7, soft * 1.2) * fade;
+    } else {
+      // Charge shot: a ball of plasma with rotating arcs.
+      vec2 q = vPoint - vSegment.xy - ab * along;
+      float a = atan(q.y, q.x);
+      float arcs = pow(0.5 + 0.5 * sin(a * 3.0 + d * 9.0 - uTime * 24.0), 4.0) * (1.0 - smoothstep(0.5, 0.95, d)) * smoothstep(0.2, 0.4, d);
+      float core = (1.0 - smoothstep(0.18, 0.42, d));
+      float fade = 1.0 - along * 0.85;
+      light = (vColor.rgb * (soft * 1.2 + arcs * 0.9) + vec3(2.6, 3.4, 1.6) * core) * strength * fade;
+      cover = min(0.9, core + soft + arcs * 0.4) * fade * min(strength, 1.0);
+    }
+    gl_FragColor = vec4(light, cover);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+export function createBeams(scene) {
+  const data = new Float32Array(BEAM_BUDGET * STRIDE);
+  const buffer = new THREE.InstancedInterleavedBuffer(data, STRIDE).setUsage(THREE.DynamicDrawUsage);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  let offset = 0;
+  for (const [name, size] of [['aFrom', 4], ['aTo', 4], ['aColor', 4], ['aStyle', 2]]) {
+    geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, size, offset));
+    offset += size;
+  }
+  geometry.instanceCount = 0;
+  const material = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms: { uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 12;
+  scene.add(mesh);
+  let count = 0;
+
+  return {
+    /** From (x, y, z, radius) to (x, y, z, radius); `color` is linear RGB. */
+    add(style, ax, ay, az, ar, bx, by, bz, br, color, strength = 1, seed = 0) {
+      if (count === BEAM_BUDGET || strength <= 0.004) return;
+      const k = count++ * STRIDE;
+      data[k] = ax; data[k + 1] = ay; data[k + 2] = az; data[k + 3] = ar;
+      data[k + 4] = bx; data[k + 5] = by; data[k + 6] = bz; data[k + 7] = br;
+      data[k + 8] = color[0]; data[k + 9] = color[1]; data[k + 10] = color[2]; data[k + 11] = strength;
+      data[k + 12] = style; data[k + 13] = seed;
+    },
+    glow(x, y, z, radius, color, strength) {
+      this.add(BEAM.GLOW, x, y, z, radius, x, y, z, radius, color, strength);
+    },
+    flush(time) {
+      material.uniforms.uTime.value = time % 100;
+      geometry.instanceCount = count;
+      if (count > 0) {
+        buffer.addUpdateRange(0, count * STRIDE);
+        buffer.needsUpdate = true;
+      }
+      count = 0;
+    },
+  };
+}
