@@ -3,9 +3,11 @@
  * button or slider; `nav`, `confirm` and `back` drive the same items from the
  * keyboard arrows and the gamepad.
  */
+import { rankOf } from '../sim/results.js';
 import { LANGUAGE_NAMES, localize, t } from './i18n.js';
 import { logo } from './logo.js';
-import { estimateRank, resultRows } from './results.js';
+import { medal } from './medal.js';
+import { nextRank, resultRows } from './results.js';
 import { DIFFICULTIES, LANGUAGES, bestRun, recordRun, settings, updateSettings } from './settings.js';
 
 /** Seconds: before the first row, between rows, to count one up, before the rank lands. */
@@ -72,12 +74,14 @@ const SCREENS = {
         `<button type="button" class="item tab" data-device="${id}" data-t="controls.${id}"></button>`).join('')}</div>
       <dl class="controls scroll"></dl>${button('back', 'menu.back', 'primary')}</section>
     <p class="prompt"></p>`,
-  results: (state, { rank, record, rows, best }) => `
+  results: (state, { rank, record, rows, best, next }) => `
     <section class="panel results ${state.status}" role="dialog" aria-labelledby="menu-title">
       <header><p class="label">${t(`stage.${state.stage.id}`)} · ${OPTIONS.difficulty.name(state.difficulty)}</p>${heading(`results.${state.status}`)}</header>
       <dl class="tally">${rows.map(({ key }) => `<div class="row"><dt data-t="results.${key}"></dt><dd></dd></div>`).join('')}</dl>
       <div class="total row"><p class="label" data-t="results.score"></p><p class="score">0</p><p class="record">${record ? '<b data-t="results.record"></b>' : t('results.best', { score: number(best) })}</p></div>
-      <div class="rank" data-rank="${rank}" role="img" aria-label="${t('menu.rank', { rank })}"><span class="label" data-t="results.rank"></span><b>${rank}</b></div>
+      <div class="rank" data-rank="${rank}"><p class="label" data-t="results.rank"></p>
+        <div class="badge" role="img" aria-label="${t('menu.rank', { rank })}">${medal()}<b>${rank}</b></div>
+        <p class="next">${t(`next.${next.reason}`, { ...next, figure: next.key && t(`results.${next.key}`) })}</p></div>
       <nav class="list across">${button('start', state.status === 'clear' ? 'results.again' : 'results.retry', 'primary')}${button('title', 'results.title')}</nav>
     </section>`,
 };
@@ -240,10 +244,10 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
   return {
     onEvent(event, state) {
       if (event.type !== 'over' && event.type !== 'clear') return;
-      const rank = event.rank ?? estimateRank(state);
+      const rank = event.rank ?? rankOf(state);
       const { difficulty } = state;
       const best = bestRun(difficulty).score;
-      ranking = { rank, score: state.score, rows: resultRows(state), best, record: recordRun(difficulty, { score: state.score, rank }) };
+      ranking = { rank, score: state.score, rows: resultRows(state), next: nextRank(state), best, record: recordRun(difficulty, { score: state.score, rank }) };
     },
     setDevice(name) {
       device = name;

@@ -45,6 +45,13 @@ export default {
     record: 'New record', best: 'Best {score}', again: 'Fly again', retry: 'Retry', title: 'Title',
   },
 
+  /** What the next rank would have taken. */
+  next: {
+    top: 'Top rank', lost: 'Complete the mission for a better rank',
+    hits: 'Hits +{value} for rank {rank}', accuracy: 'Accuracy of {value}% for rank {rank}', chain: 'A chain of {value} for rank {rank}',
+    formations: 'Formations +{value} for rank {rank}', damage: 'Damage of {value} or less for rank {rank}', most: 'Most to gain: {figure}',
+  },
+
   hud: {
     score: 'Score', hits: 'Hits', chain: 'Chain ×{count}', phase: 'Phase {phase}', bossHealth: 'Boss health', pause: 'Pause',
     lives: '{count} lancers left', shield: 'Shield', low: 'Low', boost: 'Boost', recharging: 'Recharging', boosting: 'Boosting', braking: 'Braking',
