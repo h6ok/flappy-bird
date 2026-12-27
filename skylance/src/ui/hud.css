@@ -1,7 +1,7 @@
 #hud { text-shadow: 0 0 0.2em rgb(4 24 44 / 0.85), 0 1px 2px rgb(4 24 44 / 0.8); font-variant-numeric: tabular-nums; transition: opacity 0.35s; }
 #game:not([data-status="playing"], [data-status="paused"], .ending) #hud { opacity: 0; visibility: hidden; }
-/* While the ending plays only the numbers and the radio stay. */
-#game.ending #hud :is(.aim, .hud-pause, .hints, .vignette, .hud-centre) { visibility: hidden; }
+/* While the ending plays only the radio and the last card stay. */
+#game.ending #hud :is(.aim, .hud-pause, .hints, .vignette, .hud-centre, .hud-score, .hud-lives, .hud-status) { visibility: hidden; }
 #game[data-status="paused"] #hud .hints, #game[data-status="paused"] .hud-pause, #game[data-status="paused"] .banner { visibility: hidden; }
 #hud .label { color: #d7eef8; }
 
@@ -111,10 +111,10 @@
 .lock svg { width: 5.4rem; height: 5.4rem; margin: -2.7rem; stroke: var(--warm); stroke-width: 6; animation: snap 0.28s var(--pop); }
 .lock .under { stroke: #2a0d02; stroke-width: 12; }
 .lock .solid { fill: var(--warm); stroke: #2a0d02; stroke-width: 5; paint-order: stroke; }
-.lock-spin { animation: spin 3.2s linear infinite; }
+.lock .solid { animation: close 0.5s ease-in-out infinite alternate; }
 .lock span { position: absolute; left: 3.1rem; top: -0.65rem; padding: 0 0.4rem; background: var(--warm); color: #2a0d02; font-size: 0.85rem; font-weight: 700; text-shadow: none; }
 @keyframes snap { from { transform: scale(2.4); opacity: 0; } }
-@keyframes spin { to { transform: rotate(90deg); } }
+@keyframes close { to { transform: scale(0.88); } }
 
 .threat i { position: absolute; left: 4.4rem; top: -2.2rem; width: 1.5rem; height: 4.4rem; border-right: 0.5rem solid var(--warm); border-radius: 50%; animation: blink 0.22s infinite; filter: drop-shadow(0 0 1px #2a0d02) drop-shadow(0 0 1px #2a0d02); }
 .edge i { position: absolute; left: -0.9rem; top: -0.8rem; width: 1.6rem; height: 1.6rem; background: var(--warm); clip-path: polygon(100% 50%, 0 0, 30% 50%, 0 100%); }
