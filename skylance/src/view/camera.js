@@ -11,6 +11,11 @@ import { frame, frameTitle, holdMarkers, placeMarkers, tallness } from './ship/f
 import { RELAUNCH, VICTORY, fallOffset, fallTime, victoryOffset } from './ship/flourish.js';
 
 const BOSS_BEAT = 2.8;
+/** Room between the lens and anything solid, metres. */
+const CLEARANCE = 1.3;
+/** How fast the lens glides around things, 1/s, and how far that trails behind, s. */
+const GLIDE = 12;
+const LEAD = 1.7 / GLIDE;
 
 /** Smooth noise in -1..1, a different lane per `seed`. */
 const wobble = (t, seed) =>
@@ -24,13 +29,21 @@ export function createCameraRig(camera) {
   const from = new THREE.Vector3();
   const look = new THREE.Vector3();
   const offset = new THREE.Vector3();
+  // Around solid things: where to, how far already and how fast.
+  const detour = new THREE.Vector2();
+  const swerve = new THREE.Vector2();
+  const swerving = new THREE.Vector2();
+  const passed = new Map(); // by obstacle: the side on which the craft went by
+  let flank = 1;
   let cut = true; // jump to the next view instead of gliding
   let status = 'title';
   let since = 0; // seconds in the current status
   let trauma = 0;
   let recoil = 0;
+  const throttle = new THREE.Vector2(); // boost and brake, half way smoothed
   let boost = 0;
   let brake = 0;
+  let room = 1; // 0..1 to come closer and to zoom in
   let lean = 0;
   let dive = 0;
   let bossFor = Infinity;
@@ -38,37 +51,84 @@ export function createCameraRig(camera) {
   const usual = []; // where the aim markers show in it
   let staged = false;
   let bossId = null;
+  let bossSide = 0;
   let downFor = Infinity;
   let fallFrom = 7;
 
-  /** Slides the lens out of boxes it would otherwise fly through. */
-  function avoid(obstacles, p) {
-    let up = 0;
-    let across = 0;
+  /**
+   * Where the lens has to move, in x and y, to pass solid boxes on the same
+   * side as the craft, with the craft in sight all the way. It starts when the
+   * craft comes near one and ends when the lens is past it.
+   */
+  function wayAround(obstacles, p, at) {
+    detour.set(0, 0);
     for (const o of obstacles) {
-      const close = 1 - smoothstep(1.5, 16, Math.abs(eye.z - o.z) - o.hd);
-      const inset = o.hw + 1.3 - Math.abs(eye.x - o.x);
-      const top = o.y + o.hh + 1.3;
-      const bottom = o.y - o.hh - 1.3;
-      if (close <= 0 || inset <= 0 || eye.y > top || eye.y < bottom) continue;
-      // Follow the ship over or under a bar, and around anything upright.
-      if (o.hw > o.hh) {
-        up = (p.y > o.y ? top - eye.y : Math.max(bottom, 0.8) - eye.y) * close;
-        // That puts the ship before the aim point, so look past its side.
-        across = (eye.x > p.x ? 1 : -1) * Math.min(3, Math.abs(up));
-      } else across = (p.x > o.x ? inset : -inset) * close;
+      if (o.z - o.hd > at.z + 0.5) { // behind the lens
+        passed.delete(o.id);
+        continue;
+      }
+      const ahead = p.z - o.z - o.hd; // of the craft
+      const near = 1 - smoothstep(8, 42, ahead);
+      if (near <= 0) continue;
+      const bar = o.hw > o.hh;
+      const [x, y] = [at.x + detour.x, at.y + detour.y];
+      // Only as far as the lens is level with it along the other axis.
+      const level = bar
+        ? smoothstep(0, CLEARANCE, o.hw + CLEARANCE - Math.abs(x - o.x))
+        : smoothstep(0, CLEARANCE, o.hh + CLEARANCE - Math.abs(y - o.y));
+      const half = bar ? o.hh : o.hw;
+      let craft = (bar ? p.y - o.y : p.x - o.x) / (half + 0.8);
+      // It counts where the craft went by, not where it turned afterwards.
+      if (ahead < 0) {
+        if (!passed.has(o.id)) passed.set(o.id, craft);
+        craft = passed.get(o.id);
+      }
+      // Undecided while the craft heads straight for it, but not once it is there.
+      const sure = Math.max(Math.min(1, Math.abs(craft)), 1 - smoothstep(-3, 2, ahead));
+      const side = craft < 0 ? -1 : 1;
+      const edge = side * (half + CLEARANCE);
+      // The glide lags behind, so go by where the lens is about to be.
+      const lens = bar ? y - o.y + p.vy * LEAD : x - o.x + p.vx * LEAD;
+      const push = side * Math.max(0, side * (edge - lens)) * near * level * sure;
+      if (bar) detour.y += push;
+      else detour.x += push;
     }
-    from.x += across;
-    from.y += up;
+    // Under a bar the craft would hide the aim point: look past its side.
+    if (Math.abs(swerve.y) < 0.2) flank = at.x > p.x ? 1 : -1;
+    detour.x += flank * Math.min(3, Math.max(0, -detour.y));
+    detour.y = Math.max(detour.y, 0.8 - at.y);
+  }
+
+  /** Glides towards `detour` without a jolt: a critically damped spring, exact for any `dt`. */
+  function steerClear(dt, now) {
+    if (now) {
+      swerve.copy(detour);
+      swerving.set(0, 0);
+      return;
+    }
+    const fade = Math.exp(-GLIDE * dt);
+    for (const axis of ['x', 'y']) {
+      const off = swerve[axis] - detour[axis];
+      const pull = (swerving[axis] + GLIDE * off) * dt;
+      swerving[axis] = (swerving[axis] - GLIDE * pull) * fade;
+      swerve[axis] = detour[axis] + (off + pull) * fade;
+    }
   }
 
   function chase(state, dt, calm) {
     const p = state.player;
     const tall = tallness(camera.aspect);
     const quick = cut ? 1000 : 1;
-    boost = damp(boost, p.boosting && !calm ? 1 : 0, 5 * quick, dt);
-    brake = damp(brake, p.braking && !calm ? 1 : 0, 5 * quick, dt);
-    const distance = lerp(9.8, 13, tall) + boost * 1.5 - brake * 1.4;
+    // In two stages, so that the lens eases into motion.
+    throttle.x = damp(throttle.x, p.boosting && !calm ? 1 : 0, 14 * quick, dt);
+    throttle.y = damp(throttle.y, p.braking && !calm ? 1 : 0, 14 * quick, dt);
+    boost = damp(boost, throttle.x, 7 * quick, dt);
+    brake = damp(brake, throttle.y, 7 * quick, dt);
+    // With the aim held high there is no room to come closer or zoom in, and
+    // less with the aim held to a side: craft and markers both have to fit.
+    const level = (1 - clamp(p.pitch / PLAYER.aimPitch, 0, 1)) * (1 - 0.5 * clamp(Math.abs(p.yaw) / PLAYER.aimYaw, 0, 1));
+    room = damp(room, level, 8 * quick, dt);
+    const distance = lerp(9.8, 13, tall) + boost * 1.5 - brake * 1.4 * room;
     // Diving would swing the aim point down behind the ship: look over its back.
     dive = damp(dive, clamp(-p.pitch, 0, 0.4), 7 * quick, dt);
     const height = lerp(3.5, 4.6, tall) - p.y * 0.035 + dive * 8;
@@ -84,35 +144,42 @@ export function createCameraRig(camera) {
     lean = damp(lean, -p.yaw * 0.2 - p.vx * 0.0012, 6 * quick, dt);
     from.copy(eye);
     look.copy(target);
-    avoid(state.obstacles, p);
-    let fov = lerp(60, 74, tall) + boost * 13 - brake * 7;
+    let fov = lerp(60, 74, tall) + boost * 13 - brake * 7 * room;
 
     usualFov = damp(usualFov, fov, 5 * quick, dt);
 
     // A boss arrives: drop low and gaze up at it for a moment, ship in frame.
     bossFor += dt;
     const foe = bossFor < BOSS_BEAT && !calm && state.enemies.find((e) => e.id === bossId);
-    staged = Boolean(foe);
+    // The zoom takes longer to settle: let go of the markers only after that.
+    staged = bossFor < BOSS_BEAT + 1.5 && !calm;
     if (foe) {
-      const { fov: now } = camera;
-      camera.fov = usualFov;
-      camera.position.copy(from);
-      camera.lookAt(look);
-      frame(camera, p);
-      placeMarkers(camera, p, usual);
-      camera.fov = now;
+      // Chosen once: crossing over in front of the boss must not flip the view.
+      bossSide ||= foe.x > p.x ? -1 : 1;
       const k = smoothstep(0, 0.7, bossFor) * (1 - smoothstep(BOSS_BEAT - 1.1, BOSS_BEAT, bossFor));
-      // There is no room to step aside or zoom in on an upright phone, nor to
-      // zoom with the aim held high: craft and aim markers both have to fit.
-      from.x += (foe.x > p.x ? -2.6 : 2.6) * k * (1 - tall);
+      // There is no room to step aside or zoom in on an upright phone either.
+      from.x += bossSide * 2.6 * k * (1 - tall);
       from.y += (Math.max(1.4, p.y + 0.7) - from.y) * k * 0.55;
       from.z += 2.4 * k;
       look.lerp(offset.set(foe.x, foe.y + 1, foe.z), k * 0.5);
-      fov -= 9 * k * (1 - tall) * (1 - clamp(p.pitch / PLAYER.aimPitch, 0, 1));
+      fov -= 9 * k * (1 - tall) * room;
     }
     // While the next craft arrives, hang back a little.
     downFor += dt;
-    if (downFor < RELAUNCH.arrive) from.z += 3 * Math.sin((downFor / RELAUNCH.arrive) * Math.PI);
+    if (downFor < RELAUNCH.arrive) from.z += 3 * Math.sin((downFor / RELAUNCH.arrive) * Math.PI) ** 2;
+    wayAround(state.obstacles, p, from);
+    steerClear(dt, cut);
+    from.x += swerve.x;
+    from.y += swerve.y;
+    if (staged) {
+      const { fov: now } = camera;
+      camera.fov = usualFov;
+      camera.position.set(eye.x + swerve.x, eye.y + swerve.y, eye.z);
+      camera.lookAt(target);
+      frame(camera, p);
+      placeMarkers(camera, p, usual);
+      camera.fov = now;
+    }
     return fov;
   }
 
@@ -171,6 +238,11 @@ export function createCameraRig(camera) {
       if (state.status !== status) {
         status = state.status;
         since = 0;
+        // The last look at the craft starts from the view of the moment.
+        if (status === 'over') {
+          eye.copy(from);
+          target.copy(look);
+        }
       }
       since += dt;
       const jump = cut;
@@ -192,8 +264,8 @@ export function createCameraRig(camera) {
       if (status === 'playing') {
         frame(camera, state.player);
         if (staged) holdMarkers(camera, state.player, usual);
-      }
-      if (status === 'title') frameTitle(camera, state.player, window.innerWidth);
+      } else if (status !== 'title') frame(camera, state.player, 1 - smoothstep(0, 1, since));
+      else frameTitle(camera, state.player, window.innerWidth);
       camera.rotateZ(lean * (calm ? 0.4 : 1) + wobble(t, 3) * shake * 0.055);
       camera.rotateX(wobble(t, 4) * shake * 0.022);
       camera.rotateY(wobble(t, 5) * shake * 0.022);
@@ -203,11 +275,13 @@ export function createCameraRig(camera) {
       const hurt = (amount) => { trauma = Math.min(1, trauma + amount); };
       if (event.type === 'start') {
         cut = true;
+        passed.clear();
         trauma = 0;
         bossFor = downFor = Infinity;
       } else if (event.type === 'boss') {
         bossFor = 0;
         bossId = event.id;
+        bossSide = 0;
         hurt(0.35);
       } else if (event.type === 'playerHit') hurt(0.55);
       else if (event.type === 'playerDown') {
