@@ -1,40 +1,78 @@
+/* Shared tokens and base. See hud.css and menu.css for the parts. */
 :root {
   color-scheme: dark;
-  --ink: #eaf6ff;
-  --cyan: #6fe0ff;
-  --panel: rgba(8, 20, 38, 0.55);
-  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  --ink: #f2fbff;
+  --soft: #b9dbea;
+  --cyan: #5fe3ff;
+  --navy: #04182c;
+  --warm: #ff7a45; /* danger, the enemy and what is locked on */
+  --glass: rgb(4 24 44 / 0.68);
+  --glass-soft: rgb(4 24 44 / 0.5);
+  --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --edge-top: max(0.85rem, env(safe-area-inset-top));
+  --edge-bottom: max(1rem, env(safe-area-inset-bottom));
+  --cut: 0.7rem; /* corner cut of the panels */
+  --pop: cubic-bezier(0.2, 0.9, 0.25, 1);
+  font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(14px, 0.5vw + 0.6vh + 7px, 23px);
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: #0a1626; overflow: hidden; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0a1626;
+  -webkit-text-size-adjust: 100%;
+}
+p, h1, h2, dl, dd { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 #game {
   position: fixed;
   inset: 0;
   color: var(--ink);
+  line-height: 1.25;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 #view { display: block; width: 100%; height: 100%; }
-#hud, #menu { position: absolute; inset: 0; pointer-events: none; }
-#game[data-status="title"] #hud { visibility: hidden; }
+#hud, #menu, #touch { position: absolute; inset: 0; pointer-events: none; }
+#touch { z-index: 1; }
+#hud { z-index: 2; }
+#menu { z-index: 3; }
+#game[data-status="playing"][data-device="mouse"] { cursor: crosshair; }
+#game[data-status="playing"][data-device="keyboard"], #game[data-status="playing"][data-device="gamepad"] { cursor: none; }
 
-.hud-top { display: flex; justify-content: space-between; padding: 1rem 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.hud-bars { position: absolute; left: 1.25rem; bottom: 1.25rem; display: grid; gap: 0.4rem; font-size: 0.8rem; font-weight: 700; }
-.bar { display: block; width: 11rem; height: 0.7rem; background: var(--panel); border: 1px solid var(--cyan); }
-.bar b { display: block; height: 100%; background: var(--cyan); transform-origin: left; }
-.hud-boss { position: absolute; top: 3.5rem; left: 50%; transform: translateX(-50%); text-align: center; font-weight: 700; }
-.hud-boss .bar { width: min(60vw, 24rem); }
-.hud-radio { position: absolute; right: 1.25rem; bottom: 1.25rem; max-width: 20rem; margin: 0; padding: 0.7rem 1rem; background: var(--panel); border-left: 3px solid var(--cyan); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.label { font-size: 0.8rem; font-weight: 600; color: var(--soft); }
+.icon { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vertical-align: -0.22em; }
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin: 0 0.15em;
+  padding: 0.05em 0.45em;
+  border: 1px solid rgb(185 219 234 / 0.55);
+  border-radius: 3px;
+  background: rgb(4 24 44 / 0.75);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+}
 
-.reticle, .lock { position: absolute; left: 0; top: 0; }
-.reticle::before, .lock::before { content: ""; position: absolute; width: 2.6rem; height: 2.6rem; margin: -1.3rem; border: 2px solid #8dffb0; }
-.reticle.far::before { width: 1.5rem; height: 1.5rem; margin: -0.75rem; }
-.lock::before { border-color: #ff5c5c; border-radius: 50%; }
+@keyframes rise { from { opacity: 0; transform: translateY(0.8rem); } }
+@keyframes slide { from { opacity: 0; transform: translateX(-1.6rem); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes blink { 50% { opacity: 0.35; } }
 
-#menu { display: grid; place-content: center; gap: 0.75rem; padding: 1.5rem; text-align: center; background: rgba(4, 12, 26, 0.45); }
-#menu h1 { margin: 0; font-size: clamp(2.2rem, 9vw, 5rem); letter-spacing: 0.08em; }
-#menu p { margin: 0; }
+/* Reduced motion, and `?debug`, where every frame has to show the final state. */
+:is(.calm, .instant) *, :is(.calm, .instant) *::before, :is(.calm, .instant) *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+/* These end invisible, so they stay put instead and are removed by the HUD. */
+:is(.calm, .instant) :is(.pop span, .toast) { animation: none !important; }
+:is(.calm, .instant) .pop span { transform: translate(-50%, -50%); }
+:is(.calm, .instant) .hit:is(.on, .down) { animation-duration: 0.3s !important; }
