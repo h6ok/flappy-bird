@@ -44,8 +44,10 @@ const vertexShader = /* glsl */ `
     vNear = smoothstep(9.0, 20.0, a.w);
     if (hostile) vColor.a *= smoothstep(2.0, 8.0, a.w);
     if (aStyle.x == 5.0) {
-      // A glob is large: past the craft, about 10 m away, it shrinks and is gone.
-      float left = smoothstep(5.0, 10.5, a.w);
+      // A glob is large: past the craft it shrinks and is gone. That is about 10 m
+      // away, and 13 m on an upright phone, where the camera stands further back.
+      float tall = clamp((1.25 - projectionMatrix[1][1] / projectionMatrix[0][0]) / 0.75, 0.0, 1.0); // see framing.js
+      float left = smoothstep(mix(5.0, 8.5, tall), mix(10.5, 16.5, tall), a.w);
       vColor.a *= left;
       from.w *= mix(0.5, 1.0, left);
     }
