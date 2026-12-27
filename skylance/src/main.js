@@ -130,6 +130,7 @@ function present(dt, draw = true) {
   root.classList.toggle('lefty', settings.touchSide === 'right');
   input.setMode(status === 'playing' ? 'play' : 'menu');
   if (draw) view.render(state, dt, time);
+  else view.follow(state, dt, time);
   input.setShip(view.project(state.player));
   hud.update(state, dt, view.project);
   menu.update(state, screen, dt);
@@ -155,7 +156,9 @@ if (debug) {
   window.skylance = {
     state,
     start: (options) => startGame(state, options),
-    /** Simulate `seconds` with a fixed input, then draw one frame (or, without `draw`, only the interface). */
+    /** Where a point of the world shows, in CSS pixels. */
+    project: view.project,
+    /** Simulate `seconds` with a fixed input, then draw one frame (or, without `draw`, only move the camera and the interface). */
     advance(seconds, controls = {}, { draw = true } = {}) {
       const held = { ...input.read(), ...controls };
       let simulated = 0;

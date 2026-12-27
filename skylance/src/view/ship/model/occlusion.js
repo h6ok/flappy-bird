@@ -23,11 +23,14 @@ export function bakeOcclusion(meshes) {
   const index = (x, y, z) =>
     (Math.floor((z - box.min.z) / CELL) * size.y + Math.floor((y - box.min.y) / CELL)) * size.x + Math.floor((x - box.min.x) / CELL);
 
-  for (const p of points) {
-    for (let t = 0; t < p.length; t += 9) {
+  meshes.forEach((mesh, m) => {
+    const p = points[m];
+    const corners = mesh.geometry.index.array;
+    for (let t = 0; t < corners.length; t += 3) {
+      const [a, b, c] = [corners[t] * 3, corners[t + 1] * 3, corners[t + 2] * 3];
       const longest = Math.max(
-        Math.hypot(p[t] - p[t + 3], p[t + 1] - p[t + 4], p[t + 2] - p[t + 5]),
-        Math.hypot(p[t] - p[t + 6], p[t + 1] - p[t + 7], p[t + 2] - p[t + 8]),
+        Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]),
+        Math.hypot(p[a] - p[c], p[a + 1] - p[c + 1], p[a + 2] - p[c + 2]),
       );
       const steps = Math.ceil(longest / CELL) + 1;
       for (let i = 0; i <= steps; i++) {
@@ -36,44 +39,50 @@ export function bakeOcclusion(meshes) {
           const v = j / steps;
           const w = 1 - u - v;
           solid[index(
-            p[t] * w + p[t + 3] * u + p[t + 6] * v,
-            p[t + 1] * w + p[t + 4] * u + p[t + 7] * v,
-            p[t + 2] * w + p[t + 5] * u + p[t + 8] * v,
+            p[a] * w + p[b] * u + p[c] * v,
+            p[a + 1] * w + p[b + 1] * u + p[c + 1] * v,
+            p[a + 2] * w + p[b + 2] * u + p[c + 2] * v,
           )] = 1;
         }
       }
     }
-  }
+  });
 
   // Fibonacci sphere; each vertex uses the half it faces.
-  const directions = Array.from({ length: RAYS }, (_, i) => {
+  const directions = new Float64Array(RAYS * 3);
+  for (let i = 0; i < RAYS; i++) {
     const y = 1 - ((i + 0.5) / RAYS) * 2;
     const r = Math.sqrt(1 - y * y);
-    return [Math.cos(i * 2.399963) * r, y, Math.sin(i * 2.399963) * r];
-  });
+    directions.set([Math.cos(i * 2.399963) * r, y, Math.sin(i * 2.399963) * r], i * 3);
+  }
+  /** Share of the sky seen from a point just off the surface, 0..1. */
+  const look = (x, y, z, nx, ny, nz) => {
+    let open = 0;
+    let total = 0;
+    for (let i = 0; i < directions.length; i += 3) {
+      const dx = directions[i];
+      const dy = directions[i + 1];
+      const dz = directions[i + 2];
+      const facing = dx * nx + dy * ny + dz * nz;
+      if (facing < 0.25) continue;
+      total += facing;
+      let hit = 0;
+      while (hit < REACH.length && !solid[index(x + dx * REACH[hit], y + dy * REACH[hit], z + dz * REACH[hit])]) hit++;
+      open += (facing * hit) / REACH.length;
+    }
+    return total > 0 ? open / total : 1;
+  };
   const rotation = new THREE.Matrix3();
   const normal = new THREE.Vector3();
   meshes.forEach((mesh, m) => {
     const p = points[m];
-    const normals = mesh.geometry.getAttribute('normal');
-    const surface = mesh.geometry.getAttribute('surface');
+    const normals = mesh.geometry.getAttribute('normal').array;
+    const surface = mesh.geometry.getAttribute('surface').array;
     rotation.getNormalMatrix(mesh.matrixWorld);
-    for (let i = 0; i < normals.count; i++) {
-      normal.fromBufferAttribute(normals, i).applyMatrix3(rotation).normalize();
-      // Start just off the surface, so it does not shade itself.
-      const x = p[i * 3] + normal.x * CELL * 1.1;
-      const y = p[i * 3 + 1] + normal.y * CELL * 1.1;
-      const z = p[i * 3 + 2] + normal.z * CELL * 1.1;
-      let open = 0;
-      let total = 0;
-      for (const [dx, dy, dz] of directions) {
-        const facing = dx * normal.x + dy * normal.y + dz * normal.z;
-        if (facing < 0.25) continue;
-        total += facing;
-        const hit = REACH.findIndex((r) => solid[index(x + dx * r, y + dy * r, z + dz * r)]);
-        open += hit < 0 ? facing : (facing * hit) / REACH.length;
-      }
-      surface.setZ(i, total > 0 ? open / total : 1);
+    for (let i = 0; i < p.length; i += 3) {
+      normal.fromArray(normals, i).applyMatrix3(rotation).normalize();
+      const off = CELL * 1.1; // so it does not shade itself
+      surface[(i / 3) * 4 + 2] = look(p[i] + normal.x * off, p[i + 1] + normal.y * off, p[i + 2] + normal.z * off, normal.x, normal.y, normal.z);
     }
   });
 }

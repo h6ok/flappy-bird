@@ -23,7 +23,8 @@ export function createRenderer(canvas) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }));
-  const parts = [world, createShip(scene), createEnemyViews(scene), createEffects(scene), createCameraRig(camera)];
+  const rig = createCameraRig(camera);
+  const parts = [world, createShip(scene), createEnemyViews(scene), createEffects(scene), rig];
   const post = createPost(renderer, scene, camera);
 
   // Tools and tests need the same picture every time.
@@ -42,7 +43,9 @@ export function createRenderer(canvas) {
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
     Object.assign(size, { width, height });
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, level.pixelRatio);
+    // `scale` lets the interface tests draw fewer pixels without moving anything on the page.
+    const scale = (debug && Number(query.get('scale'))) || 1;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, level.pixelRatio) * scale;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     post.setSize(width, height, pixelRatio);
@@ -96,6 +99,11 @@ export function createRenderer(canvas) {
       // game quickly queues frames, and whatever draws next has to wait for them.
       if (debug) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       settled = world.work(4);
+    },
+    /** Move only the camera, for scripts that need `project` but no picture. */
+    follow(state, dt, time) {
+      rig.update(state, dt, time);
+      camera.updateMatrixWorld();
     },
     /** World position to CSS pixels in the canvas; `visible` is false behind the camera. */
     project({ x, y, z }) {

@@ -92,7 +92,10 @@ export function createFleetMaterials(poses) {
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.42, 0.38, 0.46), diffuseColor.rgb * 1.5 + 0.03, max(stone, rust)), chip * 0.8);
       // Far out by day only the silhouette counts: pale trim would melt into the
       // bright haze, so small craft go dark there and keep nothing but their reds.
-      float distant = smoothstep(26.0, 90.0, vFogDepth) * smoothstep(60.0, 85.0, fogNear) * (1.0 - stone) * solid;
+      float distant = 0.0;
+      #ifdef USE_FOG
+        distant = smoothstep(26.0, 90.0, vFogDepth) * smoothstep(60.0, 85.0, fogNear) * (1.0 - stone) * solid;
+      #endif
       float red = smoothstep(0.08, 0.3, diffuseColor.r - 1.5 * diffuseColor.g);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.012, 0.15), vec3(0.4, 0.003, 0.016), red), distant * 0.92);
       // Scorched where it was hit hardest; the rims of the burns still glow.

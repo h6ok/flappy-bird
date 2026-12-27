@@ -3,7 +3,7 @@ import { PAINT as P } from './paint.js';
 import { DECAL } from './textures.js';
 
 const POD = [[1, 0.35], [0.66, 1], [-0.66, 1], [-1, 0.35], [-1, -0.45], [-0.6, -1], [0.6, -1], [1, -0.45]];
-const POD_PAINT = [P.ivory, P.pale, P.ivory, P.slate, P.slate, P.belly, P.slate, P.slate];
+const POD_PAINT = [P.ivory, P.pale, P.ivory, P.slate, P.belly, P.pale, P.belly, P.slate];
 const PETALS = 14;
 
 function addPetals(kit) {

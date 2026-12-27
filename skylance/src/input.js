@@ -167,6 +167,8 @@ export function createInput(root, settings) {
   }, { passive: false });
 
   window.addEventListener('blur', release);
+  // Turning the phone moves every button away from under the thumbs.
+  globalThis.matchMedia?.('(orientation: portrait)').addEventListener('change', release);
 
   // Gamepad
 

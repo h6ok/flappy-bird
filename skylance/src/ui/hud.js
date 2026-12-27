@@ -9,6 +9,7 @@ import { aimDirection, findEnemy } from '../sim/game.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
 import { ICONS } from './icons.js';
+import { stackPops } from './pops.js';
 import { createRadio } from './radio.js';
 import { incomingShots, wallAhead } from './threats.js';
 
@@ -16,6 +17,8 @@ const LOW_SHIELD = 0.3;
 const SCORE_TIME = 0.45; // seconds to count up to a new score
 /** Rail distances after which the mission card and the hints get out of the way. */
 const CARD_UNTIL = 170;
+/** Seconds a card takes to fade, as in hud.css. */
+const BANNER_FADE = 0.35;
 const HINTS_UNTIL = 480;
 const RETICLES = [['near', 26], ['far', 62]]; // metres ahead of the ship
 const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
@@ -29,6 +32,8 @@ const TEMPLATE = `
     <p class="label" data-t="hud.score"></p><p class="score" data-id="score">000000</p>
     <p class="hits"><span class="label" data-t="hud.hits"></span> <b data-id="hits">0</b><span class="chain" data-id="chain"></span></p>
   </div>
+  <div class="banner" data-id="banner"></div>
+  <p class="hints" data-id="hints"></p>
   <div class="hud-centre">
     <div class="course" data-id="course"><span class="label" data-id="stage"></span><i class="course-line"><b data-id="progress"></b><em data-id="marker"></em></i></div>
     <div class="boss" data-id="boss" hidden>
@@ -61,9 +66,7 @@ const TEMPLATE = `
     <div class="edge" data-id="edge0" hidden><i></i></div><div class="edge" data-id="edge1" hidden><i></i></div><div class="edge" data-id="edge2" hidden><i></i></div>
     <div class="caution" data-id="caution" hidden>${ICONS.danger}<span data-id="cautionText"></span></div>
     <div class="pops" data-id="pops"></div>
-  </div>
-  <div class="banner" data-id="banner"></div>
-  <p class="hints" data-id="hints"></p>`;
+  </div>`;
 
 const key = (...names) => names.map((name) => `<kbd>${name}</kbd>`).join('');
 const hint = (list) => list.map((item) => `<span>${item}</span>`).join(' ');
@@ -96,11 +99,20 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
   el.pause.addEventListener('click', onPause);
 
   // Measured only on resize: reading it every frame would force a layout.
-  const size = { width: root.clientWidth, height: root.clientHeight };
+  // `inset` keeps marks clear of a notch.
+  const scoreBox = root.querySelector('.hud-score');
+  const size = { width: root.clientWidth, height: root.clientHeight, inset: scoreBox.offsetLeft };
   new ResizeObserver(([entry]) => {
     size.width = entry.contentRect.width;
     size.height = entry.contentRect.height;
+    size.inset = scoreBox.offsetLeft;
+    placeRadio();
   }).observe(root);
+  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css). */
+  function placeRadio() {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    root.classList.toggle('up', device === 'touch' || size.width / 2 - size.inset - size.height * 0.41 < 18 * rem);
+  }
 
   const shown = new Map();
   const put = (id, value, write) => {
@@ -145,10 +157,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     element.className = `pop ${className}`;
     element.innerHTML = `<span>${html}</span>`;
     element.style.visibility = 'hidden'; // until it has a place
-    // Bonuses come in bursts: each goes above the ones still showing.
-    if (className.startsWith('bonus')) element.style.setProperty('--lane', el.pops.querySelectorAll('.bonus').length % 4);
     el.pops.append(element);
-    expire(element, seconds, { point: { x: point.x, y: point.y, z: point.z } });
+    const { offsetWidth, offsetHeight, offsetTop } = element.firstElementChild;
+    const box = { width: offsetWidth, height: offsetHeight, top: offsetTop, lift: 0 };
+    expire(element, seconds, { point: { x: point.x, y: point.y, z: point.z }, box });
   }
   function toast(icon, title, value) {
     const element = document.createElement('div');
@@ -164,8 +176,9 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     bannerFor = seconds;
   }
   function hideBanner() {
-    bannerFor = 0;
-    el.banner.classList.remove('on');
+    // What waits for the card (radio, hints, course line) moves in once it has faded, not across it.
+    el.banner.classList.replace('on', 'leaving');
+    bannerFor = BANNER_FADE;
   }
   function hideHints() {
     hintsFor = 0;
@@ -218,10 +231,11 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       kick('struck');
     },
     playerDown(e) {
-      if (e.lives > 0) banner('alert', `<p class="label">${t('banner.lost')}</p><h2>${t('banner.rebuilt')}</h2><p>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</p>`, 2.2);
+      if (e.lives > 0) banner('alert', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
     },
     boss() {
-      banner('warning', `<div class="stripes"></div><h2>${t('banner.warning')}</h2><p>${t('banner.bossRising')}</p><div class="stripes"></div>`, 3.4);
+      // Short: the boss takes its time to rise and wants to be seen.
+      banner('warning', `<div class="stripes"></div><h2>${t('banner.warning')}</h2><p>${t('banner.bossRising')}</p><div class="stripes"></div>`, 1.5);
     },
     bossPhase(e) {
       if (e.phase === 1) return;
@@ -320,7 +334,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (e.hp <= 0 || range < 8 || range > 130) continue;
       const at = project(e);
       if (at.x > -10 && at.x < width + 10 && at.y > -10 && at.y < height + 10) continue;
-      const x = Math.min(width - 26, Math.max(26, at.x));
+      const x = Math.min(width - size.inset - 10, Math.max(size.inset + 10, at.x));
       const y = Math.min(height - 26, Math.max(26, at.y));
       place(`edge${used}`, x, y, ` rotate(${Math.atan2(at.y - y, at.x - x).toFixed(2)}rad)`);
       show(`edge${used}`, true);
@@ -342,6 +356,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     },
     setDevice(name) {
       device = name;
+      placeRadio();
       if (hintsFor > 0) showHints(hintsFor);
     },
     tick(dt) {
@@ -356,7 +371,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       rearFor = Math.max(0, rearFor - dt);
       lowFor = Math.max(0, lowFor - dt);
       if (hintsFor > 0 && (hintsFor -= dt) <= 0) hideHints();
-      if (bannerFor > 0 && (bannerFor -= dt) <= 0) hideBanner();
+      if (bannerFor > 0 && (bannerFor -= dt) <= 0) {
+        if (el.banner.classList.contains('on')) hideBanner();
+        else el.banner.classList.remove('leaving');
+      }
     },
     /** @param {(p: {x:number,y:number,z:number}) => {x:number,y:number,visible:boolean}} project */
     update(state, dt, project) {
@@ -397,18 +415,26 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
         el.marker.style.transform = `translateX(${v * 100}%)`;
       });
       showBoss(state);
-      if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.classList.contains('intro')) hideBanner();
+      if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.matches('.intro.on')) hideBanner();
       if (hintsFor > 0 && state.distance > HINTS_UNTIL) hideHints();
 
       const { width, height } = size;
       showAim(state, project);
       showThreats(state, project, width, height);
-      for (const { element, point } of timed) {
+      const placed = [];
+      for (const { element, point, box } of timed) {
         if (!point) continue;
         const at = project(point);
         if (!at.visible) continue;
+        const half = box.width / 2 + size.inset;
+        box.x = Math.min(width - half, Math.max(half, at.x));
+        box.y = Math.min(height - 60, Math.max(90, at.y));
+        placed.push({ element, box });
+      }
+      stackPops(placed.map(({ box }) => box));
+      for (const { element, box } of placed) {
         element.style.visibility = '';
-        element.style.transform = `translate(${Math.min(width - 70, Math.max(70, at.x)).toFixed(1)}px, ${Math.min(height - 60, Math.max(90, at.y)).toFixed(1)}px)`;
+        element.style.transform = `translate(${box.x.toFixed(1)}px, ${(box.y - box.lift).toFixed(1)}px)`;
       }
     },
   };
