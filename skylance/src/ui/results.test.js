@@ -16,9 +16,9 @@ describe('results', () => {
   });
 
   it('lists what is known and leaves out the rest', () => {
-    const text = (state) => resultRows(state).map(({ label, value, format }) => `${label} ${format(value)}`);
-    expect(text(run)).toEqual(['Targets hit 50 / 50', 'Accuracy 70%', 'Best chain ×4', 'Formations 9', 'Damage taken 0', 'Lancers left 3']);
-    expect(text({ status: 'over', hits: 3, lives: 0 })).toEqual(['Targets hit 3']);
-    expect(text({ ...run, status: 'over', stats: { ...stats, shotsFired: 0, shotsHit: 0 } })).toContain('Accuracy 0%');
+    const text = (state) => resultRows(state).map(({ key, value, format }) => `${key} ${format(value)}`);
+    expect(text(run)).toEqual(['hits 50 / 50', 'accuracy 70%', 'chain ×4', 'formations 9', 'damage 0', 'lives 3']);
+    expect(text({ status: 'over', hits: 3, lives: 0 })).toEqual(['hits 3']);
+    expect(text({ ...run, status: 'over', stats: { ...stats, shotsFired: 0, shotsHit: 0 } })).toContain('accuracy 0%');
   });
 });
