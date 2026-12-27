@@ -40,7 +40,6 @@ export function createRenderer(canvas) {
   }));
   const rig = createCameraRig(camera);
   const parts = [world]; // the others join during the start-up
-  let enemies = null;
   const post = createPost(renderer, scene, camera);
   const warmUp = createWarmUp(scene);
 
@@ -50,6 +49,7 @@ export function createRenderer(canvas) {
   // Asking for shader errors makes the page wait for the GPU process; tests and tools still do.
   renderer.debug.checkShaderErrors = debug;
   // `?debug&quality=4` starts at a cheaper level, for tests that only look at the interface.
+  let enemies = null;
   const quality = createQuality({ onChange: resize, start: debug ? Number(query.get('quality')) : 0 });
   const gl = renderer.getContext();
   const pixel = new Uint8Array(4);
@@ -70,6 +70,7 @@ export function createRenderer(canvas) {
     post.setSize(width, height, pixelRatio);
     post.setBloom(level.bloom);
     world.setQuality(level);
+    enemies?.setQuality(level);
     world.setAspect(width / height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -93,6 +94,7 @@ export function createRenderer(canvas) {
       yield;
     }
     enemies = createEnemyViews(scene);
+    enemies.setQuality(LEVELS[quality.level]);
     parts.push(enemies);
     yield;
     parts.push(createEffects(scene), rig);

@@ -57,7 +57,7 @@ function kill(state, e, source) {
   state.score += type.score;
   state.hits += 1;
   const chained = e.type === 'mine' && (source === 'mine' || source === 'bomb');
-  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
+  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: (type.lastBlast ?? e.radius) * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
   if (type.living) cry(state, e, 'sink');
   if (e.type === 'mine') detonate(state, e);
   if (e.drop) dropItem(state, e.drop, e);
@@ -82,13 +82,14 @@ function clearStage(state, boss) {
   state.player.lockId = null;
   boss.mode = 'dying';
   boss.modeT = 0;
+  const { beaten } = ENEMIES[boss.type];
   for (const e of state.enemies) {
     if (e === boss || e.hp <= 0) continue;
     e.hp = 0;
     emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius, score: 0, ...at(e) });
   }
   retain(state.enemies, (e) => e === boss);
-  emit(state, 'message', { speaker: 'tobi', text: 'Light\'s out, big guy! Lancer, you beauty!' });
+  if (beaten) emit(state, 'message', { ...beaten });
   emit(state, 'clear', { score: state.score, hits: state.hits, stats: state.stats, rank: rankOf(state) });
 }
 

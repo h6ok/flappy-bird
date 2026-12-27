@@ -6,6 +6,7 @@ const FILES = {
   finling: () => new URL('../../../assets/reef/finling.bin', import.meta.url),
   finlingFar: () => new URL('../../../assets/reef/finlingFar.bin', import.meta.url),
   undertow: () => new URL('../../../assets/reef/undertow.bin', import.meta.url),
+  undertowFar: () => new URL('../../../assets/reef/undertowFar.bin', import.meta.url),
 };
 
 /**

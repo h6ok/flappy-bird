@@ -59,8 +59,12 @@ function interceptor(e, state, dt) {
 /**
  * Enemy behaviours. `update` moves the enemy in place (default: follow its
  * path); `t` is its age. Before a shot, `telegraph` rises to 1 over the last
- * `telegraph` seconds. `fire` defaults to one aimed shot.
+ * `telegraph` seconds. A machine as boss has `beaten`, the line that ends the stage; a boss may
+ * leave in its own way with `updateBeaten`; `lastBlast` is the radius of its
+ * `enemyDown` if that is not its own. `fire` defaults to one aimed shot.
  * @typedef {{ hp: number, radius: number, score: number, fireEvery?: number, telegraph?: number, shield?: number,
+ *   beaten?: { speaker: string, text: string }, lastBlast?: number,
+ *   updateBeaten?: (enemy: object, state: object, dt: number) => void,
  *   update?: (enemy: object, state: object, dt: number) => void,
  *   fire?: (enemy: object, state: object) => void }} EnemyType
  * @type {Record<string, EnemyType>}

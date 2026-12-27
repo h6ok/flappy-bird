@@ -93,7 +93,7 @@ export function createSkinMaterials(poses) {
       flat varying float vKind;
       varying vec3 vRest;
       varying vec2 vPatch;
-      varying vec4 vLook; // hit flash, hurt (eyes: pupil width), glow, temper
+      varying vec4 vLook; // hit flash, hurt (eyes: pupil width), glow, light on the outline
       varying vec3 vBeing;
       ${NOISE}
       /** Bend a normal by the slope of a height, both in view space. */
@@ -163,7 +163,7 @@ export function createSkinMaterials(poses) {
         light *= (0.55 + 0.75 * drift) * (1.0 - 0.75 * vein) * (1.0 - spent);
         hide = mix(hide * (0.5 + 0.5 * drift), vec3(0.16, 0.12, 0.18) * (0.6 + 0.6 * mottle), max(vein * 0.6, spent));
         height = (vein * 0.03 + mottle * 0.03) * near / vBeing.z;
-        wet = 1.0;
+        wet = 0.3; // no bright sky on them: they have to keep their colour from afar
       }
 
       // Fins: ribs of gristle with skin stretched between them.
@@ -228,7 +228,7 @@ export function createSkinMaterials(poses) {
       if (height != 0.0) normal = bumped(normal, height, -vViewPosition);`);
     fragment = after(fragment, 'lights_physical_fragment', /* glsl */ `
       // A film of water over the hide.
-      material.specularColor = vec3(mix(0.04, 0.075, wet));`);
+      material.specularColor = vec3(mix(0.04, 0.075, wet) * (1.0 - 0.7 * isOrgan));`);
     fragment = after(fragment, 'lights_fragment_end', /* glsl */ `
       // Light that enters on one side and leaves on the other, red-shifted on its way.
       #if NUM_DIR_LIGHTS > 0
@@ -248,10 +248,16 @@ export function createSkinMaterials(poses) {
       float glancing = 1.0 - abs(dot(smoothNormal, normalize(vViewPosition)));
       // Cool light of the sky caught in the wet rim.
       totalEmissiveRadiance += (vec3(0.05, 0.13, 0.17) + hide * 0.35) * pow(glancing, 3.0) * open * (1.0 - isEye);
+      totalEmissiveRadiance += vec3(0.13, 0.27, 0.36) * vLook.w * pow(glancing, 3.5) * open * (0.6 + 0.8 * mottle) * (1.0 - isEye) * (1.0 - isOrgan) * (1.0 - 0.7 * isFin);
       totalEmissiveRadiance += hide * (1.0 - glancing) * 0.1 * open;
       // Organs of light: they pulse, and flare up with the temper.
       float pulse = 0.82 + 0.18 * sin(uTime * 2.6 + vRest.z * 1.4 + vBeing.y * 40.0);
-      totalEmissiveRadiance += vTint.rgb * light * light * vLook.z * mix(pulse * mix(2.6, 1.9, isOrgan), 1.5, isEye);
+      totalEmissiveRadiance += vTint.rgb * light * light * vLook.z * mix(pulse * 2.6, 1.5, isEye) * (1.0 - isOrgan);
+      // Where to aim: magenta right to the rim with a hot core that beats while it is bare, embers while it is covered.
+      float bare = smoothstep(0.5, 1.0, vLook.z);
+      float beat = pow(0.5 + 0.5 * sin(uTime * 7.0), 2.0) * bare;
+      float core = pow(1.0 - glancing, 3.0) * light;
+      totalEmissiveRadiance += isOrgan * (1.0 - vLook.y) * vLook.z * (vec3(1.0, 0.015, 0.34) * (0.3 + light * 0.7) * (0.75 + 0.7 * beat) + vec3(1.0, 0.14, 0.5) * core * bare * (0.25 + 0.8 * beat));
       totalEmissiveRadiance += mix(vec3(0.2, 0.9, 1.1), vec3(1.0, 0.95, 0.8), mottle) * scar * hurt * 0.35;
       totalEmissiveRadiance += vec3(0.75, 0.5, 0.48) * vLook.x * (0.4 + 0.6 * glancing);
       totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.4, 1.5, 1.7), min(1.0, gone * 1.2) * (0.35 + 0.65 * glancing));

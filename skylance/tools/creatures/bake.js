@@ -11,6 +11,7 @@ const CREATURES = {
   finling: ['reef', 'finling', 0.85],
   finlingFar: ['reef', 'finling', 0.42],
   undertow: ['reef', 'undertow', 1],
+  undertowFar: ['reef', 'undertow', 0.5],
 };
 
 const names = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));

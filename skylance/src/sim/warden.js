@@ -242,6 +242,7 @@ export const WARDEN = {
   hp: 226,
   radius: 8,
   score: 10000,
+  beaten: { speaker: 'tobi', text: 'Light\'s out, big guy! Lancer, you beauty!' },
   keep: true,
   create(e) {
     e.parts = [

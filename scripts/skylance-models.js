@@ -87,7 +87,7 @@ const SUBJECTS = {
   wardenLantern: enemy('warden', { damage: 0.2, down: ['batteryLeft', 'batteryRight'], pose: OPEN_LANTERN }, { quarter: ENEMY_VIEWS.quarter }),
   wardenHeart: enemy('warden', { damage: 0.5, down: ['batteryLeft', 'batteryRight', 'lantern'], pose: OPEN_HEART }, { front: ENEMY_VIEWS.front, eye: { azimuth: 20, elevation: 8, zoom: 2.4, at: [0, 1, 5] } }),
   finling: creature('finling', {}, { ...CREATURE_VIEWS, face: { azimuth: 22, elevation: 8, zoom: 3.4, at: [0, 0.05, 0.9] } }),
-  undertow: creature('undertow', { scale: 0.3 }, {
+  undertow: creature('undertow', { scale: 0.3, looks: { body: [0, 0, 1, 1], eyes: [0, 0.2, 1.6, 1] } }, {
     ...CREATURE_VIEWS,
     face: { azimuth: 30, elevation: 8, zoom: 9, at: [0, 0, 2] },
     mouth: { azimuth: 4, elevation: -6, zoom: 11, at: [0, -0.5, 4] },
@@ -95,7 +95,7 @@ const SUBJECTS = {
     flank: { azimuth: 70, elevation: 24, zoom: 4.6, at: [0, 0, -34] },
     tail: { azimuth: 60, elevation: 20, zoom: 4.6, at: [0, 0, -138] },
   }),
-  undertowRoar: creature('undertow', { scale: 0.3, pose: { jaw: { turn: [0.62, 0, 0] }, head: { turn: [-0.2, 0, 0] } }, looks: { throat: [0, 0, 1.6, 0] } }, {
+  undertowRoar: creature('undertow', { scale: 0.3, pose: { jaw: { turn: [0.87, 0, 0] }, jawLeft: { turn: [0.16, -0.36, 0] }, jawRight: { turn: [0.16, 0.36, 0] }, head: { turn: [-0.36, 0, 0] } }, looks: { throat: [0, 0, 1.6, 1], body: [0, 0, 1, 1], eyes: [0, 0.2, 2.4, 1] } }, {
     mouth: { azimuth: 14, elevation: -2, zoom: 9, at: [0, -1.5, 4] },
     face: { azimuth: 38, elevation: 12, zoom: 7, at: [0, 0, 0] },
   }),

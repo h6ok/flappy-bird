@@ -206,6 +206,7 @@ export function createEnemyViews(scene) {
   return {
     /** Load what lives in a stage; resolves when it can be drawn. @param {string} stage */
     prepare: (stage) => creatures.prepare(stage),
+    setQuality: (level) => creatures.setQuality(level),
     update(state, dt, time) {
       frame += 1;
       smokeIn -= dt;
