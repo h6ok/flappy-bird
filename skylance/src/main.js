@@ -20,6 +20,7 @@ const RESULT_GUARD = 0.8;
 const debug = new URLSearchParams(location.search).has('debug');
 
 const root = document.querySelector('#game');
+document.documentElement.lang = settings.language;
 
 function openView() {
   try {
@@ -41,7 +42,7 @@ const hud = createHud(document.querySelector('#hud'), {
   onSpeak: audio.voice,
   onSound: audio.ui,
 });
-const menu = createMenu(document.querySelector('#menu'), { instant: debug, onAction: act, onSound: audio.ui });
+const menu = createMenu(document.querySelector('#menu'), { instant: debug, onAction: act, onSound: audio.ui, onLanguage: showLanguage });
 const stepper = createStepper(() => step(state, input.read(), STEP));
 
 let paused = false;
@@ -94,6 +95,12 @@ function showDevice() {
   menu.setDevice(input.device);
 }
 showDevice();
+function showLanguage() {
+  document.documentElement.lang = settings.language;
+  hud.translate();
+  input.translate();
+  if (debug) present(0);
+}
 
 window.addEventListener('blur', () => setPaused(true));
 document.addEventListener('visibilitychange', () => {

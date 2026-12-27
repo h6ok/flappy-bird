@@ -4,26 +4,22 @@
  * from one button to the next, and a sideways flick or double tap rolls.
  */
 import { clamp } from '../core/math.js';
+import { localize } from './i18n.js';
 import { ICONS } from './icons.js';
 
 const STICK_RADIUS = 50; // px from the centre to full deflection
 const FLICK = { time: 240, distance: 36 };
 const DOUBLE_TAP = { time: 300, distance: 60 };
 
-const BUTTONS = [
-  ['fire', 'Fire', 'Fire, hold to charge'],
-  ['boost', 'Boost', 'Boost'],
-  ['brake', 'Brake', 'Brake'],
-  ['bomb', 'Bomb', 'Smart bomb'],
-  ['roll', 'Roll', 'Barrel roll'],
-];
+const BUTTONS = ['fire', 'boost', 'brake', 'bomb', 'roll'];
 
 /** @param {{ settings: { touchSide: string }, onRoll: (dir: -1 | 1) => void, onPress: (action: string) => void }} options */
 export function createTouch(root, { settings, onRoll, onPress }) {
   const layer = document.createElement('div');
   layer.id = 'touch';
-  layer.innerHTML = `<div class="stick"><i></i></div><div class="pads">${BUTTONS.map(([action, label, title]) =>
-    `<button type="button" tabindex="-1" class="pad pad-${action}" data-touch="${action}" aria-label="${title}">${ICONS[action]}<span>${label}</span></button>`).join('')}</div>`;
+  layer.innerHTML = `<div class="stick"><i></i></div><div class="pads">${BUTTONS.map((action) =>
+    `<button type="button" tabindex="-1" class="pad pad-${action}" data-touch="${action}" data-t-label="touch.${action}Label">${ICONS[action]}<span data-t="touch.${action}"></span></button>`).join('')}</div>`;
+  localize(layer);
   root.append(layer);
   const stickElement = layer.querySelector('.stick');
   const knob = stickElement.firstElementChild;
@@ -87,6 +83,7 @@ export function createTouch(root, { settings, onRoll, onPress }) {
   return {
     stick,
     isHeld,
+    translate: () => localize(layer),
     down(event) {
       const { pointerId: id, clientX: x, clientY: y } = event;
       const finger = { startX: x, startY: y, startTime: event.timeStamp };

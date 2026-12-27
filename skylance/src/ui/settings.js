@@ -7,10 +7,17 @@ const SETTINGS_KEY = 'skylance.settings';
 const RECORDS_KEY = 'skylance.records';
 
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
+export const LANGUAGES = ['en', 'ja'];
 
 const reducedMotionQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+/** The first browser language we speak. */
+const browserLanguage = (globalThis.navigator?.languages ?? [])
+  .map((tag) => tag.slice(0, 2).toLowerCase())
+  .find((language) => LANGUAGES.includes(language)) ?? 'en';
+
 const DEFAULTS = {
+  language: browserLanguage, // en | ja
   music: 0.7, // 0..1
   sfx: 0.8, // 0..1
   invertY: false,
@@ -26,6 +33,7 @@ const VALID = {
   music: isVolume,
   sfx: isVolume,
   difficulty: (v) => DIFFICULTIES.includes(v),
+  language: (v) => LANGUAGES.includes(v),
   touchSide: (v) => v === 'left' || v === 'right',
 };
 const isValid = (key, value) => (VALID[key] ? VALID[key](value) : typeof value === 'boolean');
