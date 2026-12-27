@@ -23,11 +23,22 @@
  *
  * @typedef {(kit: Kit, assets?: object) => Look} CreateStage
  */
+import { STAGES } from '../../../sim/stage.js';
+import { fetchFile } from '../pack.js';
 import { createStage as createCoast } from './coast.js';
 
 export const FIRST = { id: 'coast', createStage: createCoast };
 
+/** Metres of rail; until a stage is in the script it is looked at over the length of the first. */
+const lengthOf = (id) => (STAGES.find((stage) => stage.id === id) ?? STAGES[0]).length;
+
 /** @type {Record<string, (onProgress: (share: number) => void) => Promise<{ createStage: CreateStage, assets?: object }>>} */
 export const LOOKS = {
   coast: async () => FIRST,
+  async reef(onProgress) {
+    const [{ createStage }, scenery] = await Promise.all([
+      import('./reef.js'), fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress),
+    ]);
+    return { createStage, assets: { scenery, length: lengthOf('reef') } };
+  },
 };
