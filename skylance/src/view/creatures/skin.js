@@ -221,10 +221,14 @@ export function createSkinMaterials(poses) {
       float gone = vBeing.x;
       float fray = noise3(vRest * 5.0 + vec3(0.0, uTime * 0.6, 0.0)) * 0.7 + noise3(vRest * 15.0) * 0.3;
       float edgeOfLight = 0.0;
+      float far = 1.0;
       if (gone > 0.0) {
-        float left = fray - gone * 1.15 + 0.1;
+        // Close to the lens it goes sooner and without the glare, or it would fill the picture.
+        far = smoothstep(8.0, 34.0, vViewPosition.z);
+        float left = fray - gone * 1.15 + 0.1 - (1.0 - far) * 0.55;
         if (left < 0.0) discard;
         edgeOfLight = 1.0 - smoothstep(0.0, 0.16, left);
+        edgeOfLight *= 0.12 + 0.88 * far;
       }
       diffuseColor.rgb = hide;`);
     fragment = after(fragment, 'roughnessmap_fragment', 'roughnessFactor = clamp(mix(0.78, 0.2, wet) + (pores - 0.5) * 0.16 * near * isSkin, 0.06, 1.0);\nif (isEye > 0.5) roughnessFactor = 0.07;');
@@ -269,7 +273,7 @@ export function createSkinMaterials(poses) {
       totalEmissiveRadiance += isOrgan * (1.0 - vLook.y) * vLook.z * blood * (1.0 - 0.8 * organVein);
       totalEmissiveRadiance += mix(vec3(0.2, 0.9, 1.1), vec3(1.0, 0.95, 0.8), mottle) * scar * hurt * 0.35;
       totalEmissiveRadiance += vec3(0.75, 0.5, 0.48) * vLook.x * (0.4 + 0.6 * glancing);
-      totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.4, 1.5, 1.7), min(1.0, gone * 1.2) * (0.35 + 0.65 * glancing));
+      totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.4, 1.5, 1.7), min(1.0, gone * 1.2) * (0.35 + 0.65 * glancing) * far);
       totalEmissiveRadiance += vec3(1.8, 2.6, 2.4) * edgeOfLight;`);
     fragment = after(fragment, 'aomap_fragment', /* glsl */ `
       float ambient = mix(0.22, 1.0, open);

@@ -146,7 +146,7 @@ const ATTACKS = {
     const from = mouth(e, state);
     if (!act.fired) {
       act.fired = 1;
-      state.beams.push({ id: state.nextId++, kind: upright ? 'vertical' : 'horizontal', x: 0, y: 0, z: 0, ...act.size, hd: 60, t: TIME, from });
+      state.beams.push({ id: state.nextId++, kind: upright ? 'vertical' : 'horizontal', x: 0, y: 0, z: 0, ...act.size, hd: 60, t: TIME, from, living: true });
       emit(state, 'beam', from);
     }
     const beam = state.beams[0];
