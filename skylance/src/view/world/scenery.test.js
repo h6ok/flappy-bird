@@ -1,6 +1,7 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOUNDS } from '../../config.js';
+import { COAST } from './coast.js';
 import { createScenery } from './scenery.js';
 
 describe('scenery', () => {
@@ -14,7 +15,7 @@ describe('scenery', () => {
       const point = new Vector3();
       let closest = Infinity;
       scenery.setNarrow(narrow);
-      for (let distance = 0; distance < 3400; distance += 400) {
+      for (let distance = 0; distance < COAST.gates.from + 600; distance += 400) {
         scenery.update(distance, { underway: distance / 42 });
         for (const mesh of scenery.object.children) {
           const { position } = mesh.geometry.attributes;
