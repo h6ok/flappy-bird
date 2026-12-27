@@ -17,6 +17,9 @@ export function t(key, values = {}) {
   return text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
 }
 
+/** Texts that come as a list. */
+t.list = (key) => find(TEXTS[settings.language], key) ?? find(en, key) ?? [];
+
 /** The rules speak English; a line without a translation stays as it is. */
 export function radioLine(text) {
   return TEXTS[settings.language].radio[text] ?? text;

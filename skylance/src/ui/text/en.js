@@ -2,6 +2,22 @@
 export default {
   tagline: 'Rail assault over the Azure Coast',
   stage: { coast: 'AZURE COAST' },
+  campaign: {
+    title: 'Chart of the coast', places: 'Places', stage: 'Stage {number}', fly: 'Fly', story: 'Story', back: 'Title', noRank: 'Not flown yet',
+    unknown: 'Unknown waters', locked: 'Complete {stage} to open the way.', uncharted: 'Nobody has charted this far yet.',
+    status: { open: '{name}', cleared: '{name}, completed', locked: '{name}, locked', uncharted: 'Unknown waters' },
+  },
+  briefing: {
+    label: 'Briefing', launch: 'Take off', chart: 'Back to the chart',
+    loading: 'Preparing the stage', waiting: 'Taking off as soon as the stage is ready', ready: 'Ready', leaving: 'Taking off',
+    failed: 'The stage could not be loaded. Check the connection and try again.', retry: 'Try again',
+    coast: [
+      ['Way in', 'Low over the water, between the sea stacks and the old signal hoops.'],
+      ['Contacts', 'Darts, gunships and mines. A Harrow guards the middle of the coast.'],
+      ['Target', 'The Warden. Its batteries are on its arms, its heart is behind iron.'],
+    ],
+  },
+  story: { label: 'Story', skip: 'Skip', log: 'Log', logTitle: 'What was said', close: 'Close' },
   objective: { coast: 'Break through and silence the Warden' },
   difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
 
@@ -42,7 +58,7 @@ export default {
   results: {
     clear: 'Mission complete', over: 'Mission failed', score: 'Score', rank: 'Rank',
     hits: 'Targets hit', accuracy: 'Accuracy', chain: 'Best chain', formations: 'Formations', damage: 'Damage taken', lives: 'Lancers left',
-    record: 'New record', best: 'Best {score}', again: 'Fly again', retry: 'Retry', title: 'Title',
+    record: 'New record', best: 'Best {score}', again: 'Fly again', retry: 'Retry', next: 'Continue', chart: 'Chart',
   },
 
   /** What the next rank would have taken. */

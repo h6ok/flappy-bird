@@ -9,6 +9,7 @@ import { aimDirection, findEnemy } from '../sim/game.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
 import { ICONS } from './icons.js';
+import { placeNumber } from './places.js';
 import { stackPops } from './pops.js';
 import { createRadio } from './radio.js';
 import { incomingShots, wallAhead } from './threats.js';
@@ -260,7 +261,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     el.chain.classList.remove('on');
     text('stage', t(`stage.${state.stage.id}`));
     replay(root, 'enter');
-    banner('intro', `<p class="label">${t('banner.mission', { number: 1 })}</p><h2>${t(`stage.${state.stage.id}`)}</h2><p>${t(`objective.${state.stage.id}`)}</p>`, 3.6);
+    banner('intro', `<p class="label">${t('banner.mission', { number: placeNumber(state.stage.id) })}</p><h2>${t(`stage.${state.stage.id}`)}</h2><p>${t(`objective.${state.stage.id}`)}</p>`, 3.6);
     showHints(11);
   }
 
