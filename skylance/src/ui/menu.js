@@ -4,15 +4,20 @@
  * keyboard arrows and the gamepad.
  */
 import { rankOf } from '../sim/results.js';
+import { STAGES } from '../sim/stage.js';
+import { briefingScreen, chartScreen, showLoading, showPlace } from './campaign.js';
 import { LANGUAGE_NAMES, localize, t } from './i18n.js';
 import { logo } from './logo.js';
 import { medal } from './medal.js';
 import { nextRank, resultRows } from './results.js';
-import { DIFFICULTIES, LANGUAGES, bestRun, recordRun, settings, updateSettings } from './settings.js';
+import { DIFFICULTIES, LANGUAGES, bestRun, markFlown, markSeen, nextStage, recordRun, settings, updateSettings, wasSeen } from './settings.js';
+import { scenesOf } from './story/index.js';
+import { STORY_SCREEN, createStory } from './story/player.js';
 
 /** Seconds: before the first row, between rows, to count one up, before the rank lands. */
 const TALLY = { delay: 0.45, row: 0.3, count: 0.42, rank: 0.35, tick: 0.055 };
 const LEAVE = 0.2; // seconds a closing menu fades out
+const BRIEF = 1.6; // seconds a briefing shows at least before it launches by itself
 
 /** What `nextRank` found, in words. */
 function advice({ reason, rank, steps = [] }) {
@@ -60,7 +65,7 @@ const heading = (key) => `<h1 id="menu-title" data-t="${key}"></h1>`;
 const SCREENS = {
   title: () => `
     <header class="title-head"><h1><span class="sr-only">SKYLANCE</span>${logo()}</h1><p class="tagline" data-t="tagline"></p></header>
-    <nav class="list title-list" data-t-label="menu.label">${button('start', 'menu.start', 'primary')}${option('difficulty')}${button('settings', 'menu.settings')}${button('controls', 'menu.controls')}</nav>
+    <nav class="list title-list" data-t-label="menu.label">${button('chart', 'menu.start', 'primary')}${option('difficulty')}${button('settings', 'menu.settings')}${button('controls', 'menu.controls')}</nav>
     <aside class="best"></aside><p class="prompt"></p>`,
   paused: () => `
     <section class="panel" role="dialog" aria-labelledby="menu-title">${heading('menu.paused')}
@@ -77,7 +82,7 @@ const SCREENS = {
   controls: () => `
     <section class="panel wide" role="dialog" aria-labelledby="menu-title">${heading('menu.controls')}
       <div class="tabs" role="group" data-t-label="controls.device">${Object.keys(CONTROLS).map((id) =>
-        `<button type="button" class="item tab" data-device="${id}" data-t="controls.${id}"></button>`).join('')}</div>
+        `<button type="button" class="item tab" data-row="tabs" data-device="${id}" data-t="controls.${id}"></button>`).join('')}</div>
       <dl class="controls scroll"></dl>${button('back', 'menu.back', 'primary')}</section>
     <p class="prompt"></p>`,
   results: (state, { rank, record, rows, best, next }) => `
@@ -88,24 +93,36 @@ const SCREENS = {
       <div class="rank" data-rank="${rank}"><p class="label" data-t="results.rank"></p>
         <div class="badge" role="img" aria-label="${t('menu.rank', { rank })}">${medal()}<b>${rank}</b></div>
         <p class="next">${advice(next)}</p></div>
-      <nav class="list across">${button('start', state.status === 'clear' ? 'results.again' : 'results.retry', 'primary')}${button('title', 'results.title')}</nav>
+      <nav class="list across">${state.status === 'clear'
+        ? `${button('onwards', 'results.next', 'primary')}${button('start', 'results.again')}`
+        : `${button('start', 'results.retry', 'primary')}${button('onwards', 'results.chart')}`}</nav>
     </section>`,
+  chart: () => chartScreen(option),
+  briefing: briefingScreen,
+  story: () => STORY_SCREEN,
 };
 
 /**
- * @param {{ onAction: (name: 'start' | 'resume' | 'restart' | 'title') => void, onSound: (name: string, options?: object) => void, onLanguage: () => void, instant?: boolean }} options
- *   `instant` shows the final tally at once, for tests and screenshots
+ * @param {{ onAction: (name: 'start' | 'resume' | 'restart' | 'title', options?: { stage: string }) => void,
+ *   onLoad: (stage: string, onProgress: (share: number) => void) => Promise<void>, onSpeak: (speaker: string, seconds: number) => void,
+ *   onMusic: (name: string | null) => void, onSound: (name: string, options?: object) => void, onLanguage: () => void, instant?: boolean }} options
+ *   `instant` shows the final tally and whole lines of the story at once, for tests and screenshots
  */
-export function createMenu(root, { onAction, onSound, onLanguage, instant = false }) {
+export function createMenu(root, { onAction, onLoad, onSpeak, onMusic, onSound, onLanguage, instant = false }) {
   let base = null; // screen that belongs to the game status
-  let screen = null; // base, settings or controls
+  let screen = null; // base or one that was opened from it
+  let place = null; // chosen on the chart
+  let arrival = null; // what to open instead of the title when the game gets there
+  let story = null;
+  let job = null; // the stage that is loading or loaded: { stage, state, progress }
+  let briefing = null; // { stage, eager: launch when loaded, auto: launch by itself, age }
   let device = 'keyboard';
   let returnTo = null; // action to focus when a sub screen closes
   let ranking = null;
   let tally = null;
   let leaving = 0; // seconds until a closing menu is removed
 
-  const items = () => [...root.querySelectorAll('.item')].map((item) => (item.matches('label') ? item.querySelector('input') : item));
+  const items = () => [...root.querySelectorAll('.item:not([hidden], :disabled)')].map((item) => (item.matches('label') ? item.querySelector('input') : item));
   const focused = () => (root.contains(document.activeElement) ? document.activeElement : null);
 
   function refresh() {
@@ -125,9 +142,11 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
     }
     const best = root.querySelector('.best');
     if (best) {
-      const { score, rank } = bestRun(settings.difficulty);
-      best.innerHTML = `<p class="label">${t('menu.best')}</p><p class="best-score">${String(score).padStart(6, '0')}</p><p class="label">${OPTIONS.difficulty.name(settings.difficulty)}${rank ? ` · ${t('menu.rank', { rank })}` : ''}</p>`;
+      const stage = nextStage(STAGES.map(({ id }) => id));
+      const { score, rank } = bestRun(stage, settings.difficulty);
+      best.innerHTML = `<p class="label">${t('menu.best')}</p><p class="best-score">${String(score).padStart(6, '0')}</p><p class="label">${t(`stage.${stage}`)} · ${OPTIONS.difficulty.name(settings.difficulty)}${rank ? ` · ${t('menu.rank', { rank })}` : ''}</p>`;
     }
+    if (screen === 'chart') showPlace(root, place);
     const prompt = root.querySelector('.prompt');
     if (prompt) prompt.innerHTML = t(`prompt.${device}`);
   }
@@ -140,6 +159,11 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
 
   /** @param {'forward' | 'backward'} [motion] which way the new screen slides in */
   function open(name, state, motion) {
+    if (story) {
+      story.close();
+      story = null;
+      onMusic(null);
+    }
     screen = name;
     leaving = 0;
     root.classList.remove('leaving');
@@ -149,7 +173,7 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
     localize(root);
     if (name === 'controls') showControls(device);
     refresh();
-    const first = (returnTo && root.querySelector(`[data-act="${returnTo}"]`)) ?? (name === 'settings' ? items()[0] : root.querySelector('.primary'));
+    const first = (name === 'chart' && root.querySelector(`[data-place="${place}"]`)) || ((returnTo && root.querySelector(`[data-act="${returnTo}"]`)) ?? (name === 'settings' ? items()[0] : root.querySelector('.primary')));
     returnTo = null;
     first?.focus({ preventScroll: true, focusVisible: true });
   }
@@ -170,14 +194,106 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
       if (base === 'paused') act('resume');
       return;
     }
-    returnTo = screen;
-    open(base, null, 'backward');
+    if (screen === 'briefing') openChart(briefing.stage, 'backward');
+    else {
+      returnTo = screen;
+      open(base, null, 'backward');
+    }
     onSound('back');
   }
 
+  // The campaign
+
+  function openChart(stage = nextStage(STAGES.map(({ id }) => id)), motion = 'forward') {
+    place = stage;
+    open('chart', null, motion);
+  }
+
+  /** Tell scenes, then go on with `then`. */
+  function tell(scenes, then) {
+    open('story');
+    story = createStory(root.querySelector('.story'), {
+      scenes, onSpeak, onSound, onMusic, instant,
+      onDone() {
+        for (const { id } of scenes) markSeen(id);
+        then();
+      },
+    });
+  }
+  const unseen = (stage, when) => scenesOf(stage, when).filter(({ id }) => !wasSeen(id));
+
+  function loadStage(stage) {
+    if (job?.stage === stage && job.state === 'loading') return;
+    const mine = { stage, state: 'loading', progress: 0 };
+    job = mine;
+    onLoad(stage, (share) => { mine.progress = Math.min(1, Math.max(mine.progress, share)); }).then(
+      () => { mine.state = 'ready'; },
+      (error) => {
+        console.warn('The stage did not load.', error);
+        mine.state = 'failed';
+      },
+    ).then(() => { if (instant) watchLoading(0); });
+  }
+
+  /** Its story if that is new, then the briefing. Loading begins at once, behind both. */
+  function begin(stage) {
+    loadStage(stage);
+    const scenes = unseen(stage, 'before');
+    // Whoever has heard it all is taken straight on.
+    const brief = () => {
+      briefing = { stage, eager: false, auto: !scenes.length, age: 0, since: performance.now() };
+      open('briefing', briefing, 'forward');
+      watchLoading(0);
+    };
+    if (scenes.length) tell(scenes, brief);
+    else brief();
+  }
+
+  function watchLoading(dt) {
+    if (screen !== 'briefing') return;
+    // By the clock: frame time is capped, so a slow device would wait far longer. Tests step it.
+    briefing.age = instant ? briefing.age + dt : (performance.now() - briefing.since) / 1000;
+    showLoading(root, job, briefing);
+    if (job.state === 'ready' && (briefing.eager || (briefing.auto && briefing.age >= BRIEF))) launch();
+  }
+
+  function launch() {
+    markFlown(briefing.stage);
+    onAction('start', { stage: briefing.stage });
+  }
+
+  /** From the result: what happened then, if that is new, and back to the chart. */
+  function goOn() {
+    const { cleared, stage } = ranking;
+    const scenes = cleared ? unseen(stage, 'after') : [];
+    arrival = () => {
+      const next = () => openChart(cleared ? undefined : stage);
+      if (scenes.length) tell(scenes, next);
+      else next();
+    };
+    onAction('title');
+  }
+
+  const CAMPAIGN = {
+    chart: () => openChart(),
+    fly: () => begin(place),
+    replay: () => tell([...scenesOf(place, 'before'), ...scenesOf(place, 'after').filter(({ id }) => wasSeen(id))], () => openChart(place, 'backward')),
+    launch() {
+      if (job.state === 'failed') loadStage(briefing.stage);
+      briefing.eager = true;
+      watchLoading(0);
+    },
+    onwards: goOn,
+    'story-skip': () => story.skip(),
+  };
+
   function act(name) {
     if (name === 'back') back();
-    else if (name === 'settings' || name === 'controls') {
+    else if (name === 'story-log') story.toggleLog();
+    else if (CAMPAIGN[name]) {
+      onSound('confirm');
+      CAMPAIGN[name]();
+    } else if (name === 'settings' || name === 'controls') {
       open(name, null, 'forward');
       onSound('confirm');
     } else {
@@ -189,8 +305,9 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
   root.addEventListener('click', (event) => {
     const item = event.target.closest('.item');
     if (!item) return;
-    const { act: action, option: key, switch: toggled, device: tab } = item.dataset;
-    if (action) act(action);
+    const { act: action, option: key, switch: toggled, device: tab, place: chosen } = item.dataset;
+    if (chosen) choose(chosen, event.detail === 0);
+    else if (action) act(action);
     else if (key) change(key, Number(event.target.closest('[data-step]')?.dataset.step ?? 1));
     else if (toggled) {
       updateSettings({ [toggled]: !settings[toggled] });
@@ -201,6 +318,20 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
       onSound('move');
     }
   });
+  /** A place on the chart. A pointer only looks at it, a confirm flies there. */
+  function choose(id, confirmed) {
+    place = id;
+    refresh();
+    if (!confirmed) onSound('move');
+    else if (root.querySelector('[data-act="fly"]').disabled) onSound('back');
+    else act('fly');
+  }
+  root.addEventListener('focusin', ({ target }) => {
+    if (!target.matches('.place') || target.dataset.place === place) return;
+    place = target.dataset.place;
+    refresh();
+  });
+
   root.addEventListener('input', (event) => {
     const { volume } = event.target.dataset;
     if (!volume) return;
@@ -211,7 +342,7 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
   // One highlight for every device: the pointer moves the focus.
   root.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
-    const item = event.target.closest('.item');
+    const item = event.target.closest('.item:not(.place, .story *)');
     const target = item?.matches('label') ? item.querySelector('input') : item;
     if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   });
@@ -251,9 +382,10 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
     onEvent(event, state) {
       if (event.type !== 'over' && event.type !== 'clear') return;
       const rank = event.rank ?? rankOf(state);
-      const { difficulty } = state;
-      const best = bestRun(difficulty).score;
-      ranking = { rank, score: state.score, rows: resultRows(state), next: nextRank(state), best, record: recordRun(difficulty, { score: state.score, rank }) };
+      const { difficulty, stage: { id: stage } } = state;
+      const cleared = event.type === 'clear';
+      const best = bestRun(stage, difficulty).score;
+      ranking = { stage, cleared, rank, score: state.score, rows: resultRows(state), next: nextRank(state), best, record: recordRun(stage, difficulty, { score: state.score, rank, cleared }) };
     },
     setDevice(name) {
       device = name;
@@ -261,6 +393,10 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
     },
     /** @param {[number, number]} direction right and up are positive */
     nav(x, y) {
+      if (story) {
+        story.nav(x, y);
+        return;
+      }
       const list = items();
       const current = focused();
       if (x && current?.dataset.option) change(current.dataset.option, x);
@@ -270,8 +406,8 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
         onSound('move');
       } else {
         const at = list.indexOf(current);
-        // Tabs lie side by side: up and down leave the whole row.
-        const across = current?.matches('.tab') && y ? list.filter((item) => !item.matches('.tab') || item === current) : list;
+        // Tabs, and the places of the chart, lie side by side: up and down leave the whole row.
+        const across = current?.dataset.row && y ? list.filter((item) => !item.dataset.row || item === current) : list;
         const from = across.indexOf(current);
         const next = across[at < 0 ? 0 : (from + (y ? -y : x) + across.length) % across.length];
         next?.focus({ preventScroll: true, focusVisible: true });
@@ -283,9 +419,17 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
       if (tally) {
         finishTally();
         onSound('rank', { rank: ranking.rank });
-      } else (focused() ?? root.querySelector('.primary'))?.click();
+      } else if (story && !focused()?.matches('.item')) story.next();
+      else (focused() ?? root.querySelector('.primary'))?.click();
     },
-    back,
+    back() {
+      if (story) story.back();
+      else back();
+    },
+    /** Whether the picture of a scene hides everything behind the menu. */
+    get covers() {
+      return story !== null;
+    },
     /** @param {string} status a game status or 'paused' */
     update(state, status, dt) {
       const next = { title: 'title', paused: 'paused', over: 'results', clear: 'results' }[status] ?? null;
@@ -294,7 +438,11 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
         tally = null;
         root.hidden = false;
         root.inert = !next;
-        if (next) open(next, state);
+        if (next === 'title' && arrival) {
+          const enter = arrival;
+          arrival = null;
+          enter();
+        } else if (next) open(next, state);
         else {
           screen = null;
           document.activeElement?.blur();
@@ -309,6 +457,8 @@ export function createMenu(root, { onAction, onSound, onLanguage, instant = fals
       }
       if (leaving > 0 && (leaving -= dt) <= 0) root.hidden = true;
       if (tally) runTally(dt);
+      story?.update(dt);
+      watchLoading(dt);
     },
   };
 }
