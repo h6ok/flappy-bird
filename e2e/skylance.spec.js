@@ -146,6 +146,7 @@ test.describe('SKYLANCE interface', () => {
   });
 
   test('queued radio messages are all shown', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 180 }); // 40 frames, and only their text matters
     await open(page);
     await fly(page);
     const lines = await page.evaluate(() => {
