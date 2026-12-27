@@ -117,6 +117,21 @@ Look:
 - Scenery, obstacle and item models are registries of factories in
   `view/world/models/`, separate from placement.
 
+Creatures live in `view/creatures/`, apart from the machines: `tools/creatures/bake.js`
+sculpts them from distance fields and sheets (`node skylance/tools/creatures/bake.js [name …]`)
+into `assets/<stage>/<name>.bin`; `load.js` reads those, `school.js` draws all of a kind in
+one call with four bones per vertex, `skin.js` is the material of them all, and one file per
+creature moves the bones. They are loaded by `enemyViews.prepare(stage)`.
+
+Only `prepare(stageId)` of the enemy views loads creatures; no other stage pays for
+them. `setQuality({ shadows })` of the same views switches giants to a coarser body.
+What a giant shows while it swims below the surface, its shadow and its eyes, is
+`view/creatures/shade.js`, its breath (a beam marked `living`) in `view/creatures/breath.js`.
+
+A long body (`spine`) stops shots; the rules of the boss decide what its touch does.
+A boss that is not killed has `updateBeaten` and stays in `state.enemies` until it is
+`done`; its views listed with `swimsOff` do not dissolve on `enemyDown`.
+
 Enemy models: `view/enemies/models/<type>.js` builds one merged geometry whose
 vertices know their joint (`forge.js`, with the paints of `paint.js`). All copies
 of a type are drawn by one instanced call (`fleet/fleet.js`): the matrix and the
