@@ -208,7 +208,7 @@ test.describe('SKYLANCE interface', () => {
     });
   }
 
-  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left']]) {
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right']]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, locale: 'en-US' });
       const page = await context.newPage();
@@ -242,18 +242,41 @@ test.describe('SKYLANCE interface', () => {
       await expect(page.locator('.hints.on')).toBeVisible();
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
 
-      // Out in the far corner, where the aim comes closest to the radio.
-      await page.evaluate(() => {
-        const { state, advance: run } = window.skylance;
-        state.stage = { ...state.stage, script: [] };
-        for (let i = 0; i < 20; i++) {
-          state.player.invulnerable = 9;
-          run(0.099, { x: 1, y: 1 }, { draw: i % 4 === 3 });
-        }
-        state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
-        run(0.05, { x: 1, y: 1 });
-      });
-      expect(await covered('.radio', `${aim}, .hud-status, .hud-pause, .hud-centre`)).toEqual({ shown: 1, found: [] });
+      // Low in the middle and out in the corners the craft and the aim come closest to the read-outs.
+      const covers = [];
+      for (const [x, y] of [[0, -1], [1, -1], [1, 1]]) {
+        await page.evaluate(([dx, dy]) => {
+          const { state, project, advance: run } = window.skylance;
+          state.stage = { ...state.stage, script: [] };
+          for (let i = 0; i < 20; i++) {
+            state.player.invulnerable = 9;
+            run(0.099, { x: dx, y: dy }, { draw: i % 4 === 3 });
+          }
+          if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+          run(0.05, { x: dx, y: dy });
+          // A stand-in as large as the craft on the screen: 6.6 m across the wings, upright by the fins.
+          const { x: px, y: py, z } = state.player;
+          const [left, right] = [project({ x: px - 3.3, y: py, z }), project({ x: px + 3.3, y: py, z })];
+          const [top, bottom] = [project({ x: px, y: py + 1, z }), project({ x: px, y: py - 1.4, z })];
+          document.querySelector('.craft-box')?.remove();
+          const box = Object.assign(document.createElement('div'), { className: 'craft-box' });
+          box.style.cssText = `position:absolute;left:${left.x}px;top:${top.y}px;width:${right.x - left.x}px;height:${bottom.y - top.y}px`;
+          document.querySelector('#game').append(box);
+        }, [x, y]);
+        const { shown, found } = await covered('.radio', `${aim}, .craft-box, .hud-status, .hud-pause, .hud-centre`);
+        expect(shown).toBe(1);
+        covers.push(...found.map((text) => `${x},${y}: ${text}`));
+      }
+      expect(covers).toEqual([]);
+
+      // Shots may be in the air when the boss is announced: on a phone the meters stay readable.
+      if (height <= 500) {
+        await page.evaluate(() => {
+          window.skylance.state.events.push({ type: 'boss' });
+          window.skylance.advance(0.05);
+        });
+        expect(await covered('.banner.warning', `${aim}, .hud-status, .hud-lives, .hud-pause`)).toEqual({ shown: 1, found: [] });
+      }
       await context.close();
     });
   }
@@ -357,6 +380,7 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.locator('#menu .total')).toContainText('4,321');
     await expect(page.locator('#menu .record')).toContainText('New record');
     await expect(page.getByLabel('Rank D')).toBeVisible();
+    await expect(page.locator('.rank .next')).toHaveText('Complete the mission for a better rank');
     await page.getByRole('button', { name: 'Title' }).click();
     await expect(page.locator('#menu .best')).toContainText('004321');
   });
