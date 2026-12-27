@@ -34,7 +34,7 @@ export function createEffects(scene) {
           if (i % 2 === 0) particles.spawn(LOOK.arc, s.x, s.y, s.z, random(-9, 9), random(-9, 9), s.vz * 0.6, 1.3, 1, COLOR.charge);
         }
       } else {
-        const radius = twin ? 0.3 : 0.36;
+        const radius = twin ? 0.36 : 0.44;
         beams.add(BEAM.BOLT, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.8, s.x, s.y, s.z, radius, twin ? COLOR.laserTwin : COLOR.laser, 1);
       }
     }
@@ -95,7 +95,7 @@ export function createEffects(scene) {
     enemyDown(e) {
       const radius = e.radius ?? 1.5;
       if (radius >= BIG) explosions.collapse(e.x, e.y, e.z, radius, -speed * 0.85);
-      else explosions.blast(e.x, e.y, e.z, radius, radius > 2.5 ? -speed * 0.55 : 0, 5 + Math.round(radius * 3));
+      else explosions.blast(e.x, e.y, e.z, radius * 1.25, radius > 2.5 ? -speed * 0.55 : 0, 5 + Math.round(radius * 3));
     },
     enemyHit({ x, y, z }) {
       explosions.sparks(LOOK.hit, 7, 15, x, y, z + 1.5, 0);
@@ -124,13 +124,13 @@ export function createEffects(scene) {
       explosions.sparks(LOOK.arc, 14, 22, x, y, z, -speed, 1.6);
     },
     playerHit({ x, y, z }) {
-      particles.spawn(LOOK.flash, x, y, z, 0, 0, -speed, 2.4, 1, COLOR.fire);
+      particles.spawn(LOOK.flash, x, y, z, 0, 0, -speed, 2, 1, COLOR.fire);
       particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, 2.2, 0.8, COLOR.bomb);
       explosions.sparks(LOOK.spark, 18, 17, x, y, z, -speed);
       for (let i = 0; i < 4; i++) particles.spawn(LOOK.damage, x, y, z, random(-4, 4), random(-2, 5), -speed * 0.8, 1.2);
     },
     playerDown({ x, y, z }) {
-      explosions.blast(x, y, z, 2.6, -speed * 0.8, 18);
+      explosions.blast(x, y, z, 1.9, -speed * 0.8, 18);
       particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed * 0.8, 10, 1.4, COLOR.plasma);
     },
   };

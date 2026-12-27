@@ -112,6 +112,7 @@ const fragmentShader = /* glsl */ `
 
     if (kind < 0.5) {
       light = colour.rgb * colour.a * map.a;
+      cover = min(0.6, map.a * colour.a * 0.7); // dims the backdrop, so the hue survives
     } else if (kind < 1.5) {
       float body = smoothstep(t * 0.55, t * 0.55 + 0.32, map.r) * (1.0 - smoothstep(0.6, 1.0, t));
       cover = body * colour.a;
@@ -122,7 +123,7 @@ const fragmentShader = /* glsl */ `
       float body = smoothstep(edge, edge + 0.34, map.r);
       float heat = clamp(1.12 - t * 1.75 - r * 0.42 + (map.b - 0.4) * 0.75, 0.0, 1.0);
       vec3 flame = mix(vHot.rgb * vec3(0.5, 0.18, 0.12), vHot.rgb, smoothstep(0.05, 0.6, heat));
-      flame = mix(flame, vec3(1.6, 1.35, 0.8), smoothstep(0.7, 1.05, heat));
+      flame = mix(flame, vec3(3.4, 2.1, 0.7), smoothstep(0.7, 1.05, heat));
       cover = body * mix(vHot.a * 0.95, vCold.a, smoothstep(0.1, 0.7, t)) * (1.0 - smoothstep(0.55, 1.0, t));
       paint = vCold.rgb * (0.5 + 0.7 * map.g) * cover * (1.0 - smoothstep(0.1, 0.5, heat));
       light = flame * smoothstep(0.0, 0.35, heat) * (0.45 + 0.75 * map.g) * body * vHot.a * 0.85;
@@ -134,6 +135,7 @@ const fragmentShader = /* glsl */ `
       float ring = (1.0 - smoothstep(0.0, width, abs(r - 0.93 + width)));
       float inner = smoothstep(0.25, 0.95, r) * step(r, 0.94) * 0.1;
       light = colour.rgb * colour.a * (ring + inner) * (1.0 - t) * (0.75 + 0.5 * map.g);
+      cover = ring * colour.a * (1.0 - t) * 0.5;
     }
 
     float dry = clamp(vSink, 0.0, 1.0);

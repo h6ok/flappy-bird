@@ -8,7 +8,7 @@
  * ventral fins. Built facing -Z; one unit is a metre before scaling.
  */
 import * as THREE from 'three';
-import { createHullMaterial } from './materials.js';
+import { createHullMaterial, limitGlints } from './materials.js';
 import { createPlating } from './plating.js';
 
 const SHIP_SCALE = 0.86;
@@ -124,7 +124,8 @@ function buildLights() {
 /** @returns {ShipModel} */
 export function createModel() {
   const hull = createHullMaterial();
-  const canopy = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.08 });
+  const canopy = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.16 });
+  canopy.onBeforeCompile = limitGlints;
   const lights = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const root = new THREE.Group();
   root.scale.setScalar(SHIP_SCALE);

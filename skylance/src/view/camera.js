@@ -63,10 +63,10 @@ export function createCameraRig(camera) {
     const quick = cut ? 1000 : 1;
     boost = damp(boost, p.boosting && !calm ? 1 : 0, 5 * quick, dt);
     brake = damp(brake, p.braking && !calm ? 1 : 0, 5 * quick, dt);
-    const distance = lerp(10.4, 13.2, tall) + boost * 1.5 - brake * 1.4;
+    const distance = lerp(9.8, 13, tall) + boost * 1.5 - brake * 1.4;
     // Diving would swing the aim point down behind the ship: look over its back.
     dive = damp(dive, clamp(-p.pitch, 0, 0.4), 7 * quick, dt);
-    const height = lerp(3.5, 4.6, tall) - p.y * 0.035 + dive * 11;
+    const height = lerp(3.5, 4.6, tall) - p.y * 0.035 + dive * 8;
     eye.x = damp(eye.x, p.x * lerp(0.84, 0.93, tall), lerp(8, 11, tall) * quick, dt);
     eye.y = damp(eye.y, p.y * 0.965 + height, 8 * quick, dt);
     eye.z = p.z + distance;
@@ -74,7 +74,7 @@ export function createCameraRig(camera) {
     // The lens turns part of the way towards the aim point 45 m out.
     const turn = lerp(0.42, 0.72, tall);
     target.x = damp(target.x, lerp(eye.x, p.x, 0.6) + Math.sin(p.yaw) * 45 * turn, 7 * quick, dt);
-    target.y = damp(target.y, p.y - 0.6 + Math.sin(p.pitch) * 45 * 0.4, 7 * quick, dt);
+    target.y = damp(target.y, p.y - 0.6 + Math.sin(p.pitch) * 45 * (p.pitch < 0 ? 0.62 : 0.4), 7 * quick, dt);
     target.z = p.z - 45;
     lean = damp(lean, -p.yaw * 0.2 - p.vx * 0.0012, 6 * quick, dt);
     from.copy(eye);
@@ -99,13 +99,13 @@ export function createCameraRig(camera) {
     return fov;
   }
 
-  /** Title: a slow swing around the craft, hero angles only. */
+  /** Title: a slow swing between the beam and the rear quarter, facing the sun. */
   function present({ player: p }, time, calm) {
-    const swing = calm ? 0.55 : 0.55 + Math.sin(time * 0.16) * 0.95;
-    const radius = lerp(9.4, 15.5, tallness()) + Math.sin(time * 0.23) * 0.5;
-    const rise = 2.1 + Math.sin(time * 0.19 + 1) * 0.9;
+    const swing = calm ? 2.25 : 2.2 + Math.sin(time * 0.16) * 0.5;
+    const radius = lerp(9.4, 18.5, tallness()) + Math.sin(time * 0.23) * 0.5;
+    const rise = 1.7 + Math.sin(time * 0.19 + 1) * 0.8;
     from.set(p.x + Math.sin(swing) * radius, p.y + rise, p.z - Math.cos(swing) * radius);
-    look.set(p.x, p.y + 0.35, p.z);
+    look.set(p.x, p.y + 1.1, p.z);
     cut = true;
     lean = 0;
     return 46;

@@ -47,9 +47,11 @@ export function createTrails(scene, count = 2) {
       varying vec2 vLook;
       varying float vNear;
       void main() {
-        float edge = (1.0 - vLook.x * vLook.x) * (1.0 - vLook.x * vLook.x);
-        float a = edge * vLook.y * vNear * vLook.y * 0.5;
-        gl_FragColor = vec4(vec3(0.9, 0.98, 1.05) * a, a * 0.55);
+        // Multisampling can evaluate this outside the ribbon, hence the clamp.
+        float edge = max(0.0, 1.0 - vLook.x * vLook.x);
+        edge *= edge;
+        float a = edge * vLook.y * vNear * vLook.y * 0.62;
+        gl_FragColor = vec4(vec3(1.1, 1.25, 1.4) * a, a * 0.55);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
