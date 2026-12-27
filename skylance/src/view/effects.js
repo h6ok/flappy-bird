@@ -65,7 +65,7 @@ export function createEffects(scene) {
       const radius = s.heavy ? 1.7 : 1.04;
       if (s.kind === 'spat') {
         living.drip(s, dt);
-        beams.add(BEAM.GLOB, s.x, s.y, s.z, radius * 1.25, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7);
+        beams.add(BEAM.GLOB, s.x, s.y, s.z, radius * 1.25, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.venom, 1, (s.id % 7) / 7);
         continue;
       }
       if (s.kind === 'spark') {
@@ -236,12 +236,12 @@ export function createEffects(scene) {
       explosions.update(elapsed);
       debris.update(elapsed);
       shell.update(elapsed);
+      living.update(elapsed, state, speed, time);
       flashes.update(elapsed);
       weather.update(state, elapsed);
       spores.update(state, elapsed);
       drawShots(state, elapsed, time);
       // After the shots: if the pool of beams runs out, it is decoration that goes.
-      living.update(elapsed, state, speed, time);
       husks.update(elapsed);
       lightning.update(elapsed);
       particles.update(elapsed);

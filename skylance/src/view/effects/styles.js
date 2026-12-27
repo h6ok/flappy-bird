@@ -7,6 +7,7 @@ export const COLOR = {
   laserTwin: [0.04, 1.9, 4.4],
   charge: [0.9, 3, 0.04],
   hostile: [4, 0.02, 0.75],
+  venom: [1.35, 1.5, 0.03], // yellower than anything the player fires
   deflected: [0.2, 1.8, 4],
   fire: [3.2, 0.95, 0.1],
   plasma: [0.08, 1.9, 3.8],
@@ -51,7 +52,7 @@ export const LOOK = {
   soul: { kind: KIND.MOTE, life: 1.9, size: [0.85, 0.3], hot: [...COLOR.ichor, 0.9], cold: [1.9, 2, 2.5, 0.7], drag: 0.25, gravity: -2.4 },
   ichor: { kind: KIND.STREAK, life: 0.8, size: [0.24, 0.08], hot: [...COLOR.ichor, 1], cold: [2, 2.1, 2.8, 0.8], drag: 1.4, gravity: 13, tail: 0.06 },
   ripple: { kind: KIND.RING, life: 0.45, size: [0.4, 2.6], hot: [...COLOR.ichor, 0.75], cold: [1.2, 1.3, 2.2, 0.3] },
-  drip: { kind: KIND.STREAK, life: 0.55, size: [0.2, 0.08], hot: [2.6, 0.05, 0.9, 0.9], cold: [1, 0.05, 0.8, 0.5], gravity: 18, tail: 0.05 },
+  drip: { kind: KIND.STREAK, life: 0.55, size: [0.2, 0.08], hot: [1.5, 1.6, 0.05, 0.9], cold: [0.5, 0.75, 0.03, 0.5], gravity: 18, tail: 0.05 },
   ink: { kind: KIND.SMOKE, life: 2.6, size: [0.5, 2], hot: [0.04, 0.03, 0.12, 0.4], cold: [0.1, 0.08, 0.24, 0.2], gravity: -0.5, spin: 0.5 },
   bubble: { kind: KIND.BUBBLE, life: 1.6, size: [0.16, 0.5], hot: [0.6, 0.9, 1.1, 0.8], cold: [0.7, 0.95, 1.2, 0.8], drag: 0.6, gravity: -2.4 },
   // Water moved by something huge.
