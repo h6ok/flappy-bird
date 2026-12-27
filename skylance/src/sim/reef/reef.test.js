@@ -308,9 +308,15 @@ describe('the Wrecker', () => {
 
 describe('the shadow', () => {
   it('passes below the ship, can neither be hit nor hurt, and is gone', () => {
-    const state = openSea([{ kind: 'enemy', type: 'omen', x: 0, y: -7, at: 0, path: 'none', side: 1 }]);
+    const state = openSea([{ kind: 'enemy', type: 'omen', x: 0, y: -6.5, at: 0, path: 'none', side: 1 }]);
     state.player.y = 2;
-    const events = run(state, 12, { fire: true });
+    const [e] = state.enemies;
+    const head = [];
+    const events = run(state, 12, { fire: true }, () => {
+      if (e.sunk < 0.5) head.push(e.ahead);
+    });
+    expect(head[0]).toBeLessThan(0); // from behind
+    expect(head.at(-1)).toBeGreaterThan(100); // and far ahead
     expect(events.filter((event) => ['playerHit', 'enemyDown', 'spark'].includes(event.type))).toEqual([]);
     expect(state.enemies).toHaveLength(0);
   });
@@ -324,5 +330,11 @@ describe('the reef', () => {
     const ats = state.stage.script.map(({ at }) => at);
     expect(Math.max(...ats)).toBeLessThan(state.stage.length);
     expect(ats.every(Number.isFinite)).toBe(true);
+    const lines = state.stage.script.filter(({ kind }) => kind === 'message');
+    expect(lines.filter(({ text }) => text.length > 60).map(({ text }) => text)).toEqual([]);
+    lines.reduce((last, line) => {
+      expect(line.at - last.at, line.text).toBeGreaterThan(100); // time to read them
+      return line;
+    });
   });
 });

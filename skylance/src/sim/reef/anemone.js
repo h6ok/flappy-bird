@@ -10,7 +10,7 @@ export const ANEMONE = {
   radius: 2.4,
   score: 180,
   living: true,
-  fireEvery: 2.5,
+  fireEvery: 2.2,
   telegraph: 0.8,
   create(e) {
     e.spread = 0;
@@ -22,7 +22,7 @@ export const ANEMONE = {
   },
   fire(e, state) {
     const from = { x: e.x, y: e.y + 1.6, z: e.z + 0.8 };
-    const count = 2 + state.tuning.volley;
+    const count = 3 + state.tuning.volley;
     for (let i = 0; i < count; i++) fireShot(state, from, { offsetX: (i - (count - 1) / 2) * 4.4, spread: 1.4, kind: 'spat' });
   },
 };

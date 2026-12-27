@@ -36,7 +36,10 @@ function think(shoal, group, state, dt) {
   }
   const { mode } = shoal;
   if (mode === 'swim') {
-    if (group.down >= group.total * FAINT) setMode(shoal, 'flee');
+    if (group.down >= group.total * FAINT || state.enemies.some((other) => other.type === 'omen')) {
+      shoal.left = shoal.t;
+      setMode(shoal, 'flee');
+    }
     else if (shoal.t >= pathDuration(PATH)) {
       setMode(shoal, 'ball');
       shoal.fright = 0;
@@ -86,7 +89,7 @@ export const FINLING = {
       if (e.ahead < -14) e.done = true;
     } else if (mode === 'swim' || mode === 'flee') {
       const lag = slot * 0.055;
-      const path = mode === 'swim' ? shoal.t : pathDuration(PATH);
+      const path = mode === 'swim' ? shoal.t : Math.min(shoal.left + t, pathDuration(PATH));
       samplePath(PATH, Math.max(0, path - lag), lead);
       const roll = slot * GOLDEN + shoal.age * 0.8;
       // The cloud breathes, and a fright blows it apart.

@@ -19,5 +19,5 @@ export const CRAB = {
     if (ahead < 130) e.x = damp(e.x, clamp(state.player.x, e.baseX - 4.5, e.baseX + 4.5), 1.1, dt);
     e.pace = dt > 0 ? (e.x - before) / dt : 0;
   },
-  fire: (e, state) => fireFan(state, { x: e.x, y: e.y + 2.2, z: e.z + 1.5 }, 2, 4, { spread: 1 }),
+  fire: (e, state) => fireFan(state, { x: e.x, y: e.y + 2.2, z: e.z + 1.5 }, 3, 4, { spread: 1 }),
 };

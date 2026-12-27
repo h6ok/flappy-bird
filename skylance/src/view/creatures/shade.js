@@ -75,7 +75,7 @@ export function createShade(scene) {
         const [dx, dz] = [a.x - b.x, a.z - b.z];
         const length = Math.hypot(dx, dz) || 1;
         const wide = 2.4 * Math.max(0.6, i ? p.radius : 3.2);
-        const dark = seen(e.y + p.y, p.radius) * there * (i ? 1 : 0.3);
+        const dark = Math.max(seen(e.y + p.y, p.radius), e.shadow ?? 0) * there * (i ? 1 : 0.3);
         for (let j = 0; j < ACROSS; j++) {
           const side = (j - 1) * wide;
           const n = i * ACROSS + j;
