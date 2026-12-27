@@ -15,7 +15,7 @@ const BEHIND = 45;
 /** Nothing decorative comes closer to the rail than this. */
 const CORRIDOR = 24;
 /** Copies further away than this use the light version. */
-const NEAR = 108;
+const NEAR = 96;
 /** A missing model closer than this is built at once; further out it can wait. */
 const URGENT = 330;
 /** Distance from the rail for wide and for narrow screens, and between slots, for the lanes of every biome. */

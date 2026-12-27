@@ -1,6 +1,6 @@
 import { DoubleSide, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { SPAWN_AHEAD, STEP } from '../../config.js';
+import { PLAYER, STEP } from '../../config.js';
 import { createPilot } from '../../sim/bot.js';
 import { createGame, startGame, step } from '../../sim/game.js';
 import { STAGES } from '../../sim/stage.js';
@@ -14,9 +14,9 @@ describe('coast', () => {
       expect(biomes.at(-1).until).toBe(Infinity);
       expect(biomeAt(length).name).toBe('storm gate');
       expect(biomeAt(0).name).toBe('open islands');
-      // In view, but not reached, when the boss surfaces.
-      expect(gates.from - length).toBeGreaterThan(100);
-      expect(gates.from - length).toBeLessThan(SPAWN_AHEAD);
+      // Four seconds of flight later the warning is gone and the gate still ahead.
+      expect(gates.from - length).toBeGreaterThan(PLAYER.cruise * 4 + 60);
+      expect(gates.from - length).toBeLessThan(400);
       for (const { at } of landmarks) expect(at).toBeLessThan(gates.from - 200);
     }
     expect(COAST.gates.from).toBeGreaterThan(STAGES[0].length);
