@@ -11,6 +11,7 @@ import { buildAirframe } from './model/airframe.js';
 import { buildGlass } from './model/cockpit.js';
 import { bakeOcclusion } from './model/occlusion.js';
 import { buildFlap, buildWing } from './model/wing.js';
+import { finish } from './steps.js';
 
 /** From modelling units to metres in the world. */
 const SCALE = 0.86;
@@ -41,13 +42,16 @@ const ANCHOR = {
  *   drops run over the hull, below is light from the water (linear RGB); z is the world position of the craft
  */
 
-/** @returns {ShipModel} */
-export function createModel() {
-  const { material, uniforms } = createHullMaterial();
+/** @returns {ShipModel} built in one go, for tools */
+export const createModel = () => finish(buildModel());
+
+/** @returns {Generator<void, ShipModel>} yields wherever it may be interrupted */
+export function* buildModel() {
+  const { material, uniforms } = yield* createHullMaterial();
   const root = new THREE.Group();
   root.scale.setScalar(SCALE);
-  const body = new THREE.Mesh(buildAirframe(), material);
-  const glass = new THREE.Mesh(buildGlass(), createGlassMaterial());
+  const body = new THREE.Mesh(yield* buildAirframe(), material);
+  const glass = new THREE.Mesh(yield* buildGlass(), createGlassMaterial());
   root.add(body, glass);
   const wings = [];
   const flaps = [];
@@ -55,9 +59,9 @@ export function createModel() {
     const [x, y, z] = ANCHOR.wingPivot;
     const wing = new THREE.Group();
     wing.position.set(x * side, y, z);
-    const flap = new THREE.Mesh(buildFlap({ mirror: side < 0 }), material);
+    const flap = new THREE.Mesh(yield* buildFlap({ mirror: side < 0 }), material);
     flap.position.set(0.24 * side, -0.01, 0.4);
-    wing.add(new THREE.Mesh(buildWing({ mirror: side < 0 }), material), flap);
+    wing.add(new THREE.Mesh(yield* buildWing({ mirror: side < 0 }), material), flap);
     root.add(wing);
     wings.push(wing);
     flaps.push(flap);
@@ -67,7 +71,7 @@ export function createModel() {
   const solid = [body, ...wings.map((wing) => wing.children[1]), ...flaps];
   root.scale.setScalar(1);
   root.updateMatrixWorld(true);
-  bakeOcclusion(solid);
+  yield* bakeOcclusion(solid);
   root.scale.setScalar(SCALE);
 
   return {

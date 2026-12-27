@@ -55,9 +55,9 @@ export function addCockpit(kit) {
   });
 }
 
-export function buildGlass() {
+export function* buildGlass() {
   const kit = createKit();
   const sections = Array.from({ length: 11 }, (_, i) => sectionAt(-1.6 + i * 0.185, 0));
   kit.loft(DOME, sections, [P.coal], { bend: 0, smooth: 1, front: null, back: null });
-  return kit.build({ welded: true });
+  return yield* kit.buildInSteps({ welded: true });
 }

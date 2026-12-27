@@ -4,6 +4,7 @@
  * shader needs: paint, finish, edge wear, decals and box-projected UVs.
  */
 import * as THREE from 'three';
+import { finish, inPortions } from '../steps.js';
 import { TILE } from './textures.js';
 
 /** What a vertex record holds: [attribute, offset, size]. */
@@ -15,6 +16,7 @@ const LAYOUT = [
   ['flare', 14, 1], // how far the vertex moves out when the nozzle opens
 ];
 const STRIDE = 15;
+const PORTION = 4096; // vertices handled between two yields
 const CREASE = Math.cos(0.55); // flatter joints are shaded smooth
 
 /**
@@ -351,18 +353,29 @@ export function createKit() {
      *   left one of a pair; `welded` shares equal vertices through an index
      * @returns {THREE.BufferGeometry}
      */
-    build({ mirror = false, welded = false } = {}) {
+    build: (options) => finish(kit.buildInSteps(options)),
+    /** The same as a generator that yields wherever it may be interrupted. */
+    *buildInSteps({ mirror = false, welded = false } = {}) {
       const start = mirror ? count : 0;
       if (mirror) reflect(0, start);
       const all = new Uint32Array(count - start).map((_, i) => start + i);
+      yield;
       const points = pick(data, STRIDE, 0, 3, all);
-      const [uv, normal] = [boxProject(points), creasedNormals(points)];
-      const { index, kept } = welded ? weld([[data.subarray(start * STRIDE, count * STRIDE), STRIDE], [uv, 2], [normal, 3]], all.length) : { kept: all };
+      yield;
+      const uv = boxProject(points);
+      yield;
+      const normal = yield* creasedNormals(points);
+      yield;
+      const { index, kept } = welded ? yield* weld([[data.subarray(start * STRIDE, count * STRIDE), STRIDE], [uv, 2], [normal, 3]], all.length) : { kept: all };
       const geometry = new THREE.BufferGeometry();
       const add = (name, array, size) => geometry.setAttribute(name, new THREE.BufferAttribute(array, size));
       if (welded) geometry.setIndex(new THREE.BufferAttribute(index, 1));
       const own = welded ? kept.map((v) => v + start) : all;
-      for (const [name, offset, size] of LAYOUT) add(name, pick(data, STRIDE, offset, size, own), size);
+      for (const [name, offset, size] of LAYOUT) {
+        yield;
+        add(name, pick(data, STRIDE, offset, size, own), size);
+      }
+      yield;
       add('uv', welded ? pick(uv, 2, 0, 2, kept) : uv, 2);
       add('normal', welded ? pick(normal, 3, 0, 3, kept) : normal, 3);
       return geometry;
@@ -393,7 +406,7 @@ export function bladeSurface(stations) {
  * Normals averaged over the faces that meet at a point, large ones counting
  * more, but not across edges sharper than CREASE.
  */
-function creasedNormals(p) {
+function* creasedNormals(p) {
   const count = p.length / 3;
   const faces = new Float32Array(count); // area-weighted, one vector per triangle
   const lengths = new Float32Array(count / 3);
@@ -406,16 +419,18 @@ function creasedNormals(p) {
   const point = new Int32Array(count);
   const grid = (v) => Math.round((v + 16) * 5000);
   // Last corner first, so every list runs in the order the faces were drawn.
-  for (let c = count - 1; c >= 0; c--) {
-    const [x, y, z] = [grid(p[c * 3]), grid(p[c * 3 + 1]), grid(p[c * 3 + 2])];
-    const key = (x * 262144 + y) * 262144 + z;
-    let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (slots - 1);
-    while (first[slot] >= 0 && keys[slot] !== key) slot = (slot + 1) & (slots - 1);
-    keys[slot] = key;
-    next[c] = first[slot];
-    first[slot] = c;
-    point[c] = slot;
-  }
+  yield* inPortions(count, PORTION, (from, to) => {
+    for (let c = count - 1 - from; c > count - 1 - to; c--) {
+      const [x, y, z] = [grid(p[c * 3]), grid(p[c * 3 + 1]), grid(p[c * 3 + 2])];
+      const key = (x * 262144 + y) * 262144 + z;
+      let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (slots - 1);
+      while (first[slot] >= 0 && keys[slot] !== key) slot = (slot + 1) & (slots - 1);
+      keys[slot] = key;
+      next[c] = first[slot];
+      first[slot] = c;
+      point[c] = slot;
+    }
+  });
   for (let t = 0, f = 0; t < p.length; t += 9, f++) {
     const ax = p[t + 3] - p[t];
     const ay = p[t + 4] - p[t + 1];
@@ -428,30 +443,33 @@ function creasedNormals(p) {
     const z = faces[f * 3 + 2] = ax * by - ay * bx;
     lengths[f] = Math.sqrt(x * x + y * y + z * z) || 1e-12;
   }
+  yield;
   const normals = new Float32Array(p.length);
-  for (let c = 0; c < count; c++) {
-    const own = Math.floor(c / 3);
-    const ox = faces[own * 3];
-    const oy = faces[own * 3 + 1];
-    const oz = faces[own * 3 + 2];
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    for (let other = first[point[c]]; other >= 0; other = next[other]) {
-      const f = Math.floor(other / 3);
-      const fx = faces[f * 3];
-      const fy = faces[f * 3 + 1];
-      const fz = faces[f * 3 + 2];
-      if (ox * fx + oy * fy + oz * fz < CREASE * lengths[own] * lengths[f]) continue;
-      x += fx;
-      y += fy;
-      z += fz;
+  yield* inPortions(count, PORTION, (from, to) => {
+    for (let c = from; c < to; c++) {
+      const own = Math.floor(c / 3);
+      const ox = faces[own * 3];
+      const oy = faces[own * 3 + 1];
+      const oz = faces[own * 3 + 2];
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      for (let other = first[point[c]]; other >= 0; other = next[other]) {
+        const f = Math.floor(other / 3);
+        const fx = faces[f * 3];
+        const fy = faces[f * 3 + 1];
+        const fz = faces[f * 3 + 2];
+        if (ox * fx + oy * fy + oz * fz < CREASE * lengths[own] * lengths[f]) continue;
+        x += fx;
+        y += fy;
+        z += fz;
+      }
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
+      normals[c * 3] = x / l;
+      normals[c * 3 + 1] = y / l;
+      normals[c * 3 + 2] = z / l;
     }
-    const l = Math.sqrt(x * x + y * y + z * z) || 1;
-    normals[c * 3] = x / l;
-    normals[c * 3 + 1] = y / l;
-    normals[c * 3 + 2] = z / l;
-  }
+  });
   return normals;
 }
 
@@ -461,18 +479,20 @@ function creasedNormals(p) {
  * @param {[Float32Array, number][]} attributes values and their count per vertex
  * @returns {{ index: Uint16Array | Uint32Array, kept: Uint32Array }} kept lists the vertices to keep
  */
-function weld(attributes, count) {
+function* weld(attributes, count) {
   const bits = attributes.map(([list]) => new Uint32Array(list.buffer, list.byteOffset, list.length));
   const sizes = attributes.map(([, size]) => size);
   const hash = new Uint32Array(count);
-  bits.forEach((list, a) => {
+  for (const [a, list] of bits.entries()) {
     const size = sizes[a];
-    for (let v = 0; v < count; v++) {
-      let h = hash[v];
-      for (let k = v * size; k < (v + 1) * size; k++) h = Math.imul(h ^ list[k] ^ (h >>> 15), 0x9e3779b1);
-      hash[v] = h;
-    }
-  });
+    yield* inPortions(count, PORTION, (from, to) => {
+      for (let v = from; v < to; v++) {
+        let h = hash[v];
+        for (let k = v * size; k < (v + 1) * size; k++) h = Math.imul(h ^ list[k] ^ (h >>> 15), 0x9e3779b1);
+        hash[v] = h;
+      }
+    });
+  }
   const equal = (v, w) => {
     for (let a = 0; a < bits.length; a++) {
       const [list, size] = [bits[a], sizes[a]];
@@ -485,15 +505,17 @@ function weld(attributes, count) {
   const kept = new Uint32Array(count);
   const all = new Uint32Array(count);
   let used = 0;
-  for (let v = 0; v < count; v++) {
-    let slot = (hash[v] ^ (hash[v] >>> 15)) & (slots - 1);
-    while (table[slot] >= 0 && !(hash[kept[table[slot]]] === hash[v] && equal(kept[table[slot]], v))) slot = (slot + 1) & (slots - 1);
-    if (table[slot] < 0) {
-      table[slot] = used;
-      kept[used++] = v;
+  yield* inPortions(count, PORTION, (from, to) => {
+    for (let v = from; v < to; v++) {
+      let slot = (hash[v] ^ (hash[v] >>> 15)) & (slots - 1);
+      while (table[slot] >= 0 && !(hash[kept[table[slot]]] === hash[v] && equal(kept[table[slot]], v))) slot = (slot + 1) & (slots - 1);
+      if (table[slot] < 0) {
+        table[slot] = used;
+        kept[used++] = v;
+      }
+      all[v] = table[slot];
     }
-    all[v] = table[slot];
-  }
+  });
   return { index: used < 65536 ? Uint16Array.from(all) : all, kept: kept.subarray(0, used) };
 }
 
