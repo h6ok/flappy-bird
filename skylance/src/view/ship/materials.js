@@ -104,7 +104,8 @@ export function createHullMaterial() {
       reflectedLight.indirectDiffuse *= ambient;
       reflectedLight.indirectSpecular *= ambient * ambient;
       reflectedLight.directDiffuse *= mix(0.6, 1.0, occlusion);
-      reflectedLight.directSpecular *= mix(0.4, 1.0, occlusion);`);
+      // The sun must not set whole panels ablaze.
+      reflectedLight.directSpecular = min(reflectedLight.directSpecular * mix(0.4, 1.0, occlusion), vec3(0.32));`);
   };
   return { material, uniforms };
 }
