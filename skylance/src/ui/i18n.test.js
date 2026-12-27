@@ -12,7 +12,7 @@ const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
 /** Every line the rules can put on the radio, read from their source. */
 function radioLines() {
   const directory = new URL('../sim/', import.meta.url);
-  const source = readdirSync(directory).filter((name) => name.endsWith('.js') && !name.endsWith('.test.js'))
+  const source = readdirSync(directory, { recursive: true }).filter((name) => name.endsWith('.js') && !name.endsWith('.test.js'))
     .map((name) => readFileSync(new URL(name, directory), 'utf8')).join('\n');
   const text = String.raw`(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")`;
   const patterns = [String.raw`\bsay\(\s*\w+,\s*'\w+',\s*${text}`, String.raw`\bmessage\(\s*\d+,\s*'\w+',\s*${text}`, String.raw`speaker: '\w+',\s*text: ${text}`];

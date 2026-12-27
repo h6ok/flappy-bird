@@ -7,7 +7,7 @@ import { clamp, createRng, damp, lerp, retain, segmentDistanceSq, sphereHitsBox 
 import { chargeBlast, damageArea, damageEnemy, damagePlayer, dropItem, partPosition } from './combat.js';
 import { at, emit, findEnemy, fireShot, say, updateRadio } from './core.js';
 import { ENEMIES, spawnEnemy } from './enemies.js';
-import { STAGES } from './stage.js';
+import { stageById } from './stage.js';
 
 export { findEnemy } from './core.js';
 
@@ -20,7 +20,7 @@ export const noInput = () => ({
 export function createGame({ stage, seed = 1, difficulty = 'normal' } = {}) {
   return {
     status: 'title', // title | playing | over | clear
-    stage: STAGES.find(({ id }) => id === stage) ?? STAGES[0],
+    stage: stageById(stage),
     difficulty,
     tuning: DIFFICULTY[difficulty] ?? DIFFICULTY.normal,
     rng: createRng(seed),
@@ -188,7 +188,7 @@ function findTarget(state, cone, maxRange) {
     bestAngle = angle;
   };
   for (const e of state.enemies) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
     if (!e.parts) consider(e, null, e.x, e.y, e.z, e.radius);
     else for (const part of e.parts) if (part.open) consider(e, part, e.x + part.x, e.y + part.y, e.z + part.z, part.radius);
   }
@@ -305,7 +305,7 @@ function fireWeapons(state, input, dt) {
 /** What a shot hits on its way from `from`: {enemy, part} with a null part for closed armour. */
 function findHit(state, from, s, reach) {
   for (const e of state.enemies) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
     if (!e.parts) {
       if (segmentDistanceSq(from, s, e) < (e.radius + reach) ** 2) return { enemy: e, part: null };
       continue;
@@ -313,11 +313,19 @@ function findHit(state, from, s, reach) {
     for (const part of e.parts) {
       if (part.open && segmentDistanceSq(from, s, partPosition(e, part, partAt)) < (part.radius + reach) ** 2) return { enemy: e, part };
     }
-    if (segmentDistanceSq(from, s, e) < (e.radius * 0.8 + reach) ** 2) return { enemy: e, part: null };
+    if (e.spine ? hitsBody(from, s, e, reach) : segmentDistanceSq(from, s, e) < (e.radius * 0.8 + reach) ** 2) return { enemy: e, part: null };
   }
   return null;
 }
 const partAt = {};
+
+/** Whether a shot strikes a long body. Its points lie closer together than it is thick. */
+function hitsBody(from, to, e, reach) {
+  for (const p of e.spine) {
+    if (p.radius > 0.8 && segmentDistanceSq(from, to, partPosition(e, p, partAt)) < (p.radius + reach) ** 2) return true;
+  }
+  return false;
+}
 
 function steerShot(state, s, dt) {
   const target = findEnemy(state, s.targetId);
@@ -362,6 +370,11 @@ function moveShots(state, dt) {
     s.y += s.vy * dt;
     s.z += s.vz * dt;
     s.life -= dt;
+    if (s.kind === 'spat' && s.y < 0.2) {
+      s.life = 0;
+      emit(state, 'splat', { ...at(s), radius: 1.2 });
+      continue;
+    }
     if (s.deflected || segmentDistanceSq(from, s, p) > (PLAYER.radius + 0.4) ** 2) continue;
     if (p.rollT > 0) {
       s.deflected = true;
@@ -372,6 +385,7 @@ function moveShots(state, dt) {
       emit(state, 'deflect', at(s));
     } else {
       s.life = 0;
+      if (s.kind === 'spat') emit(state, 'splat', { ...at(s), radius: 1.2 });
       damagePlayer(state, WEAPON.enemyShotDamage, 'shot');
     }
   }
@@ -512,6 +526,12 @@ function sinkBoss(state, dt) {
   if (!boss) return;
   const before = boss.modeT;
   boss.modeT += dt;
+  const { updateBeaten } = ENEMIES[boss.type];
+  if (updateBeaten) {
+    updateBeaten(boss, state, dt);
+    if (boss.done) state.enemies.length = 0;
+    return;
+  }
   const falling = Math.max(0, boss.modeT - CORE_BLAST);
   boss.ahead += (3 + falling * 7) * dt;
   boss.y += (falling ? -falling * 5 : 0.9) * dt;
