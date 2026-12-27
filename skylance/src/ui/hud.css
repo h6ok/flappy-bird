@@ -142,7 +142,7 @@
 
 .pop { position: absolute; left: 0; top: 0; }
 .pop span { display: block; width: max-content; transform: translate(-50%, -50%); font-size: 1.05rem; font-weight: 700; animation: pop 0.9s var(--pop) both; }
-.pop.bonus span { margin-top: calc(-2.6rem - 2.5rem * var(--lane)); padding: 0.2rem 0.9rem; background: rgb(4 24 44 / 0.82); clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); animation-duration: 1.2s; }
+.pop.bonus span { margin-top: -2.6rem; padding: 0.2rem 0.9rem; background: rgb(4 24 44 / 0.82); clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); animation-duration: 1.2s; }
 .pop.bonus b { margin-left: 0.5rem; color: var(--cyan); }
 .pop.bonus { z-index: 1; }
 .pop.chained span { font-size: 1.15rem; }
@@ -163,11 +163,15 @@
 :is(.calm, .instant) .vignette.low { opacity: 0.4; }
 
 /* Cards across the screen */
-.banner { position: absolute; left: 0; right: 0; top: 21%; text-align: center; opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
+.banner { position: absolute; z-index: 1; left: 0; right: 0; top: 21%; text-align: center; opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
 .banner.on { opacity: 1; visibility: visible; transition-delay: 0s; }
 .banner h2 { line-height: 1; font-weight: 800; }
 .banner > * { position: relative; }
 .banner.intro, .banner.alert { padding: 0.9rem 1rem 1rem; background: linear-gradient(90deg, transparent, var(--glass) 28% 72%, transparent); }
+/* The mission card takes the place of the course line, well above the aim point. */
+.banner.intro { top: var(--edge-top); }
+.banner.intro.on ~ .hud-centre { opacity: 0; }
+.hud-centre { transition: opacity 0.35s; }
 .banner.intro::before, .banner.intro::after { content: ""; position: absolute; left: 20%; right: 20%; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); animation: open 0.7s var(--pop); }
 .banner.intro::before { top: 0; }
 .banner.intro::after { bottom: 0; }
@@ -259,10 +263,49 @@
   #game .radio-text { min-height: 2.5em; font-size: 0.9rem; }
   .toasts, #game[data-device="touch"] .toasts { top: calc(var(--edge-top) + 13rem); bottom: auto; }
   .banner { top: 32%; }
+  .banner.intro { top: calc(var(--edge-top) + 5.9rem); padding: 0.3rem 1rem 0.35rem; }
+  .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2.1rem; }
+  .banner.intro .label { font-size: 0.85rem; }
+  #game .banner.intro.on ~ .radio { transform: translateY(4.4rem); }
   .hints, #game[data-device="touch"] .hints { max-width: 92vw; top: 32%; bottom: auto; line-height: 1.6; }
 }
-@media (max-height: 430px) {
-  .banner { top: 24%; }
-  .banner.intro h2 { font-size: 2.4rem; }
+/*
+ * A phone on its side: thumbs own the lower corners and the craft the middle,
+ * so the read-outs shrink into the upper corners, the radio on the right.
+ */
+@media (max-height: 500px) {
+  .hud-score { display: flex; align-items: baseline; gap: 0.7rem; height: 2.6rem; padding: 0.5rem 1.2rem 0 0.7rem; }
+  .hud-score > .label { display: none; }
+  .hud-score .score { font-size: 1.5rem; }
+  .hud-score .hits { margin: 0; font-size: 0.95rem; }
+  .chain { position: absolute; left: 0.7rem; top: calc(100% + 6rem); white-space: nowrap; }
+  #game[data-device="touch"] .hud-status { top: calc(var(--edge-top) + 3rem); width: 13rem; grid-template-columns: 1fr auto; gap: 0.3rem 0.6rem; padding: 0.25rem 0.9rem 0.45rem 0.5rem; }
+  #game[data-device="touch"] .shield { grid-column: 1 / -1; }
+  #game[data-device="touch"] .energy { width: auto; }
+  #game[data-device="touch"] .hud-status .gauge { height: 0.55rem; }
+  #game[data-device="touch"] .arms { align-self: end; gap: 0.5rem; min-height: 0; padding: 0; font-size: 0.95rem; }
+  #game[data-device="touch"] .guns span, .guns:not(.on) { display: none; }
+  #game[data-device="touch"] .toasts { top: calc(var(--edge-top) + 8.3rem); gap: 0.25rem; }
+  .toast { padding-block: 0.2rem; font-size: 0.85rem; }
+  .toast:nth-last-child(n + 3) { display: none; }
+  #game[data-device="touch"] .radio { top: calc(var(--edge-top) + max(3.2rem, 48px)); bottom: auto; left: auto; right: var(--edge); width: min(18rem, calc(50vw - var(--edge) - 7.2rem)); max-width: none; transform: translateY(-0.6rem); }
+  #game[data-device="touch"] .radio.on { transform: none; }
+  #game[data-device="touch"] .radio-face { width: 3rem; height: auto; }
+  .radio-face svg { position: absolute; inset: 0; }
+  .radio-body { padding: 0.2rem 0.6rem 0.3rem; }
+  .radio-name { margin: 0; font-size: 0.7rem; }
+  .radio-name b { font-size: 0.8rem; }
+  #game[data-device="touch"] .radio-text { min-height: 2.5em; font-size: 0.85rem; }
+  .banner { top: calc(var(--edge-top) + 3.6rem); }
+  .banner.intro, .banner.alert { left: 27%; right: 27%; padding: 0.3rem 0 0.4rem; }
+  .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2rem; white-space: nowrap; }
+  .banner.intro .label { font-size: 0.8rem; }
+  .banner.intro p:last-child { font-size: 0.85rem; }
+  #game[data-device="touch"] .banner.intro.on ~ .radio { transform: translateY(2.4rem); }
+  /* The hints take the place of the course line too. */
+  .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); padding: 0 0.8rem; line-height: 1.5; }
+  .hints.on ~ .hud-centre { opacity: 0; }
+  .banner.alert h2 { font-size: 1.4rem; margin: 0; }
   .caution { margin: -0.8rem 0 0 -17.5rem; }
+  .lefty .caution { margin-left: 3.5rem; }
 }

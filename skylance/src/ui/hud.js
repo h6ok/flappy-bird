@@ -9,6 +9,7 @@ import { aimDirection, findEnemy } from '../sim/game.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
 import { ICONS } from './icons.js';
+import { stackPops } from './pops.js';
 import { createRadio } from './radio.js';
 import { incomingShots, wallAhead } from './threats.js';
 
@@ -29,6 +30,8 @@ const TEMPLATE = `
     <p class="label" data-t="hud.score"></p><p class="score" data-id="score">000000</p>
     <p class="hits"><span class="label" data-t="hud.hits"></span> <b data-id="hits">0</b><span class="chain" data-id="chain"></span></p>
   </div>
+  <div class="banner" data-id="banner"></div>
+  <p class="hints" data-id="hints"></p>
   <div class="hud-centre">
     <div class="course" data-id="course"><span class="label" data-id="stage"></span><i class="course-line"><b data-id="progress"></b><em data-id="marker"></em></i></div>
     <div class="boss" data-id="boss" hidden>
@@ -61,9 +64,7 @@ const TEMPLATE = `
     <div class="edge" data-id="edge0" hidden><i></i></div><div class="edge" data-id="edge1" hidden><i></i></div><div class="edge" data-id="edge2" hidden><i></i></div>
     <div class="caution" data-id="caution" hidden>${ICONS.danger}<span data-id="cautionText"></span></div>
     <div class="pops" data-id="pops"></div>
-  </div>
-  <div class="banner" data-id="banner"></div>
-  <p class="hints" data-id="hints"></p>`;
+  </div>`;
 
 const key = (...names) => names.map((name) => `<kbd>${name}</kbd>`).join('');
 const hint = (list) => list.map((item) => `<span>${item}</span>`).join(' ');
@@ -96,10 +97,13 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
   el.pause.addEventListener('click', onPause);
 
   // Measured only on resize: reading it every frame would force a layout.
-  const size = { width: root.clientWidth, height: root.clientHeight };
+  // `inset` keeps marks clear of a notch.
+  const scoreBox = root.querySelector('.hud-score');
+  const size = { width: root.clientWidth, height: root.clientHeight, inset: scoreBox.offsetLeft };
   new ResizeObserver(([entry]) => {
     size.width = entry.contentRect.width;
     size.height = entry.contentRect.height;
+    size.inset = scoreBox.offsetLeft;
   }).observe(root);
 
   const shown = new Map();
@@ -145,10 +149,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     element.className = `pop ${className}`;
     element.innerHTML = `<span>${html}</span>`;
     element.style.visibility = 'hidden'; // until it has a place
-    // Bonuses come in bursts: each goes above the ones still showing.
-    if (className.startsWith('bonus')) element.style.setProperty('--lane', el.pops.querySelectorAll('.bonus').length % 4);
     el.pops.append(element);
-    expire(element, seconds, { point: { x: point.x, y: point.y, z: point.z } });
+    const { offsetWidth, offsetHeight, offsetTop } = element.firstElementChild;
+    const box = { width: offsetWidth, height: offsetHeight, top: offsetTop, lift: 0 };
+    expire(element, seconds, { point: { x: point.x, y: point.y, z: point.z }, box });
   }
   function toast(icon, title, value) {
     const element = document.createElement('div');
@@ -221,7 +225,8 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (e.lives > 0) banner('alert', `<p class="label">${t('banner.lost')}</p><h2>${t('banner.rebuilt')}</h2><p>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</p>`, 2.2);
     },
     boss() {
-      banner('warning', `<div class="stripes"></div><h2>${t('banner.warning')}</h2><p>${t('banner.bossRising')}</p><div class="stripes"></div>`, 3.4);
+      // Short: the boss takes its time to rise and wants to be seen.
+      banner('warning', `<div class="stripes"></div><h2>${t('banner.warning')}</h2><p>${t('banner.bossRising')}</p><div class="stripes"></div>`, 1.5);
     },
     bossPhase(e) {
       if (e.phase === 1) return;
@@ -320,7 +325,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (e.hp <= 0 || range < 8 || range > 130) continue;
       const at = project(e);
       if (at.x > -10 && at.x < width + 10 && at.y > -10 && at.y < height + 10) continue;
-      const x = Math.min(width - 26, Math.max(26, at.x));
+      const x = Math.min(width - size.inset - 10, Math.max(size.inset + 10, at.x));
       const y = Math.min(height - 26, Math.max(26, at.y));
       place(`edge${used}`, x, y, ` rotate(${Math.atan2(at.y - y, at.x - x).toFixed(2)}rad)`);
       show(`edge${used}`, true);
@@ -403,12 +408,20 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       const { width, height } = size;
       showAim(state, project);
       showThreats(state, project, width, height);
-      for (const { element, point } of timed) {
+      const placed = [];
+      for (const { element, point, box } of timed) {
         if (!point) continue;
         const at = project(point);
         if (!at.visible) continue;
+        const half = box.width / 2 + size.inset;
+        box.x = Math.min(width - half, Math.max(half, at.x));
+        box.y = Math.min(height - 60, Math.max(90, at.y));
+        placed.push({ element, box });
+      }
+      stackPops(placed.map(({ box }) => box));
+      for (const { element, box } of placed) {
         element.style.visibility = '';
-        element.style.transform = `translate(${Math.min(width - 70, Math.max(70, at.x)).toFixed(1)}px, ${Math.min(height - 60, Math.max(90, at.y)).toFixed(1)}px)`;
+        element.style.transform = `translate(${box.x.toFixed(1)}px, ${(box.y - box.lift).toFixed(1)}px)`;
       }
     },
   };
