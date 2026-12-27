@@ -35,11 +35,11 @@ export function createBlastShell(scene) {
         vec3 p = vLocal * 5.0;
         float w = sin(p.x * 2.1 + sin(p.y * 3.3 + uAge * 9.0) * 1.6) + sin(p.y * 2.7 - sin(p.z * 2.9 - uAge * 7.0) * 1.8);
         float vein = pow(1.0 - min(1.0, abs(w) * 0.9), 5.0);
-        vec3 cool = mix(vec3(0.2, 0.75, 1.7), vec3(1.5, 1.6, 1.7), rim * (1.0 - uAge));
-        vec3 warm = mix(vec3(1.5, 0.35, 0.08), vec3(1.8, 1.3, 0.7), rim * (1.0 - uAge));
+        vec3 cool = mix(vec3(0.04, 1.7, 3.8), vec3(1.4, 3.0, 5.0), rim * (1.0 - uAge));
+        vec3 warm = mix(vec3(3.6, 0.6, 0.06), vec3(4.6, 2.4, 0.8), rim * (1.0 - uAge));
         float fade = (1.0 - uAge) * (1.0 - uAge * uAge) * smoothstep(4.0, 22.0, -vView.z);
-        vec3 light = mix(cool, warm, uHot) * (rim * 0.2 + vein * (0.04 + rim * 0.35) + 0.01) * fade * uStrength;
-        gl_FragColor = vec4(light, 0.0);
+        vec3 light = mix(cool, warm, uHot) * (rim * 0.5 + vein * (0.1 + rim * 0.6) + 0.02) * fade * uStrength;
+        gl_FragColor = vec4(light, min(0.45, rim * 0.6 + vein * 0.2) * fade * uStrength);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

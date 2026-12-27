@@ -38,6 +38,12 @@ function createPanelTexture() {
   return texture;
 }
 
+/** Caps mirror-like glints of the sun: one such pixel would bloom over the whole screen. */
+export function limitGlints(shader) {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(5.0));\n#include <opaque_fragment>');
+}
+
 export function createHullMaterial() {
   const uniforms = {
     uShipZ: { value: 0 },
@@ -55,6 +61,7 @@ export function createHullMaterial() {
   });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    limitGlints(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uShipZ;\nvarying float vAlong;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvAlong = (modelMatrix * vec4(transformed, 1.0)).z - uShipZ;');
@@ -74,9 +81,9 @@ export function createHullMaterial() {
         float glancing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.5);
         totalEmissiveRadiance += uRim * glancing * 0.16;
         float sweep = pow(0.5 + 0.5 * sin(vAlong * 1.7 - uTime * 9.0), 8.0);
-        totalEmissiveRadiance += vec3(0.25, 0.85, 1.3) * uShimmer * (glancing * 1.3 + sweep * 1.1 + 0.08);
-        totalEmissiveRadiance += vec3(1.6, 0.35, 0.18) * uFlash;
-        if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.6, 1.6, 2.0) * (1.0 - smoothstep(0.0, 1.1, seam));`);
+        totalEmissiveRadiance += vec3(0.03, 0.9, 1.8) * uShimmer * (glancing * 0.8 + sweep * 0.9 + 0.04);
+        totalEmissiveRadiance += vec3(1.5, 0.12, 0.04) * uFlash;
+        if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);
   };
   return { material, uniforms };
 }

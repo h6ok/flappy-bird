@@ -13,9 +13,9 @@ import { createTrails } from './ship/trails.js';
 
 const CRITICAL = 0.35; // of the shield, below which the hull smokes
 const WATER_EFFECT = 4; // metres above the sea
-const FLAME = [0.22, 0.75, 1.9];
-const BOOST_FLAME = [0.5, 0.7, 2.1];
-const NAV = [[0.15, 1.6, 0.45], [1.9, 0.12, 0.12]]; // right green, left red
+const FLAME = [0.03, 1.5, 3.8];
+const BOOST_FLAME = [0.15, 1.6, 4.8];
+const NAV = [[0.05, 3.2, 0.5], [4, 0.04, 0.06]]; // right green, left red
 const SIDES = [1, -1];
 
 /** Under-damped spring: a little lag, a little overshoot. */

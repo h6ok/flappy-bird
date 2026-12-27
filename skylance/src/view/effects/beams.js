@@ -38,8 +38,8 @@ const vertexShader = /* glsl */ `
     vec2 pb = b.xy / b.w * stretch;
     float ra = aFrom.w * projectionMatrix[1][1] / a.w;
     float rb = aTo.w * projectionMatrix[1][1] / b.w;
-    if (aStyle.x == 2.0) { ra = max(ra, 0.022); rb = max(rb, 0.008); } // hostile fire never gets too small to see
-    if (aStyle.x == 1.0) { ra = max(ra, 0.007); rb = max(rb, 0.007); }
+    if (aStyle.x == 2.0) { ra = max(ra, 0.03); rb = max(rb, 0.01); } // hostile fire never gets too small to see
+    if (aStyle.x == 1.0) { ra = max(ra, 0.012); rb = max(rb, 0.012); }
     vec2 along = pb - pa;
     float len = length(along);
     along = len > 0.00001 ? along / len : vec2(0.0, 1.0);
@@ -76,21 +76,23 @@ const fragmentShader = /* glsl */ `
     if (vStyle.x < 0.5) {
       light = vColor.rgb * soft + vec3(0.55) * (1.0 - smoothstep(0.0, 0.3, d)) * min(strength, 1.0);
       light *= strength;
+      cover = min(0.55, soft * strength * 0.7); // dims the backdrop, so the hue survives
     } else if (vStyle.x < 1.5) {
       float core = (1.0 - smoothstep(0.2, 0.36, d));
       float tail = mix(0.45, 1.0, along);
-      light = (vColor.rgb * (soft * 1.1 + core * 0.5) + vec3(1.2) * core) * strength * tail;
-      cover = core * 0.85 * tail;
+      light = (vColor.rgb * (soft * 1.1 + core * 0.5) + (vec3(2.2) + vColor.rgb * 0.5) * core) * strength * tail;
+      cover = min(0.95, core + soft * 0.9) * tail;
     } else if (vStyle.x < 2.5) {
       // Hot core, dark rim, coloured halo: stands out on bright sky and dark sea.
+      float h = length(vPoint - vSegment.xy) / max(vRadii.x, 1e-5);
       float pulse = 0.86 + 0.14 * sin(uTime * 26.0 + vStyle.y * 6.28);
-      float fade = 1.0 - along;
-      float core = (1.0 - smoothstep(0.3 * pulse, 0.42 * pulse, d));
-      float rim = (1.0 - smoothstep(0.58, 0.72, d)) * (1.0 - core) * fade;
-      cover = max(core * fade, rim * 0.92);
-      light = mix(vColor.rgb * 1.5, vec3(1.7, 1.55, 1.5), (1.0 - smoothstep(0.08, 0.24, d))) * core * fade;
-      light += vec3(0.12, 0.0, 0.07) * rim;
-      light += vColor.rgb * smoothstep(0.6, 0.72, d) * (1.0 - d) * 2.2 * fade;
+      float core = 1.0 - smoothstep(0.32 * pulse, 0.42 * pulse, h);
+      float rim = (1.0 - smoothstep(0.6, 0.74, h)) * (1.0 - core);
+      float halo = smoothstep(0.6, 0.74, h) * max(0.0, 1.0 - h) * 2.4;
+      float tail = soft * (1.0 - along) * smoothstep(0.7, 1.0, h);
+      cover = max(max(core, rim * 0.97), min(0.6, halo + tail));
+      light = mix(vColor.rgb, vec3(4.2, 2.6, 3.0), 1.0 - smoothstep(0.06, 0.26, h)) * core;
+      light += vec3(0.05, 0.0, 0.03) * rim + vColor.rgb * (halo + tail * 0.8);
       light *= strength;
     } else if (vStyle.x < 3.5) {
       // Exhaust: a hot throat, shock diamonds, then a thin tongue.
@@ -98,8 +100,8 @@ const fragmentShader = /* glsl */ `
       float fade = pow(1.0 - along, 1.7) * (0.88 + 0.12 * lick);
       float diamonds = 0.62 + 0.38 * cos(along * 32.0);
       float core = (1.0 - smoothstep(0.08, 0.5, d + along * 0.3)) * diamonds;
-      light = (vColor.rgb * soft * 1.15 + vec3(0.75, 1.0, 1.1) * core * 0.75) * fade * strength;
-      cover = core * fade * 0.2;
+      light = (vColor.rgb * soft * 1.15 + vec3(0.9, 1.6, 2.2) * core) * fade * strength;
+      cover = min(0.7, soft * 1.2) * fade;
     } else {
       // Charge shot: a ball of plasma with rotating arcs.
       vec2 q = vPoint - vSegment.xy - ab * along;
@@ -107,8 +109,8 @@ const fragmentShader = /* glsl */ `
       float arcs = pow(0.5 + 0.5 * sin(a * 3.0 + d * 9.0 - uTime * 24.0), 4.0) * (1.0 - smoothstep(0.5, 0.95, d)) * smoothstep(0.2, 0.4, d);
       float core = (1.0 - smoothstep(0.18, 0.42, d));
       float fade = 1.0 - along * 0.85;
-      light = (vColor.rgb * (soft * 1.2 + arcs * 0.9) + vec3(1.3, 1.4, 1.1) * core) * strength * fade;
-      cover = core * 0.8 * fade;
+      light = (vColor.rgb * (soft * 1.2 + arcs * 0.9) + vec3(2.6, 3.4, 1.6) * core) * strength * fade;
+      cover = min(0.9, core + soft + arcs * 0.4) * fade * min(strength, 1.0);
     }
     gl_FragColor = vec4(light, cover);
     #include <tonemapping_fragment>

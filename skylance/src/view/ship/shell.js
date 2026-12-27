@@ -31,10 +31,10 @@ export function createShell(parent) {
         float blade = fract((around + uSpin) / 6.2832 * 3.0 + vLocal.z * 0.55);
         float streak = pow(blade, 5.0) + 0.35 * pow(fract(blade * 2.0 + 0.3), 9.0);
         float ends = (1.0 - smoothstep(0.55, 1.0, abs(vLocal.z)));
-        vec3 light = vec3(0.35, 1.0, 1.7) * uRoll * (streak * ends * (0.12 + rim * 0.6) + rim * 0.07);
-        light += vec3(0.8, 1.3, 1.6) * uRoll * pow(blade, 22.0) * ends * 0.45;
-        light += vec3(1.0, 1.5, 1.8) * uFlare * (rim * 0.22 + 0.015);
-        gl_FragColor = vec4(light, 0.0);
+        vec3 light = vec3(0.03, 1.5, 3.6) * uRoll * (streak * ends * (0.12 + rim * 0.6) + rim * 0.07);
+        light += vec3(1.6, 3.2, 4.4) * uRoll * pow(blade, 22.0) * ends * 0.45;
+        light += vec3(0.2, 2.0, 4.0) * uFlare * (rim * 0.22 + 0.004);
+        gl_FragColor = vec4(light, min(0.4, streak * ends * 0.5) * uRoll);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
