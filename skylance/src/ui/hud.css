@@ -309,3 +309,7 @@
   .caution { margin: -0.8rem 0 0 -17.5rem; }
   .lefty .caution { margin-left: 3.5rem; }
 }
+/* The smallest phones on their side: two lines of hints between score and lives, also in a wide font. */
+@media (max-height: 500px) and (max-width: 700px) {
+  .hints, #game[data-device="touch"] .hints { max-width: calc(100vw - 2 * var(--edge) - 27rem); padding: 0 0.4rem; font-size: 0.75rem; line-height: 1.7; }
+}
