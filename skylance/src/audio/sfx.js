@@ -245,12 +245,18 @@ export function createSfx(graph) {
     back(out, t) {
       notes(out, t, [880, 587.3], 0.055, 0.12, 0.15);
     },
-    tick(out, t) {
-      sweep('square', filter('lowpass', 3800, out), t, 1760, 1760, 0.02, 0.2);
+    /** Climbs while a figure counts up. */
+    tick(out, t, { step = 0 }) {
+      const f = 1175 * 2 ** ((step % 24) / 24);
+      sweep('square', filter('lowpass', 3800, out), t, f, f, 0.025, 0.2);
     },
-    rank(out, t) {
+    /** The medal lands. Better ranks ring with more and higher notes. */
+    rank(out, t, { rank = 'B' }) {
+      const chords = {
+        S: [698.5, 880, 1046.5, 1396.9, 1760, 2093], A: [698.5, 880, 1046.5, 1396.9], B: [698.5, 880, 1046.5], C: [587.3, 880], D: [293.7, 349.2],
+      };
       explosion(out, t, 1.6);
-      notes(out, t + 0.03, [698.5, 880, 1046.5, 1396.9], 0.02, 0.6, 0.14);
+      notes(out, t + 0.03, chords[rank], rank === 'S' ? 0.07 : 0.02, 0.6, 0.14);
     },
   };
 
