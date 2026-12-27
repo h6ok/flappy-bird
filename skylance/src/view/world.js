@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { damp } from '../core/math.js';
 import { STAGES } from '../sim/stage.js';
+import { seeThrough } from './ship/see-through.js';
 import { settings } from '../ui/settings.js';
 import { createAtmosphere } from './world/atmosphere.js';
 import { createItems } from './world/items.js';
@@ -100,7 +101,7 @@ export function createWorld(scene, renderer) {
   const ocean = createOcean(atmosphere, tile);
   const materials = {
     scenery: createSolidMaterial({ life: { uTime: uniforms.uTime, tile: { value: tile } } }),
-    obstacle: createSolidMaterial({ fade: APPEAR, surface: { roughness: 0.62, metalness: 0.15 } }),
+    obstacle: seeThrough(createSolidMaterial({ fade: APPEAR, surface: { roughness: 0.62, metalness: 0.15 } })),
     item: createSolidMaterial({ fade: APPEAR, surface: { roughness: 0.28, metalness: 0.55 } }),
   };
   const scenery = createScenery(materials.scenery);
