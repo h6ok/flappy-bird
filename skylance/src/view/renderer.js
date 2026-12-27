@@ -40,13 +40,13 @@ export function createRenderer(canvas) {
     renderer.setSize(width, height, false);
     post.setSize(width, height, pixelRatio);
     post.setBloom(level.bloom);
-    world.setShadows(level.shadows);
+    world.setQuality(level);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
-  renderer.compile(scene, camera);
+  post.compile();
   if (debug) canvas.renderInfo = renderer.info;
 
   const point = new THREE.Vector3();
