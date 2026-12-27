@@ -185,9 +185,16 @@ export function createLights(scene) {
         float wave = exp(-abs(away - vState.z * 9.0) * 1.6) * exp(-vState.z * 3.5);
         float body = 0.12 + 0.1 * shimmer + 0.3 * glance;
         vec3 light = vec3(1.0, 0.02, 0.26) * (body + line * 0.75 + scan * 0.35);
-        light += vec3(2.6, 0.3, 0.9) * rim;
-        light += vec3(3.4, 1.3, 2.0) * wave * (1.0 + line);
-        float cover = clamp(0.3 + 0.16 * shimmer + 0.35 * line + rim + wave, 0.0, 0.92);
+        light += vec3(1.5, 0.03, 0.46) * rim;
+        // Struck cells turn a deep magenta rather than white, which would be lost
+        // against the bright sky; the star at the point of impact is all that is hot.
+        light += (vec3(1.5, 0.0, 0.42) + vec3(1.4, 0.5, 0.9) * line) * min(wave * 1.6, 1.0);
+        vec2 off = vLocal.xy - vState.xy;
+        float sinceHit = vState.z;
+        float points = pow(abs(cos(atan(off.y, off.x) * 3.5 + vState.w)), 10.0);
+        float star = smoothstep(0.35 + 1.5 * points, 0.0, length(off)) * exp(-sinceHit * 7.0);
+        light += vec3(3.4, 1.7, 2.4) * star;
+        float cover = clamp(0.34 + 0.14 * shimmer + 0.35 * line + rim + wave * 0.9 + star, 0.0, 0.92);
         gl_FragColor = vec4(light, cover);
         ${FINISH}
       }`,

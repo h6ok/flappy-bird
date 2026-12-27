@@ -36,6 +36,7 @@ export const PAINT = {
   weak: { hex: '#ff1064', rough: 1.17, metal: 0, detail: 0 },
   weakHot: { hex: '#ff5a98', rough: 1.26, metal: 0, detail: 0 },
   weakDim: { hex: '#8c0a48', rough: 1.1, metal: 0, detail: 0 },
-  cinder: { hex: '#ff2a08', rough: 1.08, metal: 0, detail: 0 },
+  // Burnt-out sockets: far from the amber of solid obstacles, and they cool down.
+  cinder: { hex: '#6a0207', rough: 1.08, metal: 1, detail: 0 },
   safe: { hex: '#22ffb4', rough: 1.12, metal: 1, detail: 0 },
 };
