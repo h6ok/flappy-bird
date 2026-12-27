@@ -101,7 +101,10 @@ export function createHullMaterial() {
       if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);
     shader.fragmentShader = after(fragment, 'aomap_fragment', /* glsl */ `
       float ambient = mix(0.22, 1.0, occlusion);
-      reflectedLight.indirectDiffuse *= ambient;
+      // Sunlit water throws more light up than the environment map holds. Scaling what
+      // is there keeps the hue of the hour and the shading of the panels.
+      float down = max(0.0, -inverseTransformDirection(normal, viewMatrix).y);
+      reflectedLight.indirectDiffuse *= ambient * (1.0 + 2.8 * down);
       reflectedLight.indirectSpecular *= ambient * ambient;
       reflectedLight.directDiffuse *= mix(0.6, 1.0, occlusion);
       // The sun must not set whole panels ablaze.
