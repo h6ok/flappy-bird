@@ -41,7 +41,10 @@ function countFormation(state, e) {
   const reward = state.player.shield < 45 ? 'ring' : group.reward;
   if (reward) dropItem(state, reward, e);
   if (state.stats.formations === 1) say(state, 'tobi', 'Whole flight down! Show-off.');
-  else if (state.stats.formations === 6) say(state, 'quill', 'Six flights. They will write reports about you.');
+  else if (state.stats.formations === 6) {
+    if (ENEMIES[e.type].living) say(state, 'quill', 'Six shoals. Even the fish will talk about you.');
+    else say(state, 'quill', 'Six flights. They will write reports about you.');
+  }
 }
 
 /**

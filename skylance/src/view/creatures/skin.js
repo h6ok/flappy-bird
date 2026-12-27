@@ -184,7 +184,7 @@ export function createSkinMaterials(poses) {
         hide = mix(hide, hide * 0.5 + vec3(0.03, 0.006, 0.02), rib);
         height = rib * 0.02 * near;
         thin *= (1.0 - 0.75 * rib) * (1.0 - 0.3 * branch);
-        wet = 0.9;
+        wet = 0.3;
       }
 
       // Eyes: iris fibres round a slit that widens and narrows.
@@ -256,8 +256,8 @@ export function createSkinMaterials(poses) {
     fragment = after(fragment, 'emissivemap_fragment', /* glsl */ `
       float glancing = 1.0 - abs(dot(smoothNormal, normalize(vViewPosition)));
       // Cool light of the sky caught in the wet rim.
-      totalEmissiveRadiance += (vec3(0.05, 0.13, 0.17) + hide * 0.35) * pow(glancing, 3.0) * open * (1.0 - isEye) * (1.0 - isOrgan);
-      totalEmissiveRadiance += vec3(0.13, 0.27, 0.36) * vLook.w * pow(glancing, 3.5) * open * (0.6 + 0.8 * mottle) * (1.0 - isEye) * (1.0 - isOrgan) * (1.0 - 0.7 * isFin);
+      totalEmissiveRadiance += (vec3(0.05, 0.13, 0.17) + hide * 0.35) * pow(glancing, 3.0) * open * (1.0 - isEye) * (1.0 - isOrgan) * (1.0 - 0.9 * isFin);
+      totalEmissiveRadiance += vec3(0.13, 0.27, 0.36) * vLook.w * pow(glancing, 3.5) * open * (0.6 + 0.8 * mottle) * (1.0 - isEye) * (1.0 - isOrgan) * (1.0 - 0.95 * isFin);
       totalEmissiveRadiance += hide * (1.0 - glancing) * 0.1 * open;
       // Organs of light: they pulse, and flare up with the temper.
       float pulse = 0.82 + 0.18 * sin(uTime * 2.6 + vRest.z * 1.4 + vBeing.y * 40.0);

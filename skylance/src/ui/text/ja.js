@@ -121,6 +121,7 @@ export default {
     'The Warden. It was built to keep us out.': 'ウォーデンだ。我々を締め出すために造られた。',
 
     'Whole flight down! Show-off.': '編隊まるごと撃墜！見せつけてくれるね。',
+    'Six shoals. Even the fish will talk about you.': '群れを六つか。魚たちの噂になるぞ。',
     'Six flights. They will write reports about you.': '6編隊か。敵の報告書はおまえの話でもちきりだな。',
     'Lasers bounce off! Hold fire, then let go!': 'レーザーが弾かれる！長押しで溜めて、放て！',
     'Three birds, one very green stone!': '緑の一発で3機まとめてだ！',
