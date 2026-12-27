@@ -213,6 +213,9 @@ export function createOcean({ uniforms }, tile) {
     object: mesh,
     /** Hidden stand-in, so both versions are compiled at start-up (geometry attributes are part of a program). */
     sample: new THREE.Mesh(mesh.geometry, materials.lite),
+    dispose() {
+      for (const material of Object.values(materials)) material.dispose();
+    },
     /** @param {'full' | 'lite'} version */
     setDetail(version) {
       mesh.material = materials[version];

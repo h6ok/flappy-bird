@@ -66,10 +66,11 @@ export function createPost(renderer, scene, camera) {
      * Compile the scene's materials for the target they are drawn into. Colour
      * space and tone mapping are part of a program, so compiling for the canvas
      * would build the wrong ones and leave the hitch for the first frame.
+     * @param {THREE.Object3D} [part] something in the scene, if not all of it
      */
-    compile() {
+    compile(part = scene) {
       renderer.setRenderTarget(composer.readBuffer);
-      renderer.compile(scene, camera);
+      renderer.compile(part, camera, scene);
       renderer.setRenderTarget(null);
     },
     setBloom(enabled) {
