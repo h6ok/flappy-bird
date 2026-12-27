@@ -1,4 +1,4 @@
-/** What moves in front of a story picture: birds, dust, sparks, plankton and the beam of a lamp. */
+/** What moves in front of a story picture: birds, dust, sparks, spores, plankton and the beam of a lamp. */
 import { createRng } from '../../core/math.js';
 
 const TAU = Math.PI * 2;
@@ -32,6 +32,11 @@ const KINDS = {
     count: 40,
     make: (rng) => ({ x: 0.5 + (rng() - 0.4) * 0.5, y: rng(), size: 0.0012 + rng() ** 2 * 0.003, speed: 0.03 + rng() * 0.05, phase: rng() * TAU }),
     draw: (ctx, p, t, view) => dot(ctx, p.x + Math.sin(t * 0.7 + p.phase) * 0.02 + t * 0.002 % 0.1, 0.62 - ((p.y + t * p.speed) % 0.62), p, t, view, '255 150 90'),
+  },
+  spores: {
+    count: 64,
+    make: (rng) => ({ x: rng(), y: rng(), size: 0.0012 + rng() ** 3 * 0.005, speed: 0.008 + rng() * 0.014, phase: rng() * TAU }),
+    draw: (ctx, p, t, view) => dot(ctx, p.x + Math.sin(t * 0.35 + p.phase) * 0.03, (p.y + t * p.speed) % 1, p, t, view, '232 226 130'),
   },
   plankton: {
     count: 70,

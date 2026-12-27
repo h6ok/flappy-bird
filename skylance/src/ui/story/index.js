@@ -13,13 +13,11 @@
  * - One lamp was not silenced but went out by itself, forgotten: the second lamp, in the valley.
  * - Creatures are driven, not wicked. None is killed: they are freed of the lights, dissolve into
  *   light if they were only dreamed, and swim, fly or crawl away if they were real.
+ * - The dream answers to fear: whoever is afraid sees more of it. The moths of the valley were small
+ *   before, and Tobi feared them as a child. They kept the lens of the second lamp, wrapped in silk.
+ * - Since stage 3 the crew has that lens, but no clockwork. The dream has gone up with the mist.
  *
  * What is still to be written:
- * 3. valley. Before: inland mist, mushrooms as high as houses; Tobi, who jokes, goes quiet: he grew up
- *    here. The dream answers to fear, so whoever is afraid sees more of it. After: the Velvet Queen
- *    folds her wings over her young and lets them pass. The lamp stands behind her, overgrown, its
- *    clockwork gone, but the lens is whole. Tobi is the one who climbs in and fetches it. The dream
- *    has gone up with the mist, and the sky darkens.
  * 4. canopy. Before: flocks and rays flee upwards, over the clouds; radio fails in the storm, so Mara
  *    hands her desk to the harbour and flies, for the first time since she lost a crew to the
  *    Warden. After: Nimbus carried the storm because it was frightened; once calm it rains itself
@@ -32,8 +30,9 @@
  */
 import coast from './coast.js';
 import reef from './reef.js';
+import valley from './valley.js';
 
-const STORY = { coast, reef };
+const STORY = { coast, reef, valley };
 
 /** @param {'before' | 'after'} when */
 export const scenesOf = (stage, when) => STORY[stage]?.[when] ?? [];

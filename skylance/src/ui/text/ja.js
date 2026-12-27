@@ -25,11 +25,11 @@ export default {
     valley: [
       ['進路', 'キノコの森を抜け、蛾のねぐらを通る。眠る群れは、光を見せると目を覚ます。'],
       ['生き物', '蛾は、溜めきったチャージの光に集まる。サヤは撃つと弾け、地中の虫はエンジン音を追う。'],
-      ['目標', 'ベルベットクイーン。闇に隠れるが、彼女もまた光に弱い。'],
+      ['目標', 'ヴェルヴェット・クイーン。闇に隠れるが、彼女もまた光に弱い。'],
     ],
   },
   story: { label: 'ストーリー', skip: 'スキップ', log: 'ログ', logTitle: 'これまでの会話', close: '閉じる' },
-  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ', valley: '眠る群れをやり過ごし、ベルベットクイーンを静めろ' },
+  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ', valley: '眠る群れをやり過ごし、ヴェルヴェット・クイーンを静めろ' },
   difficulty: { easy: 'イージー', normal: 'ノーマル', hard: 'ハード' },
 
   menu: {
@@ -112,7 +112,7 @@ export default {
     undertow: 'アンダートウ', undertowTitle: '珊瑚礁の大海蛇',
     wrecker: 'レッカー', wreckerTitle: '船の墓場の大ヤドカリ',
     stag: 'オールドスタッグ', stagTitle: '畑に棲む大角の主',
-    velvet: 'ベルベットクイーン', velvetTitle: '眠れる群れの母',
+    velvet: 'ヴェルヴェット・クイーン', velvetTitle: '眠れる群れの母',
     harrow: 'ハロウ', harrowTitle: '重迎撃機',
   },
   speaker: {
@@ -181,7 +181,7 @@ export default {
     'The ring is closing! Stay in the marked gap!': '輪が縮まってくる！ 印のすき間から出ないで！',
     'It is charging! Take the other side!': '突っ込んでくる！ 反対側へ逃げて！',
     'It is tiring. Every hit counts double now.': '弱ってきたな。今なら一発が倍は効くぞ。',
-    'Mushrooms like houses. Tobi, you grew up here?': 'キノコが、家みたいに大きい……。トビ、ここで育ったのよね？',
+    'Mushrooms like houses. Tobi, you grew up here?': 'キノコが、家みたいに大きい……。トビー、ここで育ったのよね？',
     'They were as high as my knee. We picked them.': '昔は膝までしかなかった。かごを持って、よく採りにきたんだ。',
     'Moths love a light, Lancer. Hold your charge, then let go.': '蛾は光に寄ってくる。チャージを溜めて引きつけ、それから放て。',
     'Those pods swell when hit. Charge, or leave them be.': 'あのサヤ、撃つとふくらむわ。チャージで焼くか、そっとしておいて。',
@@ -219,7 +219,7 @@ export default {
     'It is breathing easy. Look, it is swimming away.': '呼吸が落ち着いてる。……見て、泳いでいくわ。',
 
     'Do not count the eyes, Lancer. Just keep flying.': '目の数なんて数えないで、ランサー。とにかく飛び続けて。',
-    'The Velvet Queen. We woke her children, and here she is.': 'ベルベットクイーン……。子どもたちを起こされて、出てきたか。',
+    'The Velvet Queen. We woke her children, and here she is.': 'ヴェルヴェット・クイーン……。子どもたちを起こされて、出てきたか。',
     'The eyes on her wings open in pairs. Shoot what glows.': '翅の目は、二つずつ開くわ。光ったほうを撃って。',
     'Where is she? I can only see eyes. Why only eyes?': 'どこ行った？ 目しか見えない。なんで目だけなんだよ？',
     'She hungers for light like her young. Show her yours.': '子らと同じで、あれも光に飢えている。おまえさんの光を見せてやれ。',
