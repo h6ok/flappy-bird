@@ -85,6 +85,7 @@ limits. Size is not a goal of its own: what counts is what a player sees.
 | Long bodies | `enemies[].spine: [{ x, y, z, radius }]`, relative to the enemy, head first |
 | Creature shots | `enemyShots[].kind = 'spat'` |
 | Creature events | `splat` and `ink` `{ x, y, z, radius }`; `breach` and `dive` `{ id, x, z, radius }`; `coil` `{ id, radius, seconds }`. The camera reacts from radius 5 |
+| Creature voices | `cry { id, enemy, kind, x, y, z }`, `kind` one of `call`, `threat`, `hurt`, `sink`; small creatures send only `sink`. The audio picks the voice by type |
 
 A stage goes public only when it can be played from its briefing to the end.
 Until then it is not in `STAGES` on `main`.
