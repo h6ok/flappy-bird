@@ -6,7 +6,7 @@
  */
 const LINES = {
   undertow: {
-    boss: [['mara', 'There it is. It is... beautiful. Keep moving, Lancers.'], ['quill', 'Undertow. Easy now, old friend. Easy.']],
+    boss: [['mara', 'Something is right below you. Do not stop, Lancers.'], ['quill', 'Undertow. Easy now, old friend. Easy.']],
     phase1: [['mara', 'Its gills are swollen with light. Aim there.']],
     phase2: [['quill', 'It coils when it is afraid. The lights on its flank!'], ['tobi', 'Are we flying through it? We are flying through it!']],
     phase3: [['mara', 'The last light is in its throat. Wait until it opens.'], ['tobi', 'So we wait for the teeth. Lovely. Big fan of the teeth.']],

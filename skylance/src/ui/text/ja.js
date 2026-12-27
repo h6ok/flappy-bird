@@ -150,7 +150,7 @@ export default {
     'It is cooking itself. Every shot counts double now.': '自分の熱で焼けておる。今なら威力は倍だ。',
     "Light's out, big guy! Lancer, you beauty!": '消灯だぜ、デカブツ！ランサー、最高だ！',
 
-    'There it is. It is... beautiful. Keep moving, Lancers.': '来たわ。……なんて、きれい。ランサー各機、動き続けて。',
+    'Something is right below you. Do not stop, Lancers.': '真下に、何かいる。……ランサー各機、止まらないで。',
     'Undertow. Easy now, old friend. Easy.': 'アンダートウ。落ち着け、古い友よ。落ち着くんだ。',
     'Its gills are swollen with light. Aim there.': 'えらが光って腫れてる。狙うのは、そこよ。',
     'It coils when it is afraid. The lights on its flank!': '怯えると、とぐろを巻くんだ。脇腹の光を狙え！',
