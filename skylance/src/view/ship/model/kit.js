@@ -142,6 +142,7 @@ export function createKit() {
     /** `inside` is any point behind the face. Paint may differ per corner. */
     tri(a, b, c, paint, inside, opening = null) {
       const normal = cross(subtract(b, a), subtract(c, a));
+      if (Math.hypot(...normal) < 1e-9) return; // collapsed, as at the tip of a cone
       const flip = dot(normal, subtract(a, inside)) < 0;
       const show = mark !== null && dot(unit(normal), mark.facing) * (flip ? -1 : 1) > 0.5;
       const paints = Array.isArray(paint) ? paint : [paint, paint, paint];
