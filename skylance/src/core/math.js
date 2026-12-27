@@ -35,3 +35,16 @@ export function sphereHitsBox(p, radius, box) {
   const dz = Math.max(0, Math.abs(p.z - box.z) - box.hd);
   return dx * dx + dy * dy + dz * dz < radius * radius;
 }
+
+/** 0 below `a`, 1 above `b`, smooth in between. */
+export function smoothstep(a, b, v) {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Remove the entries `keep` rejects without allocating a new array. */
+export function retain(list, keep) {
+  let n = 0;
+  for (let i = 0; i < list.length; i++) if (keep(list[i])) list[n++] = list[i];
+  list.length = n;
+}

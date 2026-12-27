@@ -1,67 +1,203 @@
-import { WEAPON } from '../config.js';
+import { clamp, damp, lerp, smoothstep } from '../core/math.js';
+import { emit, fireFan, fireShot, say, warn } from './core.js';
+import { HARROW } from './harrow.js';
+import { pathDuration, samplePath } from './paths.js';
+import { WARDEN } from './warden.js';
+
+export { aimAtPlayer } from './core.js';
+
+const sample = { x: 0, y: 0, ahead: 0 };
+
+/** Place an enemy on a named path; its `x`/`y` in the script are offsets in the formation. */
+function followPath(e, state, name = e.path) {
+  const t = Math.max(0, e.t - e.delay);
+  samplePath(name, t, sample);
+  e.x = sample.x * e.side + e.baseX;
+  e.y = Math.max(1.5, sample.y + e.baseY);
+  e.z = state.player.z - sample.ahead;
+  if (t >= pathDuration(name)) e.done = true;
+}
+
+const OVERTAKE_TIME = 3.1;
+const AIM_TIME = 1.1;
+const DASH_WARNING = 0.85;
+
+/** Comes past from behind, turns, lines up and rams the spot where the ship was. */
+function interceptor(e, state, dt) {
+  const { player } = state;
+  if (e.t < OVERTAKE_TIME) {
+    followPath(e, state, 'overtake');
+    e.harmless = e.t < 1.7;
+    e.ahead = player.z - e.z;
+    return;
+  }
+  const t = e.t - OVERTAKE_TIME;
+  if (t < AIM_TIME) {
+    e.x = damp(e.x, player.x + e.baseX * 0.5, 3.5, dt);
+    e.y = damp(e.y, player.y + e.baseY * 0.5, 3.5, dt);
+    e.ahead = damp(e.ahead, 84, 3, dt);
+  } else if (t < AIM_TIME + DASH_WARNING) {
+    if (!e.dash) {
+      e.dash = { x: player.x + e.baseX * 0.5, y: player.y + e.baseY * 0.5 };
+      warn(state, 'dash', { ...e.dash, hw: 2.4, hh: 2.4, ahead: 30, t: DASH_WARNING });
+    }
+    e.telegraph = (t - AIM_TIME) / DASH_WARNING;
+    e.x = damp(e.x, e.dash.x, 8, dt);
+    e.y = damp(e.y, e.dash.y, 8, dt);
+    e.ahead += 9 * dt; // draws back before the leap
+  } else {
+    e.telegraph = 1;
+    e.ahead -= 105 * dt;
+    if (e.ahead < -24) e.done = true;
+  }
+  e.z = player.z - e.ahead;
+}
 
 /**
- * Enemy behaviours. `update` moves the enemy in place; `t` is its age.
- * @typedef {{ hp: number, radius: number, score: number, fireEvery?: number,
- *   update?: (enemy: object, state: object, dt: number) => void }} EnemyType
+ * Enemy behaviours. `update` moves the enemy in place (default: follow its
+ * path); `t` is its age. Before a shot, `telegraph` rises to 1 over the last
+ * `telegraph` seconds. `fire` defaults to one aimed shot.
+ * @typedef {{ hp: number, radius: number, score: number, fireEvery?: number, telegraph?: number, shield?: number,
+ *   update?: (enemy: object, state: object, dt: number) => void,
+ *   fire?: (enemy: object, state: object) => void }} EnemyType
  * @type {Record<string, EnemyType>}
  */
 export const ENEMIES = {
   dart: {
     hp: 1,
-    radius: 1.5,
+    radius: 2.3,
     score: 100,
-    fireEvery: 2.6,
-    update(e, _state, dt) {
+    fireEvery: 2.8,
+    telegraph: 0.35,
+    update(e, state, dt) {
+      if (e.path) {
+        followPath(e, state);
+        return;
+      }
       e.z += 14 * dt;
       e.y = e.baseY + Math.sin(e.t * 2 + e.phase) * 0.8;
     },
   },
   weaver: {
     hp: 2,
-    radius: 1.5,
+    radius: 2,
     score: 200,
-    fireEvery: 2.2,
-    update(e, _state, dt) {
-      e.z += 6 * dt;
-      e.x = e.baseX + Math.sin(e.t * 2.4 + e.phase) * 5;
-      e.y = e.baseY + Math.cos(e.t * 1.7 + e.phase) * 2.5;
+    fireEvery: 2.6,
+    telegraph: 0.4,
+    update(e, state, dt) {
+      if (e.path) followPath(e, state);
+      else {
+        e.z += 6 * dt;
+        e.x = e.baseX;
+        e.y = e.baseY;
+      }
+      e.x += Math.sin(e.t * 2.4 + e.phase) * (e.path ? 3 : 5);
+      e.y = Math.max(1.8, e.y + Math.cos(e.t * 1.7 + e.phase) * 2.2);
     },
   },
-  turret: { hp: 3, radius: 1.8, score: 150, fireEvery: 1.5 },
+  turret: {
+    hp: 3,
+    radius: 2.1,
+    score: 150,
+    fireEvery: 1.7,
+    telegraph: 0.6,
+    fire: (e, state) => fireFan(state, { x: e.x, y: e.y + 1.2, z: e.z + 1.5 }, 2, 2.6, { spread: 1.2 }),
+  },
+  skiff: {
+    hp: 4,
+    radius: 2.4,
+    score: 250,
+    fireEvery: 2.1,
+    telegraph: 0.6,
+    update(e, _state, dt) {
+      e.z -= 14 * dt; // running from the ship, so it stays in view for longer
+      e.x = e.baseX + Math.sin(e.t * 0.9 + e.phase) * 5;
+      e.y = 1.3;
+    },
+    fire: (e, state) => fireFan(state, { x: e.x, y: e.y + 1.4, z: e.z }, 2, 4, { spread: 1 }),
+  },
   gunship: {
     hp: 14,
-    radius: 3,
+    radius: 3.4,
     score: 800,
-    fireEvery: 0.9,
+    fireEvery: 1.9,
+    telegraph: 0.8,
     update(e, state, dt) {
+      if (e.path) {
+        followPath(e, state);
+        return;
+      }
       const holdZ = state.player.z - 55;
       if (e.t < 9 && e.z > holdZ) e.z = holdZ;
       if (e.t >= 9) e.y += 10 * dt;
       e.x = e.baseX + Math.sin(e.t * 0.8) * 4;
     },
+    fire: (e, state) => fireFan(state, { x: e.x, y: e.y - 0.8, z: e.z + 3 }, 3, 4.6, { spread: 0.4 }),
   },
-  warden: {
-    hp: 160,
-    radius: 6,
-    score: 10000,
-    fireEvery: 0.55,
-    update(e, state) {
-      e.z = state.player.z - 62;
-      e.x = Math.sin(e.t * 0.6) * 9;
-      e.y = 9 + Math.sin(e.t * 0.9) * 3;
+  /** Its front shield swallows lasers; a charge shot, mine or bomb breaks it. */
+  aegis: {
+    hp: 4,
+    radius: 2.8,
+    shield: 4,
+    score: 400,
+    fireEvery: 2.8,
+    telegraph: 0.7,
+    fire: (e, state) => fireShot(state, e, { spread: 0.6, heavy: true }),
+  },
+  interceptor: { hp: 3, radius: 2.2, score: 350, update: interceptor, keep: true },
+  /** Crosses far out and seeds the rail with mines. */
+  layer: {
+    hp: 8,
+    radius: 3.2,
+    score: 500,
+    update(e, state, dt) {
+      followPath(e, state);
+      e.dropIn = (e.dropIn ?? 2.5 + e.delay) - dt;
+      e.telegraph = clamp(1 - e.dropIn / 0.4, 0, 1);
+      if (e.dropIn > 0 || Math.abs(e.x) > 17) return;
+      e.dropIn = 0.75;
+      e.drops = (e.drops ?? 0) + 1;
+      launchMine(state, e, { x: clamp(e.x, -13, 13), y: [5, 10, 7.5][e.drops % 3], ahead: state.player.z - e.z - 6 });
     },
   },
+  /** Hangs in the air. Its blast also hurts whatever flies next to it. */
+  mine: {
+    hp: 1,
+    radius: 1.8,
+    score: 50,
+    update(e, state) {
+      const f = e.flight;
+      if (f && e.t < f.time) {
+        const u = smoothstep(0, 1, e.t / f.time);
+        e.x = lerp(f.x0, f.x, u);
+        e.y = lerp(f.y0, f.y, u) + Math.sin(u * Math.PI) * f.arc;
+        e.z = state.player.z - lerp(f.ahead0, f.ahead, u);
+        return;
+      }
+      if (f) {
+        e.baseY = f.y;
+        e.flight = null;
+      }
+      e.y = e.baseY + Math.sin(e.t * 1.8 + e.phase) * 0.35;
+    },
+  },
+  harrow: HARROW,
+  warden: WARDEN,
 };
+
+for (const type of Object.values(ENEMIES)) type.update ??= (e, state) => e.path && followPath(e, state);
 
 export function createEnemy(id, entry, z) {
   const type = ENEMIES[entry.type];
-  return {
+  const enemy = {
     id,
     type: entry.type,
     x: entry.x,
     y: entry.y,
     z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
     baseX: entry.x,
     baseY: entry.y,
     phase: entry.phase ?? 0,
@@ -71,17 +207,61 @@ export function createEnemy(id, entry, z) {
     radius: type.radius,
     fireIn: 0.8 + (entry.phase ?? 0) * 0.4,
     hitFlash: 0,
+    telegraph: 0,
+    shield: type.shield ?? 0,
+    maxShield: type.shield ?? 0,
+    shieldFlash: 0,
+    path: entry.path ?? null,
+    side: entry.side ?? 1,
+    delay: entry.delay ?? 0,
+    group: entry.group ?? null,
+    drop: entry.drop ?? null,
+    keep: Boolean(type.keep || entry.path), // leaves on its own, even from behind the ship
+    done: false,
+    harmless: false,
   };
+  type.create?.(enemy);
+  return enemy;
 }
 
-/** Aimed shot that leads the ship, which keeps moving along the rail. */
-export function aimAtPlayer(from, state) {
-  const { player, speed } = state;
-  const eta = Math.hypot(player.x - from.x, player.y - from.y, player.z - from.z) / (WEAPON.enemyShotSpeed + speed);
-  const dx = player.x - from.x;
-  const dy = player.y - from.y;
-  const dz = player.z - speed * eta - from.z;
-  const length = Math.hypot(dx, dy, dz) || 1;
-  const k = WEAPON.enemyShotSpeed / length;
-  return { vx: dx * k, vy: dy * k, vz: dz * k };
+/** Add an enemy during play, e.g. an escort that a boss calls in. */
+export function spawnEnemy(state, entry, z = state.player.z - 150) {
+  const enemy = createEnemy(state.nextId++, entry, z);
+  if (enemy.parts) toughen(enemy, state.tuning.bossHp);
+  state.enemies.push(enemy);
+  if (entry.type !== 'mine') state.stats.enemiesSpawned += 1;
+  if (entry.group) {
+    const group = (state.groups[entry.group] ??= { total: entry.groupSize, down: 0, reward: entry.reward ?? null });
+    group.total = entry.groupSize;
+  }
+  if (entry.path === 'overtake' || entry.type === 'interceptor') announceRear(state, enemy);
+  return enemy;
+}
+
+/** Scale a machine's parts; its own hp is always their sum. */
+function toughen(e, factor) {
+  e.hp = 0;
+  for (const part of e.parts) {
+    part.maxHp = Math.round(part.maxHp * factor);
+    part.hp = part.maxHp;
+    e.hp += part.hp;
+  }
+  e.maxHp = e.hp;
+}
+
+function announceRear(state, e) {
+  if (e.delay > 0) return;
+  warn(state, 'rear', { x: 11 * e.side + e.baseX, y: 9 + e.baseY, hw: 3, hh: 3, ahead: 0, t: 1.1 });
+  if (e.type === 'interceptor') say(state, 'mara', 'Rammer behind you! Break off its line!', { once: 'rammer' });
+  else say(state, 'mara', 'Contacts on your six, coming past!', { once: 'rear' });
+}
+
+/** Throw a mine from `from` to a place `to.ahead` metres in front of the ship. */
+export function launchMine(state, from, to, time = 0.9, arc = 0) {
+  const mine = spawnEnemy(state, { type: 'mine', x: to.x, y: to.y, phase: (state.nextId % 7) * 0.9 }, from.z);
+  mine.flight = { x0: from.x, y0: from.y, ahead0: state.player.z - from.z, x: to.x, y: to.y, ahead: to.ahead, time, arc };
+  mine.x = from.x;
+  mine.y = from.y;
+  emit(state, 'mineLaunch', { x: from.x, y: from.y, z: from.z });
+  return mine;
 }
