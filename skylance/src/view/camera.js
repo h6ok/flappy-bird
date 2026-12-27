@@ -9,6 +9,8 @@ import { createClock, prefersReducedMotion, smoothstep } from './effects/timing.
 import { RELAUNCH, VICTORY, fallOffset, fallTime, victoryOffset } from './ship/flourish.js';
 
 const BOSS_BEAT = 2.8;
+/** Wing tip from the middle of the craft, with a little air, metres. */
+const HALF_SPAN = 3.3;
 
 /** Smooth noise in -1..1, a different lane per `seed`. */
 const wobble = (t, seed) =>
@@ -50,11 +52,40 @@ export function createCameraRig(camera) {
       const bottom = o.y - o.hh - 1.3;
       if (close <= 0 || inset <= 0 || eye.y > top || eye.y < bottom) continue;
       // Follow the ship over or under a bar, and around anything upright.
-      if (o.hw > o.hh) up = (p.y > o.y ? top - eye.y : Math.max(bottom, 0.8) - eye.y) * close;
+      if (o.hw > o.hh) {
+        up = (p.y > o.y ? top - eye.y : Math.max(bottom, 0.8) - eye.y) * close;
+        // That puts the ship before the aim point, so look past its side.
+        across = (eye.x > p.x ? 1 : -1) * Math.min(3, Math.abs(up));
+      }
       else across = (p.x > o.x ? inset : -inset) * close;
     }
     from.x += across;
     from.y += up;
+  }
+
+  /** Turns the camera until `offset`, a point before the lens, shows at x and y (as tangents). */
+  function aim(x, y) {
+    camera.rotateY(Math.atan(x) - Math.atan(offset.x / -offset.z));
+    camera.rotateX(Math.atan(offset.y / -offset.z) - Math.atan(y));
+  }
+
+  /** Turns the camera just enough to keep the whole craft in the picture. */
+  function frame(p) {
+    offset.set(p.x, p.y, p.z);
+    camera.updateMatrixWorld();
+    camera.worldToLocal(offset);
+    const depth = -offset.z;
+    if (depth < 1) return;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    if (status === 'title') {
+      // The menu fills the left of a wide screen and the bottom of a tall one.
+      const tall = tallness();
+      aim(tan * camera.aspect * lerp(0.17, 0, tall), tan * lerp(-0.1, 0.12, tall));
+      return;
+    }
+    const wide = Math.max(0.6, depth * tan * camera.aspect - HALF_SPAN);
+    const low = depth * tan - HALF_SPAN * 0.95;
+    aim(clamp(offset.x, -wide, wide) / depth, Math.max(offset.y, -low) / depth);
   }
 
   function chase(state, dt, calm) {
@@ -74,7 +105,7 @@ export function createCameraRig(camera) {
     // The lens turns part of the way towards the aim point 45 m out.
     const turn = lerp(0.42, 0.72, tall);
     target.x = damp(target.x, lerp(eye.x, p.x, 0.6) + Math.sin(p.yaw) * 45 * turn, 7 * quick, dt);
-    target.y = damp(target.y, p.y - 0.6 + Math.sin(p.pitch) * 45 * (p.pitch < 0 ? 0.62 : 0.4), 7 * quick, dt);
+    target.y = damp(target.y, p.y - 1 + Math.sin(p.pitch) * 45 * (p.pitch < 0 ? 0.62 : 0.4), 7 * quick, dt);
     target.z = p.z - 45;
     lean = damp(lean, -p.yaw * 0.2 - p.vx * 0.0012, 6 * quick, dt);
     from.copy(eye);
@@ -99,13 +130,17 @@ export function createCameraRig(camera) {
     return fov;
   }
 
-  /** Title: a slow swing between the beam and the rear quarter, facing the sun. */
+  /**
+   * Title: a slow swing around the craft, which turns its front quarter to
+   * the lens, with the coast behind it. `frame` places it right of the menu
+   * and below the logo.
+   */
   function present({ player: p }, time, calm) {
-    const swing = calm ? 2.25 : 2.2 + Math.sin(time * 0.16) * 0.5;
-    const radius = lerp(9.4, 18.5, tallness()) + Math.sin(time * 0.23) * 0.5;
+    const swing = calm ? 2 : 2.1 - Math.cos(time * 0.13) * 0.25;
+    const radius = lerp(9.4, 19.5, tallness()) + Math.sin(time * 0.23) * 0.5;
     const rise = 1.7 + Math.sin(time * 0.19 + 1) * 0.8;
     from.set(p.x + Math.sin(swing) * radius, p.y + rise, p.z - Math.cos(swing) * radius);
-    look.set(p.x, p.y + 1.1, p.z);
+    look.set(p.x, p.y, p.z);
     cut = true;
     lean = 0;
     return 46;
@@ -166,6 +201,7 @@ export function createCameraRig(camera) {
         from.z + (calm ? 0 : recoil),
       );
       camera.lookAt(look);
+      if (status === 'playing' || status === 'title') frame(state.player);
       camera.rotateZ(lean * (calm ? 0.4 : 1) + wobble(t, 3) * shake * 0.055);
       camera.rotateX(wobble(t, 4) * shake * 0.022);
       camera.rotateY(wobble(t, 5) * shake * 0.022);

@@ -1,0 +1,145 @@
+/**
+ * Render turntables of the SKYLANCE models to PNG for design review.
+ * Usage: node scripts/skylance-models.js <outDir> [--size=1280x800]
+ *          [--only=lancer,…] [--views=rear,top,…] [--dark]
+ *
+ * To add a subject, give it a module, a function that returns an Object3D from
+ * that module, and optionally its own views. Subjects whose module does not
+ * exist in the checkout are skipped.
+ */
+import { existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+import { serveStatic } from '../e2e/static-server.js';
+
+/** Camera direction in degrees: 0 looks at the tail (-Z is forward), 90 at the right side. */
+const VIEWS = {
+  rear: { azimuth: 0, elevation: 14 },
+  rearRight: { azimuth: 35, elevation: 20 },
+  side: { azimuth: 90, elevation: 4 },
+  frontRight: { azimuth: 142, elevation: 18 },
+  front: { azimuth: 180, elevation: 8 },
+  top: { azimuth: 0.01, elevation: 89, zoom: 0.72 },
+  below: { azimuth: 30, elevation: -28 },
+};
+
+const lancer = (pose) => `(m) => { const s = m.createModel(); s.setPose(${JSON.stringify(pose)}); s.setLook({}, 0, 0); return s.root; }`;
+
+const SUBJECTS = {
+  lancer: {
+    module: 'src/view/ship/model.js',
+    build: lancer({}),
+    views: {
+      ...VIEWS,
+      // Close-ups: `at` moves the point looked at, `zoom` narrows the frame.
+      tail: { azimuth: 12, elevation: 16, zoom: 1.7, at: [0, 0, 1.6] },
+      nozzle: { azimuth: -14, elevation: 6, zoom: 4, at: [0.7, 0, 2] },
+      hinge: { azimuth: 40, elevation: 42, zoom: 2.6, at: [1.4, 0.3, 0.4] },
+      cockpit: { azimuth: 128, elevation: 28, zoom: 2.8, at: [0, 0.45, -0.6] },
+      intake: { azimuth: 158, elevation: 6, zoom: 2.8, at: [0.8, 0, -0.6] },
+    },
+  },
+  lancerBoost: { module: 'src/view/ship/model.js', build: lancer({ fold: -1.12, nozzle: 1 }), views: { rearRight: VIEWS.rearRight, top: VIEWS.top } },
+  lancerBrake: { module: 'src/view/ship/model.js', build: lancer({ fold: 0.16, lift: 0.12, flaps: [0.75, 0.75] }), views: { rear: VIEWS.rear } },
+};
+
+const [out = 'test-results/skylance-models', ...flags] = process.argv.slice(2);
+const flag = (name) => flags.find((f) => f.startsWith(`--${name}=`))?.split('=')[1];
+const [width, height] = (flag('size') ?? '1280x800').split('x').map(Number);
+const only = flag('only')?.split(',');
+const views = flag('views')?.split(',');
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+/** Runs in the page: a studio with a soft sky, a key light and one subject. */
+async function openStudio({ width, height, dark, module, build }) {
+  const THREE = await import('three');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(width, height);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  document.body.replaceChildren(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(dark ? 0x10151f : 0x8fa3b8);
+  const sky = new THREE.Scene();
+  const ball = new THREE.SphereGeometry(50, 32, 24);
+  const tint = new Float32Array(ball.attributes.position.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < tint.length / 3; i++) {
+    const up = ball.attributes.position.getY(i) / 50;
+    if (up > 0) c.setRGB(0.95, 0.95, 0.92).lerp(new THREE.Color(0.25, 0.45, 0.85), Math.min(1, up * 1.4));
+    else c.setRGB(0.3, 0.42, 0.48).lerp(new THREE.Color(0.03, 0.09, 0.14), Math.min(1, -up * 2.5));
+    c.toArray(tint, i * 3);
+  }
+  ball.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+  sky.add(new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.6, 4), side: THREE.DoubleSide }));
+  panel.position.set(-20, 26, -14);
+  panel.lookAt(0, 0, 0);
+  sky.add(panel);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(sky, 0.02).texture;
+
+  const source = await import(module);
+  const started = performance.now();
+  const object = (0, eval)(build)(source); // `build` comes from the table above
+  const built = performance.now() - started;
+  object.traverse((mesh) => {
+    if (mesh.isMesh && !mesh.material.transparent) mesh.castShadow = mesh.receiveShadow = true;
+  });
+  scene.add(object);
+  const box = new THREE.Box3().setFromObject(object);
+  const radius = box.getSize(new THREE.Vector3()).length() / 2;
+  const centre = box.getCenter(new THREE.Vector3());
+
+  const key = new THREE.DirectionalLight(0xfff0d8, 3);
+  key.position.copy(centre).add(new THREE.Vector3(-0.8, 1.3, 0.5).multiplyScalar(radius * 2));
+  key.target.position.copy(centre);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 6 });
+  scene.add(key, key.target);
+
+  const camera = new THREE.PerspectiveCamera(28, width / height, 0.05, 500);
+  window.studio = ({ azimuth, elevation, zoom = 1, at }) => {
+    const [a, e] = [azimuth, elevation].map(THREE.MathUtils.degToRad);
+    const target = at ? new THREE.Vector3(...at) : centre;
+    const distance = (radius * 0.58) / Math.tan(THREE.MathUtils.degToRad(14)) / zoom;
+    camera.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(distance).add(target);
+    camera.lookAt(target);
+    renderer.render(scene, camera);
+  };
+  window.studio({ azimuth: 0, elevation: 0 });
+  let triangles = 0;
+  object.traverse((mesh) => {
+    if (mesh.isMesh) triangles += (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3;
+  });
+  return { triangles, built: Math.round(built) };
+}
+
+mkdirSync(out, { recursive: true });
+const site = await serveStatic(root, '/');
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width, height } });
+page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
+page.on('console', (message) => message.type() === 'error' && console.error('CONSOLE', message.text()));
+// The game's page provides the import map; its scripts and styles stay out.
+await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+
+for (const [name, subject] of Object.entries(SUBJECTS)) {
+  if ((only && !only.includes(name)) || !existsSync(join(root, 'skylance', subject.module))) continue;
+  await page.goto(`${site.url}skylance/index.html`);
+  const stats = await page.evaluate(openStudio, {
+    width, height, dark: flags.includes('--dark'), module: `${site.url}skylance/${subject.module}`, build: subject.build,
+  });
+  console.log(`${name}: ${stats.triangles} triangles, built in ${stats.built} ms`);
+  for (const [view, camera] of Object.entries(subject.views ?? VIEWS)) {
+    if (views && !views.includes(view)) continue;
+    await page.evaluate((options) => window.studio(options), camera);
+    await page.screenshot({ path: join(out, `${name}-${view}.png`) });
+  }
+}
+await browser.close();
+site.close();

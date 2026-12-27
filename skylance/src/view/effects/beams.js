@@ -12,7 +12,11 @@ export const BEAM = { GLOW: 0, BOLT: 1, HOSTILE: 2, FLAME: 3, CHARGE: 4 };
 
 const STRIDE = 14;
 
+/** The shader only uses whole angular frequencies, so every wave repeats after 2 pi seconds. */
+const PERIOD = Math.PI * 2;
+
 const vertexShader = /* glsl */ `
+  #define NEAR 0.4
   attribute vec4 aFrom;  // xyz, radius
   attribute vec4 aTo;    // xyz, radius
   attribute vec4 aColor; // rgb, strength
@@ -24,20 +28,32 @@ const vertexShader = /* glsl */ `
   varying vec2 vStyle;
 
   void main() {
-    vec4 a = projectionMatrix * viewMatrix * vec4(aFrom.xyz, 1.0);
-    vec4 b = projectionMatrix * viewMatrix * vec4(aTo.xyz, 1.0);
+    vec4 from = aFrom;
+    vec4 to = aTo;
+    vec4 a = projectionMatrix * viewMatrix * vec4(from.xyz, 1.0);
+    vec4 b = projectionMatrix * viewMatrix * vec4(to.xyz, 1.0);
     vColor = aColor;
     vStyle = aStyle;
     vPoint = vec2(0.0);
     vSegment = vec4(0.0);
     vRadii = vec2(1.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    if (a.w < 0.4 || b.w < 0.4) return;
+    if (a.w < NEAR && b.w < NEAR) return;
+    // Clip the end that is behind the lens, so passing shots slide out of view.
+    if (a.w < NEAR) {
+      float t = (NEAR - a.w) / (b.w - a.w);
+      a = mix(a, b, t);
+      from = mix(from, to, t);
+    } else if (b.w < NEAR) {
+      float t = (NEAR - b.w) / (a.w - b.w);
+      b = mix(b, a, t);
+      to = mix(to, from, t);
+    }
     vec2 stretch = vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.0);
     vec2 pa = a.xy / a.w * stretch;
     vec2 pb = b.xy / b.w * stretch;
-    float ra = aFrom.w * projectionMatrix[1][1] / a.w;
-    float rb = aTo.w * projectionMatrix[1][1] / b.w;
+    float ra = from.w * projectionMatrix[1][1] / a.w;
+    float rb = to.w * projectionMatrix[1][1] / b.w;
     if (aStyle.x == 2.0) { ra = max(ra, 0.03); rb = max(rb, 0.01); } // hostile fire never gets too small to see
     if (aStyle.x == 1.0) { ra = max(ra, 0.012); rb = max(rb, 0.012); }
     vec2 along = pb - pa;
@@ -160,7 +176,7 @@ export function createBeams(scene) {
       this.add(BEAM.GLOW, x, y, z, radius, x, y, z, radius, color, strength);
     },
     flush(time) {
-      material.uniforms.uTime.value = time % 100;
+      material.uniforms.uTime.value = time % PERIOD;
       geometry.instanceCount = count;
       if (count > 0) {
         buffer.addUpdateRange(0, count * STRIDE);

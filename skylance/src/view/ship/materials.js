@@ -1,42 +1,6 @@
-/** Hull paint with panel lines, damage flash, shimmer and materialise effects. */
+/** Surface of the craft: worn, panelled paint with decals, lamps and the in-flight effects. */
 import * as THREE from 'three';
-import { createRng } from '../../core/math.js';
-
-/** Panel seams, rivets and wear, drawn once and multiplied over the paint. */
-function createPanelTexture() {
-  const size = 1024;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d');
-  const rng = createRng(21);
-  c.fillStyle = '#fff';
-  c.fillRect(0, 0, size, size);
-  // Slightly different tone per panel, then its seam.
-  const panel = (x, y, w, h) => {
-    const tone = 255 - Math.floor(rng() * 26);
-    c.fillStyle = `rgb(${tone},${tone},${tone})`;
-    c.fillRect(x, y, w, h);
-    c.strokeStyle = 'rgba(38,48,66,0.62)';
-    c.lineWidth = 2.5;
-    c.strokeRect(x, y, w, h);
-    c.fillStyle = 'rgba(38,48,66,0.5)';
-    if (w > 26 && h > 26) for (const [i, j] of [[6, 6], [w - 8, 6], [6, h - 8], [w - 8, h - 8]]) c.fillRect(x + i, y + j, 2.5, 2.5);
-  };
-  for (let y = 0; y < size;) {
-    const h = 30 + rng() * 46;
-    for (let x = 0; x < size / 2;) {
-      const w = 26 + rng() * 60;
-      panel(x, y, w, h);
-      panel(size - x - w, y, w, h);
-      x += w;
-    }
-    y += h;
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
+import { DECAL_COLUMNS, DECAL_ROWS, createDecalTexture, createPanelTextures } from './model/textures.js';
 
 /** Caps mirror-like glints of the sun: one such pixel would bloom over the whole screen. */
 export function limitGlints(shader) {
@@ -44,46 +8,118 @@ export function limitGlints(shader) {
     .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(5.0));\n#include <opaque_fragment>');
 }
 
+/** Insert GLSL after a three.js shader chunk. */
+const after = (source, chunk, code) => source.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
+
+/** Reads the vertex attributes written by `model/kit.js`. */
 export function createHullMaterial() {
+  const { detail, normal } = createPanelTextures();
   const uniforms = {
     uShipZ: { value: 0 },
     uTime: { value: 0 },
     uShimmer: { value: 0 },
     uFlash: { value: 0 },
     uReveal: { value: 1 },
-    uRim: { value: new THREE.Color(0.45, 0.72, 1) },
+    uPower: { value: 1 },
+    uNozzle: { value: 0 },
+    uDetail: { value: detail },
+    uDecals: { value: createDecalTexture() },
   };
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: createPanelTexture(),
-    metalness: 0.3,
-    roughness: 0.36,
+    normalMap: normal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    metalness: 1,
+    roughness: 1,
   });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     limitGlints(shader);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uShipZ;\nvarying float vAlong;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvAlong = (modelMatrix * vec4(transformed, 1.0)).z - uShipZ;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform float uTime;
-        uniform float uShimmer;
-        uniform float uFlash;
-        uniform float uReveal;
-        uniform vec3 uRim;
-        varying float vAlong;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        // Respawning: the hull knits together from the nose backwards.
-        float seam = mix(-5.0, 5.0, uReveal) - vAlong;
-        if (seam < 0.0) discard;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float glancing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.5);
-        totalEmissiveRadiance += uRim * glancing * 0.16;
-        float sweep = pow(0.5 + 0.5 * sin(vAlong * 1.7 - uTime * 9.0), 8.0);
-        totalEmissiveRadiance += vec3(0.03, 0.9, 1.8) * uShimmer * (glancing * 0.8 + sweep * 0.9 + 0.04);
-        totalEmissiveRadiance += vec3(1.5, 0.12, 0.04) * uFlash;
-        if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);
+    let vertex = after(shader.vertexShader, 'common', /* glsl */ `
+      attribute vec4 surface;
+      attribute vec4 decal;
+      attribute float flare;
+      uniform float uShipZ;
+      uniform float uNozzle;
+      varying vec4 vSurface;
+      varying vec4 vDecal;
+      varying float vAlong;`);
+    vertex = after(vertex, 'begin_vertex', /* glsl */ `
+      // The nozzle petals breathe with the throttle.
+      transformed.xy += normalize(position.xy - vec2(sign(position.x) * 0.8, 0.02) + 1e-5) * flare * uNozzle;`);
+    shader.vertexShader = after(vertex, 'project_vertex', /* glsl */ `
+      vAlong = (modelMatrix * vec4(transformed, 1.0)).z - uShipZ;
+      vSurface = surface;
+      vDecal = decal;`);
+
+    let fragment = after(shader.fragmentShader, 'common', /* glsl */ `
+      uniform sampler2D uDetail;
+      uniform sampler2D uDecals;
+      uniform float uTime;
+      uniform float uShimmer;
+      uniform float uFlash;
+      uniform float uReveal;
+      uniform float uPower;
+      varying vec4 vSurface;
+      varying vec4 vDecal;
+      varying float vAlong;`);
+    fragment = after(fragment, 'color_fragment', /* glsl */ `
+      vec3 skin = texture2D(uDetail, vNormalMapUv).rgb;
+      vec3 broad = texture2D(uDetail, vNormalMapUv * 0.37 + 0.21).rgb;
+      float show = vDecal.w;
+      float occlusion = vSurface.z;
+      diffuseColor.rgb *= mix(1.0, mix(0.84, 1.08, skin.r), show);
+      vec2 stamp = clamp(vDecal.xy, 0.004, 0.996);
+      vec2 cell = vec2(mod(vDecal.z + 0.5, ${DECAL_COLUMNS}.0) - 0.5, floor((vDecal.z + 0.5) / ${DECAL_COLUMNS}.0));
+      vec4 ink = texture2D(uDecals, (floor(cell + 0.5) + stamp) / vec2(${DECAL_COLUMNS}.0, ${DECAL_ROWS}.0));
+      vec2 within = step(abs(vDecal.xy - 0.5), vec2(0.5));
+      // Respawning: the hull knits together from the nose backwards.
+      float seam = mix(-5.0, 5.0, uReveal) - vAlong;
+      if (seam < 0.0) discard;
+      ink.a *= step(-0.5, vDecal.z) * within.x * within.y * (0.75 + 0.35 * broad.b);
+      diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb, clamp(ink.a, 0.0, 1.0));
+      // Seams collect dirt; dirt also gathers in sheltered corners and streaks aft.
+      diffuseColor.rgb *= 1.0 - 0.5 * skin.g * show;
+      float grime = smoothstep(0.75, 0.2, occlusion) * (0.35 + 0.65 * broad.b);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.4, 0.4), grime * 0.75);
+      // Paint chips along the edges down to bare metal.
+      float chip = smoothstep(0.62, 0.7, vSurface.w * 0.62 + (skin.b - 0.5) * 0.9 + (broad.b - 0.5) * 0.5) * step(vSurface.x, 1.0) * step(0.01, show);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.53, 0.58), chip * 0.85);`);
+    fragment = after(fragment, 'roughnessmap_fragment', /* glsl */ `
+      roughnessFactor = clamp(vSurface.x + (skin.b - 0.5) * 0.3 * show + skin.g * 0.25 * show + grime * 0.2, 0.16, 0.95);
+      roughnessFactor = mix(roughnessFactor, 0.38, chip);`);
+    fragment = after(fragment, 'metalnessmap_fragment', /* glsl */ `
+      metalnessFactor = mix(vSurface.y * step(vSurface.x, 1.0), 0.85, chip);`);
+    fragment = after(fragment, 'emissivemap_fragment', /* glsl */ `
+      float lamp = max(0.0, vSurface.x - 1.0) * 10.0;
+      totalEmissiveRadiance += vColor.rgb * lamp * mix(1.0, uPower, vSurface.y);
+      float glancing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.5);
+      totalEmissiveRadiance += vec3(0.45, 0.72, 1.0) * glancing * 0.1 * occlusion;
+      float sweep = pow(0.5 + 0.5 * sin(vAlong * 1.7 - uTime * 9.0), 8.0);
+      totalEmissiveRadiance += vec3(0.03, 0.9, 1.8) * uShimmer * (glancing * 0.8 + sweep * 0.9 + 0.04);
+      totalEmissiveRadiance += vec3(1.5, 0.12, 0.04) * uFlash;
+      if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);
+    shader.fragmentShader = after(fragment, 'aomap_fragment', /* glsl */ `
+      float ambient = mix(0.22, 1.0, occlusion);
+      reflectedLight.indirectDiffuse *= ambient;
+      reflectedLight.indirectSpecular *= ambient * ambient;
+      reflectedLight.directDiffuse *= mix(0.6, 1.0, occlusion);
+      // The sun must not set whole panels ablaze.
+      reflectedLight.directSpecular = min(reflectedLight.directSpecular * mix(0.4, 1.0, occlusion), vec3(0.32));`);
   };
   return { material, uniforms };
+}
+
+export function createGlassMaterial() {
+  const glass = new THREE.MeshStandardMaterial({
+    color: 0x3d78b0, metalness: 0.92, roughness: 0.08, transparent: true, depthWrite: false,
+  });
+  glass.onBeforeCompile = (shader) => {
+    limitGlints(shader);
+    // Clear to look into, mirror-like at a glancing angle.
+    shader.fragmentShader = shader.fragmentShader.replace('outgoingLight = min', /* glsl */ `
+      diffuseColor.a = mix(0.3, 0.95, pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.2));
+      outgoingLight = min`);
+  };
+  return glass;
 }

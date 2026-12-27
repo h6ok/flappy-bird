@@ -36,7 +36,7 @@ function createSpring(stiffness, damping) {
 
 export function createShip(scene) {
   const { particles, beams } = sharedPools(scene);
-  const { root, anchors, parts, setLook } = createModel();
+  const { root, anchors, wings, setPose, setLook } = createModel();
   const ship = new THREE.Group();
   ship.add(root);
   scene.add(ship);
@@ -49,6 +49,7 @@ export function createShip(scene) {
   const yaw = createSpring(170, 18);
   const sweep = createSpring(90, 13);
   const flex = createSpring(210, 11);
+  const stance = { fold: 0, lift: 0, flaps: [0, 0], nozzle: 0 };
   const look = { reveal: 1, shimmer: 0, flash: 0, power: 1 };
   const offset = new THREE.Vector3();
   const tips = [new THREE.Vector3(), new THREE.Vector3()];
@@ -77,23 +78,23 @@ export function createShip(scene) {
   function drawEngines(time, scale) {
     const flicker = 0.92 + 0.08 * Math.sin(time * 71) * Math.sin(time * 43);
     const length = (0.9 + throttle * 0.9 + boost * 3.4 - brake * 0.9) * flicker;
-    const width = 0.36 + boost * 0.12 - brake * 0.08;
+    const width = 0.27 + boost * 0.18 - brake * 0.08;
     const colour = boost > 0.5 ? BOOST_FLAME : FLAME;
     for (const side of SIDES) {
       const { x, y, z } = locate(anchors.engine, side);
       beams.add(BEAM.FLAME, x, y, z, width, x + back.x * length, y + back.y * length, z + back.z * length, width * 0.12, colour, scale * (0.9 + boost * 0.35), side * 0.37);
-      beams.glow(x, y, z + 0.05, 0.8 + boost * 0.45, colour, scale * (0.26 + boost * 0.2) * flicker);
+      beams.glow(x, y, z + 0.05, 0.6 + boost * 0.6, colour, scale * (0.14 + boost * 0.3) * flicker);
     }
   }
 
-  function drawNavigationLights(time, scale) {
+  function drawNavigationLights(time, scale, size) {
     // Double strobe once a second over a steady lamp.
     const beat = time % 1.1;
     const strobe = beat < 0.05 || (beat > 0.14 && beat < 0.19) ? 1.1 : 0;
     for (let i = 0; i < 2; i++) {
       const { x, y, z } = tips[i];
-      beams.glow(x, y, z, 0.24, NAV[i], 0.75 * scale);
-      beams.glow(x, y, z, 0.55, NAV[i], strobe * scale);
+      beams.glow(x, y, z, 0.11 * size, NAV[i], 0.42 * scale);
+      beams.glow(x, y, z, 0.26 * size, NAV[i], strobe * 0.7 * scale);
     }
   }
 
@@ -161,7 +162,7 @@ export function createShip(scene) {
   function pose(state, dt, time) {
     const p = state.player;
     // Hover: a slow drift that never quite repeats, calmer at speed.
-    const drift = (state.status === 'title' ? 1.6 : 1) * (1 - boost * 0.6) * (prefersReducedMotion() ? 0.4 : 1);
+    const drift = (state.status === 'title' ? 1.4 : 1) * (1 - boost * 0.6) * (prefersReducedMotion() ? 0.4 : 1);
     const hoverY = (Math.sin(time * 1.7) * 0.1 + Math.sin(time * 2.9 + 1) * 0.04) * drift;
     const hoverRoll = (Math.sin(time * 1.15) * 0.035 + Math.sin(time * 2.3) * 0.014) * drift;
 
@@ -173,9 +174,12 @@ export function createShip(scene) {
       bank.velocity -= Math.sign(roll) * 3.4;
       roll = 0;
     }
-    const yawNow = yaw.update(p.yaw * 0.85, dt);
-    const pitchNow = pitch.update(p.pitch * 0.9 + p.vy * 0.007, dt);
-    const bankNow = bank.update(-p.yaw * 1.75 - p.vx * 0.006, dt);
+    // On the title it banks towards the camera, which then sees its face
+    // while the coast ahead, in the better light, stays in the background.
+    const posing = state.status === 'title';
+    const yawNow = yaw.update(posing ? 1.1 : p.yaw * 0.85, dt);
+    const pitchNow = pitch.update(posing ? 0.05 : p.pitch * 0.9 + p.vy * 0.007, dt);
+    const bankNow = bank.update(posing ? -0.3 : -p.yaw * 1.75 - p.vx * 0.006, dt);
     ship.position.set(p.x, p.y + hoverY, p.z);
     ship.rotation.set(pitchNow - boost * 0.03 + brake * 0.12, -yawNow, bankNow + hoverRoll - roll, 'YXZ');
 
@@ -191,13 +195,13 @@ export function createShip(scene) {
     } else if (downFor < RELAUNCH.arrive) ship.position.add(relaunchOffset(downFor, offset));
 
     // Wings: swept forward to cruise, folded back to boost, opened to brake.
-    const fold = sweep.update(boost * -1.12 + brake * 0.16, dt);
+    stance.fold = sweep.update(boost * -1.12 + brake * 0.16, dt);
     const lift = flex.update(clamp(p.vy * 0.012 + Math.abs(p.yaw) * 0.12, -0.2, 0.25), dt) + Math.sin(time * 9) * 0.006;
-    SIDES.forEach((side, i) => {
-      parts.wings[i].rotation.set(0, side * fold, side * (lift * 0.8 + brake * 0.12 - boost * 0.06));
-      // Ailerons oppose each other in a turn; both drop to brake.
-      parts.flaps[i].rotation.x = clamp(p.yaw * side * 1.5 - p.pitch * 1.1 + brake * 0.75, -0.8, 0.9);
-    });
+    stance.lift = lift * 0.8 + brake * 0.12 - boost * 0.06;
+    // Ailerons oppose each other in a turn; both drop to brake.
+    for (let i = 0; i < 2; i++) stance.flaps[i] = clamp(p.yaw * SIDES[i] * 1.5 - p.pitch * 1.1 + brake * 0.75, -0.8, 0.9);
+    stance.nozzle = clamp(0.15 + boost - brake * 0.4, 0, 1);
+    setPose(stance);
   }
 
   function updateTrails(state, dt, broken) {
@@ -251,7 +255,7 @@ export function createShip(scene) {
       ship.updateMatrixWorld(true);
       SIDES.forEach((side, i) => {
         const [x, y, z] = anchors.wingTipTail;
-        parts.wings[i].localToWorld(tips[i].set(x * side, y, z));
+        wings[i].localToWorld(tips[i].set(x * side, y, z));
       });
       updateTrails(state, dt, !ship.visible || arriving);
       if (!ship.visible) return;
@@ -259,7 +263,7 @@ export function createShip(scene) {
       back.set(0, 0, 1).transformDirection(root.matrixWorld);
       const scale = falling ? 0.25 : 1;
       drawEngines(time, scale);
-      drawNavigationLights(time, scale);
+      drawNavigationLights(time, scale, state.status === 'title' ? 0.55 : 1);
       if (playing) {
         drawCharge(p, state.speed, dt, time);
         drawMuzzleFlash();
