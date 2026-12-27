@@ -254,10 +254,10 @@ test.describe('SKYLANCE interface', () => {
           }
           if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
           run(0.05, { x: dx, y: dy });
-          // A stand-in as large as the craft on the screen: 6.6 m across the wings, upright by the fins.
+          // A stand-in as large as the craft on the screen: 3.3 m to each wing tip, and in a bank they reach almost as far up and down.
           const { x: px, y: py, z } = state.player;
           const [left, right] = [project({ x: px - 3.3, y: py, z }), project({ x: px + 3.3, y: py, z })];
-          const [top, bottom] = [project({ x: px, y: py + 1, z }), project({ x: px, y: py - 1.4, z })];
+          const [top, bottom] = [project({ x: px, y: py + 3.1, z }), project({ x: px, y: py - 3.1, z })];
           document.querySelector('.craft-box')?.remove();
           const box = Object.assign(document.createElement('div'), { className: 'craft-box' });
           box.style.cssText = `position:absolute;left:${left.x}px;top:${top.y}px;width:${right.x - left.x}px;height:${bottom.y - top.y}px`;
