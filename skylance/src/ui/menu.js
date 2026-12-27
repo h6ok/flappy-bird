@@ -75,7 +75,7 @@ const SCREENS = {
       <dl class="controls scroll"></dl>${button('back', 'menu.back', 'primary')}</section>
     <p class="prompt"></p>`,
   results: (state, { rank, record, rows, best, next }) => `
-    <section class="panel results ${state.status}" role="dialog" aria-labelledby="menu-title">
+    <section class="panel results ${state.status}" data-rank="${rank}" role="dialog" aria-labelledby="menu-title">
       <header><p class="label">${t(`stage.${state.stage.id}`)} · ${OPTIONS.difficulty.name(state.difficulty)}</p>${heading(`results.${state.status}`)}</header>
       <dl class="tally">${rows.map(({ key }) => `<div class="row"><dt data-t="results.${key}"></dt><dd></dd></div>`).join('')}</dl>
       <div class="total row"><p class="label" data-t="results.score"></p><p class="score">0</p><p class="record">${record ? '<b data-t="results.record"></b>' : t('results.best', { score: number(best) })}</p></div>
