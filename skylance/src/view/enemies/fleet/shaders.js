@@ -125,7 +125,7 @@ export function createFleetMaterials(poses) {
     shader.fragmentShader = fragment.replace('#include <fog_fragment>', /* glsl */ `
       vec3 unhazed = gl_FragColor.rgb;
       #include <fog_fragment>
-      gl_FragColor.rgb = mix(unhazed, gl_FragColor.rgb, 0.32);`);
+      gl_FragColor.rgb = mix(unhazed, gl_FragColor.rgb, 0.16);`);
   };
   const depth = new THREE.MeshDepthMaterial();
   depth.onBeforeCompile = (shader) => { shader.vertexShader = posed(shader.vertexShader, uniforms, shader); };
