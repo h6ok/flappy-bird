@@ -48,8 +48,9 @@ export default {
   /** What the next rank would have taken. */
   next: {
     top: 'Top rank', lost: 'Complete the mission for a better rank',
-    hits: 'Hits +{value} for rank {rank}', accuracy: 'Accuracy of {value}% for rank {rank}', chain: 'A chain of {value} for rank {rank}',
-    formations: 'Formations +{value} for rank {rank}', damage: 'Damage of {value} or less for rank {rank}', most: 'Most to gain: {figure}',
+    one: '{a} for rank {rank}', two: '{a} and {b} for rank {rank}', goal: 'Next goal: {a}',
+    hits: 'Hits +{value}', accuracy: '{value}% accuracy', chain: '×{value} chain',
+    formations: 'Formations +{value}', damage: '{value} damage or less', lives: '{value} lancers left',
   },
 
   hud: {
