@@ -14,6 +14,13 @@ Canvas Flappy Bird clone with unit tests, CI, and GitHub Pages demo.
 Click / tap / Space / ↑ to flap. After game over, the same input restarts
 (ignored for the first 0.35 s). Holding a key does not repeat the flap.
 
+## SKYLANCE
+
+An original 3D rail shooter, in [`skylance/`](skylance/ARCHITECTURE.md).
+Demo: https://h6ok.github.io/flappy-bird/skylance/ (local: `npm run dev`, then
+open `/skylance/`). Arrows / WASD steer, Space fires (hold to lock on), Shift
+boosts, Ctrl brakes, Q and E roll, B drops a bomb, P pauses.
+
 ## Scripts
 
 | Command        | Purpose              |

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1626" />
+    <title>SKYLANCE</title>
+    <!-- Relative, build-free paths: the page also works when Pages serves the source. -->
+    <link rel="stylesheet" href="./src/ui/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js",
+          "three/addons/": "./vendor/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main id="game" data-status="title">
+      <canvas id="view" role="img" aria-label="SKYLANCE, a rail shooter"></canvas>
+      <div id="hud"></div>
+      <div id="menu"></div>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
