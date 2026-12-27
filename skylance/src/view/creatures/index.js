@@ -62,6 +62,10 @@ export function createCreatureViews(scene) {
 
   function viewOf({ id, type }) {
     let view = views.get(id);
+    if (view && view.type !== type) { // a new game counts its ids from the start again
+      release(view);
+      view = null;
+    }
     if (!view) {
       const body = spare[type]?.pop() ?? createBody(loaded[CREATURES[type].files[0]]);
       body.gone = 0;
