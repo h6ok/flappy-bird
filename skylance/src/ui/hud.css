@@ -1,5 +1,7 @@
 #hud { text-shadow: 0 0 0.2em rgb(4 24 44 / 0.85), 0 1px 2px rgb(4 24 44 / 0.8); font-variant-numeric: tabular-nums; transition: opacity 0.35s; }
-#game:not([data-status="playing"], [data-status="paused"]) #hud { opacity: 0; visibility: hidden; }
+#game:not([data-status="playing"], [data-status="paused"], .ending) #hud { opacity: 0; visibility: hidden; }
+/* While the ending plays only the numbers and the radio stay. */
+#game.ending #hud :is(.aim, .hud-pause, .hints, .vignette, .hud-centre) { visibility: hidden; }
 #game[data-status="paused"] #hud .hints, #game[data-status="paused"] .hud-pause, #game[data-status="paused"] .banner { visibility: hidden; }
 #hud .label { color: #d7eef8; }
 
@@ -159,7 +161,8 @@
 .stripes:last-child::before { animation-direction: reverse; }
 @keyframes march { to { transform: translateX(3.233rem); } }
 
-.hints { position: absolute; left: 50%; bottom: calc(var(--edge-bottom) + 6.6rem); width: max-content; max-width: 94vw; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
+.hints { position: absolute; left: 50%; top: calc(var(--edge-top) + 3.7rem); width: max-content; max-width: 66vw; text-wrap: balance; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
+.hints span { display: inline-block; margin: 0 0.3rem; white-space: nowrap; }
 .hints.on { opacity: 1; }
 
 /* Touch controls */
@@ -192,7 +195,6 @@
 #game[data-device="touch"] .radio.on { transform: translateX(-50%); }
 #game[data-device="touch"] .radio-face { width: 4.4rem; height: 4.4rem; }
 #game[data-device="touch"] .radio-text { font-size: 0.95rem; }
-#game[data-device="touch"] .hints { bottom: calc(var(--edge-bottom) + 5.4rem); max-width: 60vw; }
 
 @media (max-aspect-ratio: 4/5) {
   .hud-centre { top: calc(var(--edge-top) + 11.8rem); width: calc(100vw - 2 * var(--edge)); }
@@ -201,11 +203,14 @@
   .banner { top: 34%; }
   .radio, #game[data-device="touch"] .radio { top: calc(var(--edge-top) + 15rem); bottom: auto; left: var(--edge); right: var(--edge); width: auto; max-width: none; transform: translateY(-0.6rem); }
   .radio.on, #game[data-device="touch"] .radio.on { transform: none; }
-  .hints { max-width: 90vw; bottom: 12rem; }
-  #game[data-device="touch"] .hints { bottom: calc(var(--edge-bottom) + 225px); max-width: 92vw; }
+  .hints { max-width: 92vw; top: auto; bottom: 12rem; }
+  /* Takes the place of the mission card once that has gone. */
+  #game[data-device="touch"] .hints { top: 34%; bottom: auto; line-height: 1.5; }
+  .banner.on ~ .hints.on { opacity: 0; }
   #game[data-device="touch"] .toasts { top: 0; left: calc(100% + 0.4rem); }
 }
 @media (max-height: 430px) {
   .banner { top: 24%; }
   .banner.intro h2 { font-size: 2.4rem; }
+  .caution { margin: -0.8rem 0 0 -15.5rem; }
 }

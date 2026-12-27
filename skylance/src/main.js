@@ -8,8 +8,12 @@ import { createMenu } from './ui/menu.js';
 import { settings } from './ui/settings.js';
 import { createRenderer } from './view/renderer.js';
 
-/** Seconds a result screen ignores input, so held fire doesn't skip it. */
-const RESULT_DELAY = 1.2;
+/** Seconds the fly-off and the crash play before the result screen covers them. */
+const RESULT_AFTER = { clear: 4.5, over: 1.5 };
+/** From this many seconds on, confirm skips the rest of the wait. */
+const SKIP_AFTER = 1.5;
+/** Seconds a fresh result screen ignores confirm, so firing on doesn't close it. */
+const RESULT_GUARD = 0.8;
 
 // `?debug` lets tests and tools drive the game deterministically.
 const debug = new URLSearchParams(location.search).has('debug');
@@ -31,10 +35,13 @@ const stepper = createStepper(() => step(state, input.read(), STEP));
 let paused = false;
 let lastTime = null;
 let time = 0;
-let endedAt = -Infinity;
+/** When the mission ended and when its result showed, in `time`; null before that. */
+let endedAt = null;
+let resultAt = null;
 
-const showsResult = () => state.status === 'over' || state.status === 'clear';
-const acceptsConfirm = () => !showsResult() || time - endedAt > RESULT_DELAY;
+function skipToResult() {
+  if (endedAt !== null && resultAt === null && time - endedAt >= SKIP_AFTER) resultAt = time;
+}
 
 function setPaused(value) {
   if (state.status !== 'playing' || paused === value) return;
@@ -53,9 +60,9 @@ function act(name) {
     paused = false;
     audio.setPaused(false);
   }
-  if (name === 'title') {
-    Object.assign(state, createGame());
-  } else startGame(state, { difficulty: settings.difficulty, seed: Math.floor(Math.random() * 2 ** 31) });
+  endedAt = resultAt = null;
+  if (name === 'title') Object.assign(state, createGame());
+  else startGame(state, { difficulty: settings.difficulty, seed: Math.floor(Math.random() * 2 ** 31) });
   if (debug) present(0);
 }
 
@@ -63,8 +70,11 @@ input.on('gesture', audio.unlock);
 input.on('nav', menu.nav);
 input.on('back', menu.back);
 input.on('confirm', () => {
-  if (acceptsConfirm()) menu.confirm();
+  if (endedAt === null) menu.confirm();
+  else if (resultAt === null) skipToResult();
+  else if (time - resultAt >= RESULT_GUARD) menu.confirm();
 });
+input.on('tap', skipToResult);
 input.on('pause', (force) => setPaused(force || !paused));
 input.on('device', showDevice);
 function showDevice() {
@@ -83,22 +93,27 @@ document.addEventListener('visibilitychange', () => {
 const listeners = [view, hud, menu, audio, input];
 function dispatch() {
   for (const event of drainEvents(state)) {
-    if (event.type === 'over' || event.type === 'clear') endedAt = time;
+    if (event.type === 'start') endedAt = resultAt = null;
+    else if (event.type === 'over' || event.type === 'clear') endedAt = time;
     for (const listener of listeners) listener.onEvent(event, state);
   }
 }
 
 function present(dt) {
   dispatch();
+  if (endedAt !== null && resultAt === null && time - endedAt >= RESULT_AFTER[state.status]) resultAt = time;
   const status = paused ? 'paused' : state.status;
+  // The menu, and with it the result, stays away until the ending has played.
+  const screen = endedAt !== null && resultAt === null ? 'ending' : status;
   if (root.dataset.status !== status) root.dataset.status = status;
+  root.classList.toggle('ending', screen === 'ending');
   root.classList.toggle('calm', settings.reducedMotion);
   root.classList.toggle('lefty', settings.touchSide === 'right');
   input.setMode(status === 'playing' ? 'play' : 'menu');
   view.render(state, dt, time);
   input.setShip(view.project(state.player));
   hud.update(state, dt, view.project);
-  menu.update(state, status, dt);
+  menu.update(state, screen, dt);
   audio.update(state, dt);
 }
 
@@ -124,13 +139,14 @@ if (debug) {
     /** Simulate `seconds` with a fixed input, then draw one frame. */
     advance(seconds, controls = {}) {
       const held = { ...input.read(), ...controls };
-      for (let t = 0; t < seconds; t += STEP) {
+      let simulated = 0;
+      for (; simulated < seconds; simulated += STEP) {
         step(state, held, STEP);
         time += STEP;
         dispatch();
         hud.tick(STEP);
       }
-      present(STEP);
+      present(Math.min(simulated, 0.1));
     },
   };
 } else requestAnimationFrame(frame);
