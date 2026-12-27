@@ -4,42 +4,54 @@
  * distance, and only the slots in view are placed.
  */
 import * as THREE from 'three';
+import { biomeAt } from './coast.js';
 import { SCENERY } from './models/scenery.js';
 import { hash } from './shaping.js';
 
 const AHEAD = 560; // fully hazed by then
 const BEHIND = 45;
-
-/** x is the distance of the model's centre from the rail. */
+/** Nothing decorative comes closer to the rail than this. */
+const CORRIDOR = 24;
+/** Copies further away than this use the light version. */
+const NEAR = 130;
+/** Distance from the rail and between slots, for the lanes of every biome. */
 const LANES = [
-  { spacing: 58, x: [40, 60], scale: [0.7, 1.15], models: ['stacksA', 'arch', 'stacksB', 'palmsSmall', 'stacksA'], gap: 0.2 },
-  { spacing: 88, x: [92, 128], scale: [0.95, 1.3], models: ['palms', 'village', 'temple', 'cliff', 'palms', 'temple'], gap: 0.05 },
-  { spacing: 130, x: [195, 260], scale: [1.7, 2.5], models: ['cliff', 'village', 'palms'], gap: 0.1 },
-  { spacing: 74, x: [30, 74], scale: [0.8, 1.2], models: ['boat'], gap: 0.45 },
+  { spacing: 62, x: [36, 56] },
+  { spacing: 90, x: [100, 132] },
+  { spacing: 130, x: [195, 260] },
 ];
+const BOAT_SPACING = 74;
 const BUOY_SPACING = 40;
-const BUOY_X = 22;
 /** Most copies of one model in view. */
-const CAPACITY = 24;
+const CAPACITY = 20;
 
 export function createScenery(materials) {
-  const meshes = {};
+  const kinds = {};
+  const all = [];
   for (const [name, build] of Object.entries(SCENERY)) {
-    const { geometry, material } = build(materials);
-    const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.frustumCulled = false;
-    mesh.count = 0;
-    meshes[name] = mesh;
+    const { geometry, far, material, faces = false } = build(materials);
+    const [near, light] = [geometry, far].map((shape) => {
+      if (!shape) return null;
+      const mesh = new THREE.InstancedMesh(shape, material, CAPACITY);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      all.push(mesh);
+      return mesh;
+    });
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    // How far it reaches towards the rail, whichever way it is turned.
+    const reach = faces ? max.x : Math.hypot(Math.max(-min.x, max.x), Math.max(-min.z, max.z)) * 0.9;
+    kinds[name] = { near, light: light ?? near, faces, reach };
   }
-  const all = Object.values(meshes);
   const helper = new THREE.Object3D();
   let placedAt = null;
 
-  function put(name, x, z, scale, turn, y = 0, stretch = 1) {
-    const mesh = meshes[name];
-    if (mesh.count >= mesh.instanceMatrix.count) return;
-    helper.position.set(x, y, z);
+  function put(name, away, x, z, scale, turn, stretch = 1) {
+    const { near, light } = kinds[name];
+    const mesh = away < NEAR ? near : light;
+    if (mesh.count >= CAPACITY) return;
+    helper.position.set(x, 0, z);
     helper.rotation.y = turn;
     helper.scale.set(scale, scale * stretch, scale);
     helper.updateMatrix();
@@ -47,32 +59,40 @@ export function createScenery(materials) {
     mesh.count += 1;
   }
 
+  /** Calls `visit(k, side, along, roll)` for the slots in view; `roll(n)` are the slot's dice. */
+  function eachSlot(distance, spacing, seed, visit) {
+    const last = Math.ceil((distance + AHEAD) / spacing);
+    for (let k = Math.floor((distance - BEHIND) / spacing) - 1; k <= last; k += 1) {
+      for (const side of [-1, 1]) {
+        const roll = (n) => hash(k, (seed + side * 7) * 13 + n);
+        visit(k, side, (k + 0.5 + (roll(3) - 0.5) * 0.4 + (side > 0 ? 0.4 : 0)) * spacing, roll);
+      }
+    }
+  }
+
   function place(distance) {
     for (const mesh of all) mesh.count = 0;
-    LANES.forEach(({ spacing, x, scale, models, gap }, lane) => {
-      const first = Math.floor((distance - BEHIND) / spacing);
-      const last = Math.ceil((distance + AHEAD) / spacing);
-      for (let k = first; k <= last; k += 1) {
-        for (const side of [-1, 1]) {
-          const seed = lane * 40 + side * 7 + 11;
-          const roll = (n) => hash(k, seed * 13 + n);
-          if (roll(0) < gap) continue;
-          // Walk the list so neighbours differ, with the other side out of step.
-          let name = models[(((k + (side > 0 ? 2 : 0)) % models.length) + models.length) % models.length];
-          let size = scale[0] + roll(2) * (scale[1] - scale[0]);
-          if (name === 'palmsSmall') {
-            name = 'palms';
-            size *= 0.5;
-          }
-          const along = (k + 0.5 + (roll(3) - 0.5) * 0.5 + (side > 0 ? 0.4 : 0)) * spacing;
-          put(name, side * (x[0] + roll(1) * (x[1] - x[0])), -along, size, roll(4) * 6.28, 0, 0.85 + roll(5) * 0.35);
-        }
-      }
+    LANES.forEach(({ spacing, x }, lane) => {
+      eachSlot(distance, spacing, lane * 40 + 11, (k, side, along, roll) => {
+        // Neighbouring biomes mingle at the border.
+        const { models, scale, gap } = biomeAt(along + (roll(6) - 0.5) * 80).lanes[lane];
+        if (roll(0) < gap) return;
+        // Walk the list so neighbours differ, with the other side out of step.
+        const name = models[(k + 2 * models.length + (side > 0 ? 2 : 0)) % models.length];
+        const { faces, reach } = kinds[name];
+        const size = scale[0] + roll(2) * (scale[1] - scale[0]);
+        const turn = faces ? (side > 0 ? Math.PI : 0) + (roll(4) - 0.5) * 0.12 : roll(4) * Math.PI * 2;
+        const away = Math.max(x[0] + roll(1) * (x[1] - x[0]), CORRIDOR + reach * size);
+        put(name, along - distance + lane * 45, side * away, -along, size, turn, 0.85 + roll(5) * 0.35);
+      });
     });
-    const first = Math.floor((distance - BEHIND) / BUOY_SPACING);
-    for (let k = first; k * BUOY_SPACING < distance + 420; k += 1) {
-      put('buoyLeft', -BUOY_X, -k * BUOY_SPACING, 0.62, k);
-      put('buoyRight', BUOY_X, -k * BUOY_SPACING, 0.62, k);
+    eachSlot(distance, BOAT_SPACING, 170, (k, side, along, roll) => {
+      if (roll(0) > biomeAt(along).boats) return;
+      put(roll(1) < 0.6 ? 'sailBoat' : 'fishingBoat', 0, side * (28 + roll(2) * 5), -along, 0.85 + roll(4) * 0.4, (roll(5) - 0.5) * 1.4 + (roll(7) > 0.5 ? Math.PI : 0));
+    });
+    for (let k = Math.floor((distance - BEHIND) / BUOY_SPACING); k * BUOY_SPACING < distance + 420; k += 1) {
+      put('buoyLeft', 0, -22, -k * BUOY_SPACING, 0.62, k);
+      put('buoyRight', 0, 22, -k * BUOY_SPACING, 0.62, k);
     }
     for (const mesh of all) mesh.instanceMatrix.needsUpdate = true;
   }
