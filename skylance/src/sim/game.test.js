@@ -4,6 +4,7 @@ import { createPilot, idlePilot } from './bot.js';
 import { damageEnemy } from './combat.js';
 import { createEnemy, launchMine, spawnEnemy } from './enemies.js';
 import { createGame, drainEvents, noInput, startGame, step } from './game.js';
+import { STAGES } from './stage.js';
 
 function playing() {
   const state = createGame();
@@ -470,4 +471,12 @@ describe('stage', () => {
     });
     expect(a).toBe(b);
   }, 20000);
+});
+
+describe('stages', () => {
+  it('starts the stage that is asked for, and the first one for an unknown id', () => {
+    for (const { id } of STAGES) expect(createGame({ stage: id }).stage.id).toBe(id);
+    expect(createGame({ stage: 'nowhere' }).stage).toBe(STAGES[0]);
+    expect(new Set(STAGES.map(({ id }) => id)).size).toBe(STAGES.length);
+  });
 });

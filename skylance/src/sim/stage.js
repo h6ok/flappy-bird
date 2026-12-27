@@ -47,6 +47,7 @@ export const STAGES = [
     name: 'AZURE COAST',
     length: 4900,
     boss: 'warden',
+    bossCall: { speaker: 'warden', text: 'COAST CLOSED. TURN BACK OR SINK.' },
     script: [
       // Warm-up: only darts, one pattern at a time.
       message(50, 'mara', 'Lancer One, the coast is yours. Weapons free.'),

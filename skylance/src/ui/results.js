@@ -55,11 +55,12 @@ const improved = (state, ...steps) => steps.reduce((run, { hits = run.hits, live
 /**
  * What would have earned a better rank. The rules themselves judge each "what
  * if", so this holds whatever their thresholds are.
- * @returns {{ reason: 'top' | 'lost' }
+ * @returns {{ reason: 'top' | 'lost' | 'close' }
  *   | { reason: 'steps', rank: string, steps: { key: string, value: number }[] }
  *   | { reason: 'goal', steps: [{ key: string, value: number }] }}
  *   the easiest change that reaches the next rank, of one figure or of two together, or, if
- *   that is out of reach, the goal for one figure that gains the most points
+ *   that is out of reach, the goal for one figure that gains the most points; 'close' if every
+ *   figure is so good already that there is no fair goal
  */
 export function nextRank(state) {
   if (state.status !== 'clear') return { reason: 'lost' };
@@ -78,8 +79,9 @@ export function nextRank(state) {
     for (const others of figures.slice(i + 1)) for (const a of steps) others.some((b) => consider(a.effort + b.effort + TWO, a, b));
   });
   if (best.steps) return { reason: 'steps', rank: best.rank, steps: best.steps.map(({ key, value }) => ({ key, value })) };
-  const goals = figures.map((steps) => steps.findLast(({ effort }) => effort <= 1)).filter(Boolean)
+  const goals = figures.map((steps) => steps.filter(({ effort }) => effort <= 1).at(-1)).filter(Boolean)
     .map((step) => ({ step, gain: performance(improved(state, step)) })).sort((a, b) => b.gain - a.gain);
+  if (!goals.length) return { reason: 'close' };
   const { key, value } = goals[0].step;
   return { reason: 'goal', steps: [{ key, value }] };
 }
