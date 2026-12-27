@@ -13,7 +13,7 @@
 /** Bus levels at full volume, balanced by measuring offline renders. */
 export const GAIN = { music: 0.42, sfx: 1.25, ui: 1.4 };
 /** Levels of sounds that no event triggers. */
-export const UI_LEVELS = { move: 1, confirm: 0.85, back: 1, tick: 1.35, rank: 0.68, danger: 1.33, voice: 1.58, alarm: 1.36 };
+export const UI_LEVELS = { move: 1, confirm: 0.85, back: 1, tick: 1.35, rank: 0.68, danger: 1.33, voice: 1.58, answer: 0.5, alarm: 1.36 };
 
 /** Sliders feel even when loudness follows a curve. */
 export const loudness = (volume) => volume ** 1.7;

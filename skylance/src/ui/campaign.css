@@ -1,0 +1,117 @@
+/* The chart and the briefing. */
+.chart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chart .depths path { stroke: rgb(120 220 240 / 0.1); }
+.chart .trench path { fill: none; stroke: rgb(120 220 240 / 0.16); stroke-width: 1; }
+.chart .grid path { stroke: rgb(170 230 250 / 0.13); stroke-width: 0.8; }
+.chart .compass { fill: rgb(242 220 174 / 0.8); }
+.chart .compass circle { fill: none; stroke: rgb(242 220 174 / 0.45); stroke-width: 1; }
+.chart .leg { fill: none; stroke: #ffe2ad; stroke-width: 2.6; stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0.45; }
+.chart .leg.open { stroke-dasharray: 9 6; opacity: 1; }
+.emblem { width: 100%; height: 100%; overflow: visible; }
+.emblem .a { fill: #dcebf2; }
+.emblem .b { fill: #fff; }
+.emblem .c { fill: #ffd36a; }
+.emblem .thin { opacity: 0.55; }
+
+.voyage { width: min(66rem, 100%); display: grid; grid-template: "head card" auto "map card" 1fr "map list" auto / minmax(0, 1.75fr) minmax(15rem, 1fr); gap: 0.8rem 1.4rem; }
+.voyage h1 { grid-area: head; }
+.map { grid-area: map; position: relative; align-self: center; width: 100%; aspect-ratio: 3 / 2; box-shadow: inset 0 0 0 2px rgb(95 227 255 / 0.35); }
+.map .chart { clip-path: polygon(0 0, calc(100% - 1rem) 0, 100% 1rem, 100% 100%, 1rem 100%, 0 calc(100% - 1rem)); }
+/* A place is a buoy on the chart: a hexagon with its emblem. */
+.panel .item.place { position: absolute; width: clamp(44px, 14.5%, 6rem); min-height: 0; aspect-ratio: 1; padding: 0; margin: 0; translate: -50% -50%; background: none; clip-path: none; justify-content: center; transition: scale 0.2s var(--pop); }
+.panel .item.place::before { left: 0; width: 100%; height: 100%; background: #0b4a6e; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); box-shadow: none; transition: background 0.15s; }
+.place::after { content: ""; position: absolute; inset: 6%; background: linear-gradient(#1583b0, #0a3a5e); clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+.place .emblem { position: relative; z-index: 1; width: 62%; height: 62%; }
+.place b { position: absolute; z-index: 2; right: 2%; bottom: 0; min-width: 1.5em; padding: 0 0.3em; text-align: center; font-size: 0.85rem; line-height: 1.5; background: var(--navy); color: var(--ink); }
+.panel .item.place:is([data-status="open"], [data-status="cleared"])::before { background: var(--cyan); }
+.place[data-status="cleared"] b { background: var(--cyan); color: var(--navy); }
+.place:is([data-status="locked"], [data-status="uncharted"])::after { background: #0a2138; }
+.panel .item.place:is([data-status="locked"], [data-status="uncharted"])::before { background: #48657a; }
+.place:is([data-status="locked"], [data-status="uncharted"]) :is(.a, .b, .c) { fill: #2f4c63; opacity: 1; }
+.place[data-status="uncharted"] :is(.a, .b, .c) { fill: #1d364c; }
+.panel .item.place[aria-pressed="true"] { scale: 1.2; z-index: 1; }
+.panel .item.place[aria-pressed="true"]::before { background: var(--warm); }
+.panel .item.place:focus::before { width: 100%; background: var(--warm); }
+.panel .item.place:focus { color: inherit; }
+.place[data-status="open"]:not([aria-pressed="true"]) .emblem { animation: beckon 1.6s ease-in-out infinite alternate; }
+@keyframes beckon { to { transform: scale(1.12); } }
+
+.place-card { grid-area: card; display: flex; flex-direction: column; gap: 0.35rem; padding: 1rem 1.1rem; border-left: 3px solid var(--cyan); background: linear-gradient(90deg, rgb(95 170 205 / 0.16), rgb(95 170 205 / 0.04)); }
+.place-card:not([data-status="open"]) { border-color: #48657a; }
+.place-name { font-size: 1.7rem; font-weight: 700; line-height: 1.1; }
+.place-text { min-height: 2.6em; color: var(--soft); text-wrap: pretty; }
+.medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin: auto 0 0; padding: 0; list-style: none; }
+.medals li { display: grid; justify-items: center; padding: 0.35rem 0.2rem 0.3rem; background: rgb(4 24 44 / 0.6); border-bottom: 3px solid transparent; font-size: 0.82rem; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.medals li.chosen { border-color: var(--cyan); color: var(--ink); }
+.medals b { font-size: 1.9rem; line-height: 1.15; font-style: italic; color: #6d8ba0; }
+.medals :is([data-rank="A"], [data-rank="B"]) b { color: var(--cyan); }
+.medals [data-rank="S"] b { color: #ffe08a; }
+.medals :is([data-rank="C"], [data-rank="D"]) b { color: #a9c4d2; }
+.medals small { font-size: 0.75rem; }
+.voyage-list { grid-area: list; grid-template-columns: 1fr 1fr; }
+.voyage-list :is(.primary, .option) { grid-column: 1 / -1; }
+.voyage-list .item[hidden] + .item { grid-column: 1 / -1; }
+.panel.voyage .primary:not(:focus) { background: rgb(95 227 255 / 0.32); }
+.item:disabled { opacity: 0.4; cursor: default; }
+
+.briefing { width: min(46rem, 100%); gap: 0.9rem; padding-top: 0; }
+.briefing-map { position: relative; flex: 0 1 13rem; min-height: 5rem; margin: 0 -1.5rem; overflow: hidden; }
+.briefing-map .chart { width: calc(var(--zoom) * 100%); height: auto; aspect-ratio: 3 / 2; inset: auto; left: 50%; top: 50%; transform: translate(calc(var(--x) * -1), calc(var(--y) * -1)); animation: approach 1.6s var(--pop); }
+.briefing-map::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgb(4 24 44 / 0.95)); }
+.briefing-map .target { position: absolute; z-index: 1; left: 50%; top: 50%; width: 4.6rem; height: 4.6rem; padding: 0.8rem; translate: -50% -50%; background: rgb(4 24 44 / 0.55); border-radius: 50%; box-shadow: 0 0 0 2px var(--warm); }
+.briefing-map .target::before { content: ""; position: absolute; inset: -0.7rem; border: 2px solid var(--warm); border-radius: 50%; clip-path: polygon(0 0, 30% 0, 30% 100%, 70% 100%, 70% 0, 100% 0, 100% 100%, 0 100%); animation: turn 14s linear infinite; }
+@keyframes approach { from { opacity: 0; scale: 0.6; } }
+.briefing h1 { padding: 0; font-size: 2.2rem; }
+.briefing .goal { margin-top: 0.2rem; font-size: 1.1rem; }
+.intel { display: grid; gap: 0.4rem; }
+.intel div { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid rgb(185 219 234 / 0.2); }
+.intel dt { color: var(--cyan); font-weight: 600; }
+.intel dd { text-wrap: pretty; }
+.loading p { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.4em; font-size: 0.95rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.loading-bar { height: 0.55rem; margin-top: 0.25rem; overflow: hidden; background: rgb(4 24 44 / 0.8); box-shadow: 0 0 0 1.5px rgb(185 219 234 / 0.35); transform: skewX(-22deg); }
+.loading-bar i { display: block; height: 100%; background: linear-gradient(#d4f8ff, var(--cyan) 45%, #2ab4e0); transform: scaleX(0); transform-origin: left; transition: transform 0.2s linear; }
+.loading[data-state="failed"] p { color: #ffb394; }
+.loading[data-state="failed"] .loading-bar i { background: var(--warm); }
+
+@media (max-aspect-ratio: 4/5) {
+  .voyage { grid-template: "head" auto "map" auto "card" auto "list" auto / 1fr; gap: 0.7rem; }
+  .place-card { padding: 0.7rem 0.9rem; }
+  .place-name { font-size: 1.45rem; }
+  .briefing { padding-top: 0; }
+  .briefing-map { margin: 0 -1rem; flex-basis: 11rem; }
+  .intel div { grid-template-columns: 1fr; gap: 0; }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 660px) {
+  .voyage { padding-block: 0.7rem; gap: 0.45rem; }
+  .voyage h1 { font-size: 1.3rem; }
+  .place-card { gap: 0.15rem; padding: 0.4rem 0.8rem; }
+  .place-text { min-height: 0; font-size: 0.9rem; }
+  .medals b { font-size: 1.3rem; }
+  .medals small { display: none; }
+  .intel div { padding: 0.2rem 0; font-size: 0.92rem; }
+  .briefing { gap: 0.5rem; padding-bottom: 0.9rem; }
+  .briefing h1 { font-size: 1.6rem; }
+}
+@media (max-height: 500px) {
+  /* The map takes the height, the rest stands beside it. */
+  #menu .voyage { grid-template: "map card" 1fr "map list" auto / auto minmax(0, 1fr); gap: 0.5rem 1rem; width: min(60rem, 100%); }
+  .voyage h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .map { width: min(54vw, 120vh); }
+  .place-card { padding: 0.5rem 0.8rem; gap: 0.1rem; }
+  .place-name { font-size: 1.25rem; }
+  .place-text { font-size: 0.85rem; min-height: 0; }
+  .medals b { font-size: 1.3rem; }
+  .panel.voyage .voyage-list { grid-template-columns: 1fr 1fr; gap: 0.35rem; }
+  #menu .briefing { display: grid; grid-template: "map head" auto "map intel" 1fr "map loading" auto "map nav" auto / minmax(0, 0.8fr) 1.6fr; width: min(54rem, 100%); padding: 0.8rem 1.1rem 0.8rem 0; gap: 0.35rem 1.1rem; }
+  .briefing-map { grid-area: map; margin: -0.8rem 0; }
+  .briefing-map::after { background: linear-gradient(90deg, transparent 60%, rgb(4 24 44 / 0.95)); }
+  .briefing header { grid-area: head; }
+  .briefing h1 { font-size: 1.5rem; }
+  .briefing .goal { margin: 0; font-size: 0.95rem; }
+  .intel { grid-area: intel; gap: 0; }
+  .intel div { padding: 0.15rem 0; font-size: 0.85rem; line-height: 1.2; }
+  .loading { grid-area: loading; }
+  .loading p { font-size: 0.85rem; }
+  .panel.briefing .list.across { grid-area: nav; }
+  .panel.briefing .list .primary { grid-column: auto; }
+}
