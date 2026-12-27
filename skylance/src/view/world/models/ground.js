@@ -1,8 +1,10 @@
 /** Rock and land: stratified stacks, arches, islands and cliff walls. */
 import * as THREE from 'three';
-import { hash, noise2, part, roughen } from '../shaping.js';
+import { ROCK, hash, noise2, part, roughen } from '../shaping.js';
 
 const TAU = Math.PI * 2;
+const tone = new THREE.Color();
+const other = new THREE.Color();
 const FOAM = 0xfff6e4;
 const DAMP = 0x8d6f58;
 const SAND = [0xf2dcae, 0xe9cd98];
@@ -22,8 +24,11 @@ export function paintLand({ seed = 1, sand = 0, grassFrom = 3, tones = 'warm' } 
     if (normal.y > 0.7 && y > grassFrom) return GRASS[Math.floor(noise2(x * 0.16 + seed * 3, z * 0.16 + 7) * 3.99)];
     if (y < 1.7) return DAMP;
     if (normal.y > 0.35 && y > grassFrom && noise2(x * 0.3, z * 0.3 + seed) > 0.55) return SOIL;
-    const layer = Math.floor(y * 0.55 + noise2(x * 0.09 + seed, z * 0.09) * 1.6);
-    return strata[Math.floor(hash(layer, seed) * strata.length)];
+    // Beds blend into each other, so the edge of one never cuts a row of faces into patches.
+    const level = y * 0.42 + noise2(x * 0.03 + seed, z * 0.03) * 1.2;
+    const layer = Math.floor(level);
+    const bed = (n) => strata[Math.floor(hash(n, seed) * strata.length)];
+    return tone.set(bed(layer)).lerp(other.set(bed(layer + 1)), THREE.MathUtils.smoothstep(level - layer, 0.3, 0.9));
   };
 }
 
@@ -42,6 +47,7 @@ export const coastline = (seed, rough = 0.34) => (angle) =>
 export function rings(list, { sides, seed, outline = () => 1, stretch = [1, 1], lift = (_, y) => y, rough = 0.12 }) {
   const positions = [];
   const index = [];
+  let quads = 0;
   list.forEach(({ r, y, x = 0, z = 0, jag = 0 }, i) => {
     for (let s = 0; s < sides; s += 1) {
       const angle = ((s + (hash(s, seed) - 0.5) * 0.5) / sides) * TAU;
@@ -51,14 +57,19 @@ export function rings(list, { sides, seed, outline = () => 1, stretch = [1, 1], 
       const here = i * sides + s;
       const next = i * sides + ((s + 1) % sides);
       const [low, lowNext] = [here - sides, next - sides];
-      if (r < 0.01) index.push(low, here, lowNext);
-      else if ((s + i) % 2) index.push(low, here, lowNext, here, next, lowNext);
+      if (r < 0.01) {
+        index.push(low, here, lowNext);
+        continue;
+      }
+      quads += 1;
+      if ((s + i) % 2) index.push(low, here, lowNext, here, next, lowNext);
       else index.push(low, here, next, low, next, lowNext);
     }
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(index);
+  geometry.userData.quads = quads; // the closing fan comes last
   return geometry;
 }
 
@@ -114,7 +125,7 @@ export function rock({
   const end = { x: x + lean[0], z: z + lean[1] };
   list.push({ r: last * 0.86, y: height, ...end }, { r: last * 0.4, y: height + 0.3, ...end }, { r: 0, y: height + 0.4, ...end });
   const options = { sides, seed, outline, stretch };
-  const pieces = [part(roughen(rings(cutAt(list, [0.5, 1.7]), options), radius * 0.02, seed), paintLand({ seed, grassFrom: 1e3, tones }), { seed, vary: 0.07 })];
+  const pieces = [part(roughen(rings(cutAt(list, [0.5, 1.7]), options), radius * 0.02, seed), paintLand({ seed, grassFrom: 1e3, tones }), { seed, vary: 0.05, glow: ROCK })];
   if (cap) pieces.push(turf(end.x, height, end.z, last * 0.96, options));
   return pieces;
 }
@@ -126,7 +137,7 @@ export function boulders(count, spread, size, seed) {
     const d = spread * (0.85 + hash(i, seed + 1) * 0.4);
     const r = size * (0.5 + hash(i, seed + 2));
     const stone = roughen(new THREE.IcosahedronGeometry(r, 0).scale(1.2, 0.85, 1), r * 0.16, seed + i);
-    return part(stone.translate(Math.cos(angle) * d, r * 0.15, Math.sin(angle) * d), paintLand({ seed: i, grassFrom: 1e3 }), { seed: i });
+    return part(stone.translate(Math.cos(angle) * d, r * 0.15, Math.sin(angle) * d), paintLand({ seed: i, grassFrom: 1e3 }), { seed: i, glow: ROCK });
   });
 }
 
@@ -175,5 +186,5 @@ export function land({ radius, steps, seed, sides = 30, beach = 0.12, stretch = 
   };
   const shape = rings(cutAt(list, sandy ? [] : [1.7]).map((ring) => ({ ...ring, r: ring.r * radius })), { sides, seed, outline, stretch, lift, rough: 0.05 });
   const paint = paintLand({ seed, sand: sandy ? 2.7 : 0, grassFrom: 2.7, tones });
-  return { part: part(shape, paint, { seed, vary: 0.05 }), heightAt };
+  return { part: part(shape, paint, { seed, vary: 0.04, glow: ROCK }), heightAt };
 }

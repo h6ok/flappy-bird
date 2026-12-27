@@ -90,6 +90,11 @@ export function createFleetMaterials(poses) {
       // Bare metal, or pale stone, along the edges.
       float chip = smoothstep(0.58, 0.68, vSurface.w * 0.66 + (skin.b - 0.5) * 0.9 + (broad.b - 0.5) * 0.5) * solid * step(0.01, vDecal.w);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.42, 0.38, 0.46), diffuseColor.rgb * 1.5 + 0.03, max(stone, rust)), chip * 0.8);
+      // Far out by day only the silhouette counts: pale trim would melt into the
+      // bright haze, so small craft go dark there and keep nothing but their reds.
+      float distant = smoothstep(26.0, 90.0, vFogDepth) * smoothstep(60.0, 85.0, fogNear) * (1.0 - stone) * solid;
+      float red = smoothstep(0.08, 0.3, diffuseColor.r - 1.5 * diffuseColor.g);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.012, 0.15), vec3(0.4, 0.003, 0.016), red), distant * 0.92);
       // Scorched where it was hit hardest; the rims of the burns still glow.
       float wound = vLook.y * 0.62 + 0.14 - (broad.b * 0.88 + skin.b * 0.12);
       float burn = smoothstep(-0.03, 0.05, wound) * step(0.02, vLook.y) * solid;
@@ -111,7 +116,7 @@ export function createFleetMaterials(poses) {
       totalEmissiveRadiance += vec3(1.6, 0.12, 0.1) * vLook.w * (0.25 + skin.g) * solid;
       // A hard, hot edge light keeps the shape apart from bright haze.
       float glancing = 1.0 - abs(dot(smoothNormal, normalize(vViewPosition)));
-      totalEmissiveRadiance += mix(vec3(1.0, 0.12, 0.26), vec3(0.5, 0.42, 0.6), stone) * smoothstep(0.76, 1.0, glancing) * 0.36 * occlusion * solid;
+      totalEmissiveRadiance += mix(vec3(1.0, 0.12, 0.26), vec3(0.5, 0.42, 0.6), stone) * smoothstep(0.76, 1.0, glancing) * 0.36 * occlusion * solid * (1.0 - distant);
       // The sun is behind them: a little light of their own from the front, more on the pale stone.
       totalEmissiveRadiance += diffuseColor.rgb * (1.0 - glancing) * mix(0.12, 0.42, stone) * (0.4 + 0.6 * occlusion) * solid;
       totalEmissiveRadiance += vec3(1.5, 1.05, 0.95) * vLook.x;`);
@@ -120,7 +125,8 @@ export function createFleetMaterials(poses) {
       reflectedLight.indirectDiffuse *= ambient;
       reflectedLight.indirectSpecular *= ambient * ambient;
       reflectedLight.directDiffuse *= mix(0.55, 1.0, occlusion);
-      reflectedLight.directSpecular *= mix(0.4, 1.0, occlusion);`);
+      reflectedLight.directSpecular *= mix(0.4, 1.0, occlusion) * (1.0 - 0.9 * distant);
+      reflectedLight.indirectSpecular *= 1.0 - 0.8 * distant;`);
     // Haze takes hold of them later than of the scenery, so that they read far out.
     shader.fragmentShader = fragment.replace('#include <fog_fragment>', /* glsl */ `
       vec3 unhazed = gl_FragColor.rgb;

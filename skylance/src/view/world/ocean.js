@@ -24,6 +24,9 @@ function seaGeometry() {
   for (let i = -6; i < NEAR_ROWS; i += 1) rows.push(-i * CELL);
   for (let z = NEAR_ROWS * CELL, w = 15; z < 900; z += w, w *= 1.4) rows.push(-z);
   rows.push(-960);
+  // Behind the camera too: the title screen looks back.
+  for (let z = 40, w = 14; z < 900; z += w, w *= 1.4) rows.unshift(z);
+  rows.unshift(960);
 
   const positions = [];
   const index = [];
@@ -62,7 +65,7 @@ export function createOcean({ uniforms }, tile) {
       varying float vCrest;
       void main() {
         vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
-        float far = 1.0 - smoothstep(150.0, 300.0, cameraPosition.z - p.z);
+        float far = 1.0 - smoothstep(150.0, 300.0, abs(cameraPosition.z - p.z));
         // Break the grid up so the facets look hand cut.
         p.xz += far * 1.5 * vec2(sin(p.z * 1.7 + p.x * 0.9), sin(p.x * 2.3 + p.z * 0.6));
         float h = sin(p.z * 0.085 + p.x * 0.035 + uTime * 1.1) * 0.46
@@ -127,14 +130,18 @@ export function createOcean({ uniforms }, tile) {
         float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, view), 0.0), 4.0);
         vec3 mirrored = mix(lowSky(horizon, r), zenith, smoothstep(0.06, 0.6, r.y));
 
-        // Obstacles reflect as boxes: follow the mirrored ray to their front face.
+        // Obstacles reflect as boxes: follow the mirrored ray to their front face. Only the
+        // ripples bend it, not the facets, whose borders would tear the image apart.
+        vec3 m = reflect(-view, normalize(vec3(slope.x * 0.42, 1.0, slope.y * 0.42)));
+        m.y = abs(m.y);
         for (int i = 0; i < ${mirrors}; i++) {
           vec4 at = uMirrorAt[i];
           if (at.w <= 0.0) continue;
           vec3 size = uMirrorSize[i];
-          float t = (at.z + size.z - vWorld.z) / min(r.z, -0.05);
-          vec3 hit = vWorld + vec3(slope.x * 0.9, 0.0, 0.0) + r * t - at.xyz;
-          vec2 edge = smoothstep(vec2(0.3), vec2(-0.3), abs(hit.xy) - size.xy);
+          float t = (at.z + size.z - vWorld.z) / min(m.z, -0.05);
+          vec3 hit = vWorld + vec3(slope.x * 0.9, 0.0, 0.0) + m * t - at.xyz;
+          float blur = 0.5 + max(t, 0.0) * 0.045;
+          vec2 edge = 1.0 - smoothstep(vec2(-blur), vec2(blur), abs(hit.xy) - size.xy);
           float seen = edge.x * edge.y * step(0.0, t) * at.w;
           mirrored = mix(mirrored, vec3(0.28, 0.2, 0.17) * (key * 0.8 + 0.2), seen * 0.8);
           fresnel = max(fresnel, seen * 0.42);
@@ -191,8 +198,7 @@ export function createOcean({ uniforms }, tile) {
           c = mix(c, foam, wake * low * 0.6);
         }
 
-        float t = clamp((dist - fogNear) / (fogFar - fogNear), 0.0, 1.0);
-        c = mix(c, lowSky(horizon, -view), t * (1.15 - 0.15 * t));
+        c = inHaze(c, horizon, -view, dist, fogNear, fogFar);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

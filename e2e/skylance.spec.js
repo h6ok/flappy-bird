@@ -200,13 +200,102 @@ test.describe('SKYLANCE interface', () => {
         const { state, advance: run } = window.skylance;
         Object.assign(state, { score: 1234567, status: 'clear' });
         state.events.push({ type: 'clear' });
-        run(4.6);
+        run(6.1);
       });
       await expect(page.locator('.results')).toBeVisible();
       await inspect('results');
       expect(problems).toEqual([]);
     });
   }
+
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left']]) {
+    test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, locale: 'en-US' });
+      const page = await context.newPage();
+      await page.addInitScript((touchSide) => localStorage.setItem('skylance.settings', JSON.stringify({ touchSide })), side);
+      await open(page);
+      // Every system brings its own font: the layout has to hold with a wide one.
+      await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+      await page.getByRole('button', { name: 'Launch' }).tap(); // makes it a touch device
+      const covered = (panels, clear) => page.evaluate(([over, under]) => {
+        const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((e) => ({ name: e.getAttribute('class'), box: e.getBoundingClientRect() }));
+        const found = [];
+        for (const a of boxes(over)) for (const b of boxes(under)) {
+          if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom) found.push(`${a.name} over ${b.name}`);
+        }
+        return { shown: boxes(over).length, found };
+      }, [panels, clear]);
+      const aim = '.reticle, .pad';
+
+      await page.evaluate(() => {
+        const { start, state, advance: run } = window.skylance;
+        start({ seed: 3 });
+        run(1.2);
+        state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+        run(0.3);
+      });
+      await expect(page.locator('.banner.intro.on')).toBeVisible();
+      expect(await covered('.banner, .radio', aim)).toEqual({ shown: 2, found: [] });
+      expect((await covered('.radio', '.banner, .hud-status, .hud-pause')).found).toEqual([]);
+      await advance(page, 2.6);
+      await expect(page.locator('.hints.on')).toBeVisible();
+      expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
+
+      // Out in the far corner, where the aim comes closest to the radio.
+      await page.evaluate(() => {
+        const { state, advance: run } = window.skylance;
+        state.stage = { ...state.stage, script: [] };
+        for (let i = 0; i < 20; i++) {
+          state.player.invulnerable = 9;
+          run(0.099, { x: 1, y: 1 }, { draw: i % 4 === 3 });
+        }
+        state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+        run(0.05, { x: 1, y: 1 });
+      });
+      expect(await covered('.radio', `${aim}, .hud-status, .hud-pause, .hud-centre`)).toEqual({ shown: 1, found: [] });
+      await context.close();
+    });
+  }
+
+  test('turning the phone keeps the flight and lets go of every button', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en-US' });
+    const page = await context.newPage();
+    await open(page);
+    await page.getByRole('button', { name: 'Launch' }).tap();
+    const touch = (type, id, clientX, clientY) => page.evaluate(([name, init]) => {
+      document.elementFromPoint(init.clientX, init.clientY).dispatchEvent(new PointerEvent(name, { ...init, pointerType: 'touch', bubbles: true, cancelable: true }));
+    }, [type, { pointerId: id, clientX, clientY }]);
+    const centre = async (name) => {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    await advance(page, 0.1);
+    await touch('pointerdown', 101, 60, 740);
+    await touch('pointermove', 101, 110, 740);
+    await touch('pointerdown', 102, ...await centre('Boost'));
+    expect((await advance(page, 0.3)).boosting).toBe(true);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator('.pad.held, .stick.on')).toHaveCount(0);
+    const turned = await advance(page, 0.4);
+    expect(turned).toMatchObject({ status: 'playing', boosting: false, rolling: false });
+    // The old fingers are still down: moving or lifting them does nothing.
+    await touch('pointermove', 101, 200, 300);
+    await touch('pointerup', 101, 200, 300);
+    await touch('pointerup', 102, 400, 200);
+    const settled = await advance(page, 0.6);
+    expect(settled).toMatchObject({ boosting: false, rolling: false });
+    expect(Math.abs(settled.x - turned.x)).toBeLessThan(1);
+    for (const name of ['Fire, hold to charge', 'Boost', 'Brake', 'Smart bomb', 'Barrel roll', 'Pause']) {
+      const [x, y] = await centre(name);
+      expect(x > 0 && x < 844 && y > 0 && y < 390, name).toBe(true);
+    }
+    await touch('pointerdown', 103, ...await centre('Boost'));
+    expect((await advance(page, 0.2)).boosting).toBe(true);
+    await touch('pointerup', 103, ...await centre('Boost'));
+    await context.close();
+  });
 
   test('losing focus pauses, and the pause menu resumes or quits', async ({ page }) => {
     const game = page.locator('#game');

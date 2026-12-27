@@ -10,7 +10,7 @@ import { showUnsupported } from './ui/unsupported.js';
 import { createRenderer } from './view/renderer.js';
 
 /** Seconds the fly-off and the crash play before the result screen covers them. */
-const RESULT_AFTER = { clear: 4.5, over: 1.5 };
+const RESULT_AFTER = { clear: 6, over: 1.5 };
 /** From this many seconds on, confirm skips the rest of the wait. */
 const SKIP_AFTER = 1.5;
 /** Seconds a fresh result screen ignores confirm, so firing on doesn't close it. */
