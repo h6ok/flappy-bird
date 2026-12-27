@@ -17,7 +17,6 @@ export const REEF = {
   name: 'SUNKEN REEF',
   length: 5250,
   boss: 'undertow',
-  steadyWarnings: true, // they blink about twice a second
   flights: 12, // formations downed for full marks
   script: [
     // The garden: one creature at a time.
