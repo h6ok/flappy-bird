@@ -26,8 +26,17 @@ vec3 lowSky(vec3 horizon, vec3 dir) {
   float s = max(dot(dir, SUN_DIR), 0.0);
   float s2 = s * s, s4 = s2 * s2, s16 = s4 * s4 * s4 * s4;
   vec3 c = horizon * mix(vec3(1.0), vec3(0.5, 0.86, 1.36), smoothstep(0.0, 0.26, up));
-  c *= mix(vec3(0.74, 0.88, 1.08), vec3(1.0), smoothstep(-0.2, 0.9, dot(dir, SUN_DIR)));
+  // Away from the sun the low sky turns from gold to a clear blue.
+  // By way of rose: gold and blue mixed directly would be grey.
+  float to = dot(dir, SUN_DIR);
+  c *= mix(vec3(0.42, 0.9, 1.95), mix(vec3(0.94, 0.8, 1.22), vec3(1.0), smoothstep(0.35, 0.9, to)), smoothstep(-0.45, 0.5, to));
   return c * (1.0 + vec3(0.06, 0.0, -0.08) * s4 + vec3(0.3, 0.1, -0.06) * s16);
+}
+/** Depth haze: crisp nearby, cool in the middle distance, exactly the low sky at the end. */
+vec3 inHaze(vec3 c, vec3 horizon, vec3 dir, float depth, float from, float to) {
+  float t = clamp((depth - from) / (to - from), 0.0, 1.0);
+  vec3 air = lowSky(horizon, dir) * mix(vec3(0.6, 0.8, 1.06), vec3(1.0), smoothstep(0.15, 0.9, t));
+  return mix(c, air, t * (0.55 + t * (1.35 - 0.9 * t)));
 }
 #endif
 `;
@@ -53,15 +62,11 @@ function patchFog() {
   varying float vFogDepth;
   varying vec3 vFogView;
   ${LOW_SKY}
-  float hazeAt(float depth) {
-    float t = clamp((depth - fogNear) / (fogFar - fogNear), 0.0, 1.0);
-    return t * (1.15 - 0.15 * t);
-  }
 #endif`;
   ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
   vec3 fogDir = normalize((vec4(vFogView, 0.0) * viewMatrix).xyz);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, lowSky(fogColor, fogDir), hazeAt(vFogDepth));
+  gl_FragColor.rgb = inHaze(gl_FragColor.rgb, fogColor, fogDir, vFogDepth, fogNear, fogFar);
 #endif`;
 }
 
@@ -87,14 +92,15 @@ const NUMBERS = {
   rimPower: [2.4, 1.7],
   fillPower: [1.5, 1.35],
   reflections: [0.55, 0.4],
-  fogNear: [120, 60],
+  fogNear: [90, 50],
   fogFar: [600, 430],
   swell: [1, 1.7],
 };
 
 export function createAtmosphere(scene) {
   patchFog();
-  const uniforms = { uTime: { value: 0 }, uTravel: { value: 0 }, uMood: { value: 0 }, uFlash: { value: 0 } };
+  // uBehind: metres of the far layers kept behind the camera, for views that look back.
+  const uniforms = { uTime: { value: 0 }, uTravel: { value: 0 }, uMood: { value: 0 }, uFlash: { value: 0 }, uBehind: { value: 0 } };
   const day = {};
   const dusk = {};
   for (const [name, [a, b]] of Object.entries(COLORS)) {
@@ -143,8 +149,12 @@ export function createAtmosphere(scene) {
       key.intensity = uniforms.keyPower.value;
       rim.intensity = uniforms.rimPower.value;
       fill.intensity = uniforms.fillPower.value;
-      scene.environment = atmosphere.environments[value < 0.5 ? 0 : 1] ?? null;
+      atmosphere.refresh();
       scene.environmentIntensity = uniforms.reflections.value;
+    },
+    /** Pick the reflections that fit the mood best. */
+    refresh() {
+      scene.environment = atmosphere.environments[mood < 0.5 ? 0 : 1] ?? atmosphere.environments[0] ?? null;
     },
     /** Sheet lightning behind the clouds. @param {number} amount 0..1 */
     flash(amount) {
