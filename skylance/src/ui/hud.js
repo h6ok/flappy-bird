@@ -17,6 +17,8 @@ const LOW_SHIELD = 0.3;
 const SCORE_TIME = 0.45; // seconds to count up to a new score
 /** Rail distances after which the mission card and the hints get out of the way. */
 const CARD_UNTIL = 170;
+/** Seconds a card takes to fade, as in hud.css. */
+const BANNER_FADE = 0.35;
 const HINTS_UNTIL = 480;
 const RETICLES = [['near', 26], ['far', 62]]; // metres ahead of the ship
 const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
@@ -168,8 +170,9 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     bannerFor = seconds;
   }
   function hideBanner() {
-    bannerFor = 0;
-    el.banner.classList.remove('on');
+    // What waits for the card (radio, hints, course line) moves in once it has faded, not across it.
+    el.banner.classList.replace('on', 'leaving');
+    bannerFor = BANNER_FADE;
   }
   function hideHints() {
     hintsFor = 0;
@@ -361,7 +364,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       rearFor = Math.max(0, rearFor - dt);
       lowFor = Math.max(0, lowFor - dt);
       if (hintsFor > 0 && (hintsFor -= dt) <= 0) hideHints();
-      if (bannerFor > 0 && (bannerFor -= dt) <= 0) hideBanner();
+      if (bannerFor > 0 && (bannerFor -= dt) <= 0) {
+        if (el.banner.classList.contains('on')) hideBanner();
+        else el.banner.classList.remove('leaving');
+      }
     },
     /** @param {(p: {x:number,y:number,z:number}) => {x:number,y:number,visible:boolean}} project */
     update(state, dt, project) {
@@ -402,7 +408,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
         el.marker.style.transform = `translateX(${v * 100}%)`;
       });
       showBoss(state);
-      if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.classList.contains('intro')) hideBanner();
+      if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.matches('.intro.on')) hideBanner();
       if (hintsFor > 0 && state.distance > HINTS_UNTIL) hideHints();
 
       const { width, height } = size;
