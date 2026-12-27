@@ -5,6 +5,7 @@ import { seeThrough } from '../../ship/see-through.js';
 import { createProcession } from '../procession.js';
 import { openPack } from '../pack.js';
 import { createReflections } from '../reflections.js';
+import { createTile } from '../tile.js';
 import { createFloor, createGround } from './reef/floor.js';
 import { createPlankton, createShafts, createShoals, createSpawning } from './reef/life.js';
 import { BEAST, PULSES, createReefMaterial, createReefUniforms } from './reef/light.js';
@@ -68,8 +69,10 @@ const RINGS = { enemyDown: 0.7, partDown: 0.9, mineBlast: 1, chargeBlast: 0.5, b
 const nightAt = (share) => THREE.MathUtils.smoothstep(share, 0.08, 0.44) * 0.5 + THREE.MathUtils.smoothstep(share, 0.46, 0.7) * 0.5;
 
 /** @type {import('./index.js').CreateStage} */
-export function createStage({ atmosphere, renderer, tile }, { scenery, length }) {
-  const uniforms = createReefUniforms(atmosphere, tile);
+export function createStage({ atmosphere, renderer }, { scenery, length }) {
+  // Half a dozen looks per pixel: without the filter for flat angles they cost a fraction, and nothing here needs it.
+  const tile = createTile(renderer, 1);
+  const uniforms = createReefUniforms(atmosphere, tile.texture);
   const pack = openPack(scenery);
   const plan = layOutReef(length);
   const ground = createGround(plan.depthAt);
@@ -121,7 +124,7 @@ export function createStage({ atmosphere, renderer, tile }, { scenery, length })
     palette: PALETTE,
     environments: reflections.environments,
     obstacles: createRuins(pack, solid),
-    essential: [...skin.steps, ...[0, 1, 2, 3].map((moment) => () => {
+    essential: [tile.paint, ...skin.steps, ...[0, 1, 2, 3].map((moment) => () => {
       uniforms.uNight.value = Math.min(1, moment / 2);
       uniforms.uDread.value = moment === 3 ? 1 : 0;
       reflections.capture(moment);
@@ -168,12 +171,13 @@ export function createStage({ atmosphere, renderer, tile }, { scenery, length })
     setNarrow: procession.setNarrow,
     setDetail(detail) {
       water.setDetail(detail);
-      procession.wear(materials[detail]);
+      procession.wear(materials[detail], detail === 'lite' ? 40 : undefined);
     },
     dispose() {
       reflections.dispose();
       water.dispose();
       skin.dispose();
+      tile.dispose();
       for (const material of [solid, ...Object.values(materials)]) material.dispose();
     },
   };

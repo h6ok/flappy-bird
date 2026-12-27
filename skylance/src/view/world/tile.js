@@ -7,14 +7,17 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const SIZE = 512;
 
-/** @returns {{ texture: THREE.Texture, paint: () => void }} usable at once, filled by `paint` */
-export function createTile(renderer) {
+/**
+ * @param {number} [sharpness] of what is seen at a flat angle; every step makes each look at it dearer
+ * @returns {{ texture: THREE.Texture, paint: () => void, dispose: () => void }} usable at once, filled by `paint`
+ */
+export function createTile(renderer, sharpness = 8) {
   const target = new THREE.WebGLRenderTarget(SIZE, SIZE, {
     wrapS: THREE.RepeatWrapping,
     wrapT: THREE.RepeatWrapping,
     minFilter: THREE.LinearMipmapLinearFilter,
     generateMipmaps: true,
-    anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    anisotropy: Math.min(sharpness, renderer.capabilities.getMaxAnisotropy()),
     depthBuffer: false,
   });
   function paint() {
@@ -62,11 +65,12 @@ export function createTile(renderer) {
           gl_FragColor = vec4(slope * 0.5 + 0.5, foam, fbm(vUv, 4.0) * 0.9 + 0.5);
         }`,
     }));
+    const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     quad.render(renderer);
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(before);
     quad.material.dispose();
     quad.dispose();
   }
-  return { texture: target.texture, paint };
+  return { texture: target.texture, paint, dispose: () => target.dispose() };
 }

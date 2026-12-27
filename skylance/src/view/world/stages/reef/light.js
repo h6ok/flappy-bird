@@ -130,27 +130,29 @@ export function createReefMaterial(uniforms, skin, { fade, lite } = {}) {
         varying vec3 vFogView;
       #endif
       // Textures are laid on from the side a surface faces most, close by from the two it faces most.
-      // Their gradients are worked out once, so that reads may be skipped.
-      vec3 acrossX, acrossY;
+      // How coarse a picture will do is worked out once, so that reads may be skipped and stay cheap.
+      float coarse;
       int major, minor;
       float share; // of the second side
       vec2 flatten(vec3 v, int axis) { return axis == 0 ? v.zy : axis == 1 ? v.xz : v.xy; }
       vec3 raise(vec2 g, int axis) { return axis == 0 ? vec3(0.0, g.y, g.x) : axis == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0); }
       void unfold(vec3 p, vec3 n, bool two) {
-        acrossX = dFdx(p);
-        acrossY = dFdy(p);
+        vec3 acrossX = dFdx(p), acrossY = dFdy(p);
         vec3 w = abs(n);
         major = w.x > w.y ? (w.x > w.z ? 0 : 2) : (w.y > w.z ? 1 : 2);
         int least = w.x < w.y ? (w.x < w.z ? 0 : 2) : (w.y < w.z ? 1 : 2);
         minor = major == least ? major : 3 - major - least;
+        vec2 stepX = flatten(acrossX, major), stepY = flatten(acrossY, major);
+        coarse = 0.5 * log2(max(max(dot(stepX, stepX), dot(stepY, stepY)), 1e-9)) + 9.0; // the pictures are 512 wide
         vec2 most = clamp((vec2(w[major], w[minor]) - 0.5773) / 0.4227, 0.0, 1.0);
         share = two && minor != major ? most.y / max(most.x + most.y, 0.001) : 0.0;
       }
       vec4 lay(sampler2D map, vec3 p, float scale, out vec3 slope) {
-        vec4 a = textureGrad(map, flatten(p, major) * scale, flatten(acrossX, major) * scale, flatten(acrossY, major) * scale);
+        float level = coarse + log2(scale);
+        vec4 a = textureLod(map, flatten(p, major) * scale, level);
         slope = raise(a.rg - 0.5, major);
         if (share < 0.02) return a;
-        vec4 b = textureGrad(map, flatten(p, minor) * scale, flatten(acrossX, minor) * scale, flatten(acrossY, minor) * scale);
+        vec4 b = textureLod(map, flatten(p, minor) * scale, level);
         slope = mix(slope, raise(b.rg - 0.5, minor), share);
         return mix(a, b, share);
       }
@@ -167,14 +169,18 @@ export function createReefMaterial(uniforms, skin, { fade, lite } = {}) {
         float shade = vTint.a;
 
         // Species grow in patches with a raised edge: some built of cups, some of winding ridges.
-        float close = 1.0 - smoothstep(45.0, 160.0, dist);
         #ifdef REEF_LITE
+          float close = 1.0 - smoothstep(40.0, 115.0, dist);
+          float blotched = 1.0 - smoothstep(35.0, 75.0, dist);
           unfold(vPlace, n, false);
         #else
+          float close = 1.0 - smoothstep(45.0, 160.0, dist);
+          float blotched = 1.0 - smoothstep(70.0, 130.0, dist);
           unfold(vPlace, n, dist < 75.0);
         #endif
         vec3 slope, other;
-        vec4 skin = lay(tile, vPlace, 0.13, other);
+        // Mottled up close; from afar the blotches are lost in the haze.
+        vec4 skin = blotched > 0.0 ? mix(vec4(0.5), lay(tile, vPlace, 0.13, other), blotched) : vec4(0.5);
         float field = vField + (skin.a - 0.5) * 0.5;
         float kind = step(0.5, field);
         float seam = 1.0 - smoothstep(0.0, 0.045, abs(field - 0.5));
@@ -210,15 +216,21 @@ export function createReefMaterial(uniforms, skin, { fade, lite } = {}) {
         // Light from behind: a bright edge, and a warm glow through whatever is thin.
         vec3 back = normalize(vec3(SUN_DIR.x, 0.42, SUN_DIR.z));
         light += rim * rimPower * max(dot(n, back), 0.0) * shade;
-        float through = pow(max(dot(-view, back), 0.0), 3.0) * vShape.w;
-        light += rim * rimPower * through * 1.4;
-        light += rim * rimPower * vShape.w * 0.12;
+        float through = max(dot(-view, back), 0.0);
+        light += rim * rimPower * vShape.w * (through * through * through * 1.4 + 0.12);
         vec3 c = albedo * light * 0.3183;
-        float edge = pow(1.0 - max(dot(n, view), 0.0), 4.0);
-        c += lowSky(horizon, reflect(-view, n)) * edge * 0.24 * shade;
+        float edge = 1.0 - max(dot(n, view), 0.0);
+        edge *= edge;
+        edge *= edge * shade;
+        if (edge > 0.01) c += lowSky(horizon, reflect(-view, n)) * edge * 0.24;
         // Wet slime: small glints on whatever stands out.
-        vec3 middle = normalize(view + mix(KEY_DIR, MOON_DIR, uNight));
-        c += key * keyPower * pow(max(dot(n, middle), 0.0), 42.0) * relief * shade * 0.16;
+        #ifdef REEF_LITE
+        if (close > 0.0)
+        #endif
+        {
+          float glint = dot(n, normalize(view + mix(KEY_DIR, MOON_DIR, uNight)));
+          if (glint > 0.85) c += key * keyPower * pow(glint, 42.0) * relief * shade * 0.16;
+        }
 
         // Living light.
         float drift = texture2D(tile, vWorld.xz * 0.011 + 0.4).a;

@@ -84,6 +84,11 @@ export function createFloor(uniforms, ground) {
         vec3 view = toEye / dist;
         vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         if (n.y < 0.0) n = -n;
+        // From here on the water above lets nothing through.
+        if (dist > 212.0) {
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+          return;
+        }
         // Refraction: ripples shift what lies below them.
         vec2 p = vWorld.xz + vec2(sin(vWorld.z * 0.9 + uTime * 1.9), cos(vWorld.x * 0.8 + uTime * 1.5)) * 0.16;
         float depth = -vWorld.y;

@@ -95,6 +95,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
   const taken = (along, side, lane) => lane < 2
     && landmarks.some((mark) => mark.side === side && Math.abs(mark.at - along) < mark.clear * (lane ? 0.7 : 1));
 
+  let lightFrom = detail;
   let screen = 0; // how narrow the screen is
   let placedAt = null;
   let behind = BEHIND;
@@ -104,7 +105,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
       const away = at - distance;
       if (away < -behind - 60 || away > AHEAD + 60) continue;
       const facing = side > 0 ? -turn : turn;
-      put(model, Math.abs(away) < detail * 1.7, beside(model, lerp(x, 0, narrow), facing, side, size), 0, -at, size, facing);
+      put(model, Math.abs(away) < lightFrom * 1.7, beside(model, lerp(x, 0, narrow), facing, side, size), 0, -at, size, facing);
     }
     for (const { model, at, every = Infinity, size = 1, turn = 0 } of spans) {
       const step = every === Infinity ? 0 : every;
@@ -112,7 +113,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
       const last = step ? Math.floor((distance + AHEAD - at) / step) : 0;
       for (let n = first; n <= last; n += 1) {
         const away = at + n * step - distance;
-        if (away >= -behind && away <= AHEAD) put(model, Math.abs(away) < detail * 1.25, 0, 0, -(away + distance), size, turn + (n % 2) * Math.PI);
+        if (away >= -behind && away <= AHEAD) put(model, Math.abs(away) < lightFrom * 1.25, 0, 0, -(away + distance), size, turn + (n % 2) * Math.PI);
       }
     }
   }
@@ -131,7 +132,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
         const turn = roll(4) * Math.PI * 2;
         const x = lerp(lerp(lane.wide[0], lane.narrow[0], narrow), lerp(lane.wide[1], lane.narrow[1], narrow), roll(1));
         const at = beside(name, x, turn, side, size);
-        put(name, Math.hypot(along - distance, at) < detail, at, 0, -along, size, turn, (0.88 + roll(5) * 0.3) * (1 + narrow * 0.22));
+        put(name, Math.hypot(along - distance, at) < lightFrom, at, 0, -along, size, turn, (0.88 + roll(5) * 0.3) * (1 + narrow * 0.22));
       }
     }
   }
@@ -158,10 +159,12 @@ export function createProcession({ models, material, plan, lanes, ground, detail
 
   return {
     sample,
-    /** Draw everything with another material. */
-    wear(next) {
+    /** Draw everything with another material. @param {number} [from] metres from which the light models are used */
+    wear(next, from = detail) {
       for (const mesh of root.children) mesh.material = next;
       material = next;
+      lightFrom = from;
+      placedAt = null;
     },
     object: root,
     names,
