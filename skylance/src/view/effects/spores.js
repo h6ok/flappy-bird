@@ -127,7 +127,7 @@ export function createSpores(scene) {
   mesh.visible = false;
   scene.add(mesh);
 
-  const lanes = Array.from({ length: LANES }, () => ({ shot: null, left: 0 }));
+  const lanes = Array.from({ length: LANES }, () => ({ shot: null, left: 0, flying: false }));
   let time = 0;
 
   function laneOf(id) {
@@ -143,9 +143,12 @@ export function createSpores(scene) {
   function follow(shots, dt) {
     for (const s of shots) {
       if (laneOf(s.id) >= 0) continue;
-      // The lane closest to closing gives way.
-      let slot = 0;
-      for (let i = 1; i < LANES; i++) if (lanes[i].left < lanes[slot].left) slot = i;
+      // The lane closest to closing gives way, but never one whose shot still flies: with more shots
+      // than lanes they would take turns every frame, and none would open.
+      let slot = -1;
+      for (let i = 0; i < LANES; i++) if (!lanes[i].flying && (slot < 0 || lanes[i].left < lanes[slot].left)) slot = i;
+      if (slot < 0) break;
+      lanes[slot].flying = true;
       lanes[slot].shot = s.id;
       lanes[slot].left = LANE_LIFE + 1;
       uniforms.uLane.value[slot].set(s.x, s.y, s.z, s.kind === 'charge' ? 4.5 : 2.6);
@@ -158,6 +161,7 @@ export function createSpores(scene) {
       const at = uniforms.uLane.value[i];
       const course = uniforms.uCourse.value[i];
       const s = shotWith(lane.shot, shots);
+      lane.flying = s !== null;
       if (s) {
         const v = Math.max(1, -s.vz);
         at.set(s.x, s.y, s.z, at.w);
@@ -180,6 +184,7 @@ export function createSpores(scene) {
       for (let i = 0; i < LANES; i++) {
         lanes[i].left = 0;
         lanes[i].shot = null;
+        lanes[i].flying = false;
         uniforms.uLane.value[i].w = 0;
       }
     },
