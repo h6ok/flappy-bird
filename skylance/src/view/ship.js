@@ -8,6 +8,7 @@ import { COLOR, LOOK } from './effects/styles.js';
 import { createClock, prefersReducedMotion, random, smoothstep } from './effects/timing.js';
 import { RELAUNCH, VICTORY, fallOffset, fallTime, relaunchOffset, victoryOffset } from './ship/flourish.js';
 import { createModel } from './ship/model.js';
+import { createSea } from './ship/sea.js';
 import { createShell } from './ship/shell.js';
 import { createTrails } from './ship/trails.js';
 
@@ -43,6 +44,7 @@ export function createShip(scene) {
   const shell = createShell(ship);
   const trails = createTrails(scene);
   const clock = createClock();
+  const sea = createSea();
 
   const bank = createSpring(150, 15);
   const pitch = createSpring(190, 19);
@@ -50,7 +52,7 @@ export function createShip(scene) {
   const sweep = createSpring(90, 13);
   const flex = createSpring(210, 11);
   const stance = { fold: 0, lift: 0, flaps: [0, 0], nozzle: 0 };
-  const look = { reveal: 1, shimmer: 0, flash: 0, power: 1 };
+  const look = { reveal: 1, shimmer: 0, flash: 0, power: 1, wet: 0, below: sea.now.below };
   const offset = new THREE.Vector3();
   const tips = [new THREE.Vector3(), new THREE.Vector3()];
   const strengths = [0, 0];
@@ -71,6 +73,9 @@ export function createShip(scene) {
   let clearFor = 0;
   let spray = 0;
   let fume = 0;
+  let drip = 0;
+  let glimmer = 0;
+  let player = null;
 
   /** World position of an anchor, on the right or mirrored to the left. */
   const locate = ([x, y, z], side = 1) => root.localToWorld(point.set(x * side, y, z));
@@ -138,6 +143,39 @@ export function createShip(scene) {
       const out = random(2.5, 6.5) * side;
       particles.spawn(LOOK.spray, x + side * random(0.5, 1.4), 0.15, from, out, random(2, 4.5) * (0.5 + near), -speed * 0.5, 0.26 + near * 0.24);
       for (let i = 0; i < 2; i++) particles.spawn(LOOK.droplet, x + side * random(0.5, 1.8), 0.15, from, out * random(1, 2), random(2, 8) * (0.5 + near), -speed * random(0.3, 0.7), 0.6 + near * 0.7);
+    }
+  }
+
+  /** Glowing shallows: a wake of light and higher fans of spray at speed. */
+  function stirLight(speed, dt) {
+    const { x, y, z } = ship.position;
+    const near = clamp((6 - y) / 4, 0, 1) * sea.now.alive;
+    if (near === 0) return;
+    glimmer += dt * near * (90 + boost * 70);
+    for (; glimmer > 1; glimmer -= 1) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const from = z + random(-2, 3);
+      particles.spawn(LOOK.plankton, x + side * random(0.2, 2), random(0.2, 0.5), from, side * random(1, 5), 0, -speed * random(0.5, 0.75), random(0.6, 1.7) * (0.5 + near * 0.6), 0.6);
+      if (y > 3.4 || Math.random() > 0.35 + boost * 0.4) continue;
+      particles.spawn(LOOK.jet, x + side * random(1, 2), 0.2, from, side * random(5, 9), random(4, 8) * (0.7 + boost * 0.5), -speed * 0.55, 0.42, 0.5);
+    }
+  }
+
+  /** Water that falls on the craft, and drops that leave its wings and tail. */
+  function shedWater(speed, dt) {
+    const { wet, raining } = sea.now;
+    if (wet < 0.05) return;
+    drip += dt * (raining ? 90 : wet * 26);
+    for (; drip > 1; drip -= 1) {
+      if (raining && Math.random() < 0.6) {
+        const { x, y, z } = ship.position;
+        particles.spawn(LOOK.pour, x + random(-7, 7), y + random(3, 7), z - random(0, 14), 0, random(-9, -4), -speed * 0.75, 0.7, 0.8);
+        continue;
+      }
+      const { x, y, z } = tips[Math.random() < 0.5 ? 0 : 1];
+      const k = Math.random();
+      const { position } = ship;
+      particles.spawn(LOOK.droplet, position.x + (x - position.x) * k, position.y + (y - position.y) * k, z + random(0, 1.4), random(-1, 1), random(-1, 1), -speed * 0.72, 1.1);
     }
   }
 
@@ -237,6 +275,8 @@ export function createShip(scene) {
       muzzle = Math.max(0, muzzle - dt * 14);
       chargeKick = damp(chargeKick, 0, 9, dt);
 
+      player = p;
+      sea.update(dt, p, time);
       pose(state, dt, time);
       root.position.z = chargeKick;
 
@@ -247,6 +287,7 @@ export function createShip(scene) {
       look.shimmer = playing ? smoothstep(0, 0.5, p.invulnerable) : 0;
       look.flash = flash * (prefersReducedMotion() ? 0.4 : 1);
       look.power = 0.85 + boost * 0.7 - brake * 0.35;
+      look.wet = sea.now.wet;
       setLook(look, time, ship.position.z);
 
       const spinning = p.rollT > 0 ? Math.min(1, p.rollT / 0.14, (PLAYER.rollTime - p.rollT) / 0.05 + 0.25) : 0;
@@ -270,11 +311,14 @@ export function createShip(scene) {
       }
       if (dt === 0 || state.status === 'title') return;
       emitWater(state.speed, dt);
+      stirLight(state.speed, dt);
+      shedWater(state.speed, dt);
       const share = p.shield / PLAYER.maxShield;
       if (falling) emitFumes(90, 14, 1.6, dt);
       else if (playing && share < CRITICAL) emitFumes(16 + (CRITICAL - share) * 60, state.speed, 0.62, dt);
     },
     onEvent(event) {
+      sea.onEvent(event, player ?? ship.position);
       if (event.type === 'laser') {
         muzzle = 1;
         muzzleTwin = event.level > 1;

@@ -22,6 +22,8 @@ export function createHullMaterial() {
     uReveal: { value: 1 },
     uPower: { value: 1 },
     uNozzle: { value: 0 },
+    uWet: { value: 0 },
+    uBelow: { value: new THREE.Color(0, 0, 0) },
     uDetail: { value: detail },
     uDecals: { value: createDecalTexture() },
   };
@@ -43,14 +45,16 @@ export function createHullMaterial() {
       uniform float uNozzle;
       varying vec4 vSurface;
       varying vec4 vDecal;
-      varying float vAlong;`);
+      varying float vAlong;
+      varying vec2 vPlan;`);
     vertex = after(vertex, 'begin_vertex', /* glsl */ `
       // The nozzle petals breathe with the throttle.
       transformed.xy += normalize(position.xy - vec2(sign(position.x) * 0.8, 0.02) + 1e-5) * flare * uNozzle;`);
     shader.vertexShader = after(vertex, 'project_vertex', /* glsl */ `
       vAlong = (modelMatrix * vec4(transformed, 1.0)).z - uShipZ;
       vSurface = surface;
-      vDecal = decal;`);
+      vDecal = decal;
+      vPlan = position.xz;`);
 
     let fragment = after(shader.fragmentShader, 'common', /* glsl */ `
       uniform sampler2D uDetail;
@@ -62,7 +66,18 @@ export function createHullMaterial() {
       uniform float uPower;
       varying vec4 vSurface;
       varying vec4 vDecal;
-      varying float vAlong;`);
+      varying float vAlong;
+      varying vec2 vPlan;
+      uniform float uWet;
+      uniform vec3 uBelow;
+      /** Drops that run aft in lanes of their own, each with a fading trail. */
+      float runningDrops(vec2 p, float lanes, float pace) {
+        float x = p.x * lanes;
+        float lane = fract(sin(floor(x) * 91.7 + lanes) * 4375.85);
+        float across = 1.0 - smoothstep(0.05, 0.32, abs(fract(x + 0.12 * sin(p.y * 5.0 + lane * 20.0)) - 0.5));
+        float f = fract(p.y * 0.55 - uTime * pace * (0.6 + lane) + lane * 7.0);
+        return across * (0.35 * smoothstep(0.3, 0.8, f) + 0.65 * smoothstep(0.72, 0.84, f)) * (1.0 - smoothstep(0.84, 0.9, f)) * step(0.3, fract(lane * 13.0));
+      }`);
     fragment = after(fragment, 'color_fragment', /* glsl */ `
       vec3 skin = texture2D(uDetail, vNormalMapUv).rgb;
       vec3 broad = texture2D(uDetail, vNormalMapUv * 0.37 + 0.21).rgb;
@@ -82,12 +97,18 @@ export function createHullMaterial() {
       diffuseColor.rgb *= 1.0 - 0.5 * skin.g * show;
       float grime = smoothstep(0.75, 0.2, occlusion) * (0.35 + 0.65 * broad.b);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.4, 0.4), grime * 0.75);
+      float drops = 0.0;
+      if (uWet > 0.0) {
+        drops = max(runningDrops(vPlan, 17.0, 1.1), 0.6 * runningDrops(vPlan + 3.7, 29.0, 0.8)) * smoothstep(0.0, 0.5, uWet) * show;
+        diffuseColor.rgb *= 1.0 - 0.3 * uWet * show;
+      }
       // Paint chips along the edges down to bare metal.
       float chip = smoothstep(0.62, 0.7, vSurface.w * 0.62 + (skin.b - 0.5) * 0.9 + (broad.b - 0.5) * 0.5) * step(vSurface.x, 1.0) * step(0.01, show);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.53, 0.58), chip * 0.85);`);
     fragment = after(fragment, 'roughnessmap_fragment', /* glsl */ `
       roughnessFactor = clamp(vSurface.x + (skin.b - 0.5) * 0.3 * show + skin.g * 0.25 * show + grime * 0.2, 0.16, 0.95);
-      roughnessFactor = mix(roughnessFactor, 0.38, chip);`);
+      roughnessFactor = mix(roughnessFactor, 0.38, chip);
+      roughnessFactor = mix(roughnessFactor, max(0.14, roughnessFactor * 0.45), uWet);`);
     fragment = after(fragment, 'metalnessmap_fragment', /* glsl */ `
       metalnessFactor = mix(vSurface.y * step(vSurface.x, 1.0), 0.85, chip);`);
     fragment = after(fragment, 'emissivemap_fragment', /* glsl */ `
@@ -98,6 +119,10 @@ export function createHullMaterial() {
       float sweep = pow(0.5 + 0.5 * sin(vAlong * 1.7 - uTime * 9.0), 8.0);
       totalEmissiveRadiance += vec3(0.03, 0.9, 1.8) * uShimmer * (glancing * 0.45 + sweep * 0.4);
       totalEmissiveRadiance += vec3(0.9, 0.08, 0.03) * uFlash;
+      // Drops and the wet film mirror the sky at a glancing angle.
+      totalEmissiveRadiance += vec3(0.5, 0.66, 0.8) * (drops * (0.28 + glancing) + glancing * 0.16 * uWet);
+      // Light from glowing water below wraps around the hull.
+      totalEmissiveRadiance += diffuseColor.rgb * uBelow * smoothstep(-0.55, 1.0, -inverseTransformDirection(normal, viewMatrix).y) * mix(0.3, 1.0, occlusion);
       if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);
     shader.fragmentShader = after(fragment, 'aomap_fragment', /* glsl */ `
       float ambient = mix(0.22, 1.0, occlusion);
