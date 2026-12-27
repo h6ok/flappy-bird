@@ -9,8 +9,8 @@ import { createNoiseTexture } from './noise-texture.js';
 
 export const PARTICLE_BUDGET = 2400;
 
-/** Sprite looks. GLOW, STREAK and the rings add light, the others cover. */
-export const KIND = { GLOW: 0, SMOKE: 1, FIRE: 2, STREAK: 3, RING: 4, FLAT_RING: 5 };
+/** Sprite looks. GLOW, STREAK and the rings add light, the others cover. A MOTE is a glow that sways and twinkles. */
+export const KIND = { GLOW: 0, SMOKE: 1, FIRE: 2, STREAK: 3, RING: 4, FLAT_RING: 5, BUBBLE: 6, MOTE: 7 };
 
 const STRIDE = 24;
 
@@ -57,7 +57,13 @@ const vertexShader = /* glsl */ `
     float grow = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
     float size = mix(aSize.x, aSize.y, aKind == 3.0 ? t : grow);
     vec3 centre = travel(age);
-    if (aKind > 4.5) {
+    if (aKind > 5.5) {
+      // Bubbles and motes wander on their way.
+      float way = aTiming.w * 6.283;
+      centre.x += (sin(age * 2.3 + way) - sin(way)) * 0.45;
+      centre.y += (sin(age * 1.7 + way * 2.0) - sin(way * 2.0)) * 0.3;
+    }
+    if (aKind > 4.5 && aKind < 5.5) {
       // Lies on the water.
       float s = sin(aSize.w), c = cos(aSize.w);
       vec2 q = mat2(c, s, -s, c) * position.xy * size;
@@ -130,6 +136,20 @@ const fragmentShader = /* glsl */ `
     } else if (kind < 3.5) {
       float line = (1.0 - abs(q.x)) * smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.8, 1.0, vUv.y));
       light = colour.rgb * colour.a * line * (1.0 - t * t);
+    } else if (kind > 6.5) {
+      float twinkle = 0.62 + 0.38 * sin(t * 19.0 + vInfo.z * 40.0);
+      float body = exp(-r * r * 7.0) - 0.001;
+      float core = 1.0 - smoothstep(0.05, 0.24, r);
+      float show = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.6, 1.0, t)) * colour.a;
+      light = (colour.rgb * body + vec3(1.1) * core) * show * twinkle;
+      cover = min(0.7, body) * show * 0.6;
+    } else if (kind > 5.5) {
+      // A thin skin with a bright edge and the sky mirrored in it. It pops at the end.
+      float rim = smoothstep(0.55, 0.86, r) * (1.0 - smoothstep(0.88, 0.96, r));
+      float shine = 1.0 - smoothstep(0.08, 0.2, length(q - vec2(-0.32, 0.38)));
+      float show = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.94, 1.0, t)) * colour.a;
+      light = (colour.rgb * (rim + 0.05 * step(r, 0.9)) + vec3(0.9) * shine) * show;
+      cover = (rim * 0.4 + shine * 0.6) * show;
     } else {
       float width = mix(0.07, 0.018, t);
       float ring = (1.0 - smoothstep(0.0, width, abs(r - 0.93 + width)));
