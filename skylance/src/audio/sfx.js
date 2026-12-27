@@ -13,7 +13,8 @@ const LIMITS = {
   telegraph: { max: 1, gap: 0.3 },
   explosion: { max: 5, gap: 0.03 },
   cry: { max: 3, gap: 0.09 },
-  roar: { max: 2, gap: 0.5 },
+  roar: { max: 2, gap: 0 }, // a cry of pain may turn into a call
+  splat: { max: 2, gap: 0.08 },
 };
 
 /** Pitch and tone of each speaker's radio babble. */
@@ -134,6 +135,11 @@ export function createSfx(graph) {
       sweep('sine', out, t, 96, 31, 0.9, 0.5, 0.03);
       if (under) for (let i = 0; i < 6; i++) sweep('sine', out, t + 0.5 + i * 0.16 + rng() * 0.09, 190 + rng() * 160, 430, 0.16, 0.07);
       else wind('highpass', out, t + 0.45, 5200, 2400, 1.5, 0.11, { attack: 0.3 }); // the spray comes down
+    },
+    splat(out, t) {
+      wind('lowpass', out, t, 1500, 260, 0.2, 0.5, { attack: 0.008, q: 2 });
+      sweep('sine', out, t, 260, 85, 0.13, 0.4, 0.006);
+      sweep('sine', out, t + 0.07, 340, 620, 0.06, 0.12, 0.01);
     },
     /** A body going past, on and on: water dragged along it, and its ribs. */
     coil(out, t, { seconds = 9 }) {
@@ -368,7 +374,7 @@ export function createSfx(graph) {
   };
 
   /** Rough lengths, used for voice counting only. */
-  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6, cry: 0.5, roar: 2.6 };
+  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6, cry: 0.5, roar: 2.6, splat: 0.3 };
 
   return {
     /**

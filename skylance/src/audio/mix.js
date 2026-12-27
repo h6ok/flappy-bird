@@ -57,6 +57,8 @@ export const EVENT_SOUNDS = {
   },
   breach: (event) => at('splash', 0.4 * bulk(event))(event),
   dive: (event) => at('splash', 0.33 * bulk(event), () => ({ under: true }))(event),
+  splat: at('splat', 0.7),
+  ink: at('splash', 0.2, () => ({ under: true })),
   coil: at('coil', 0.2, (e) => ({ seconds: e.seconds })),
   enemyFire: at('enemyFire', 1.66),
   deflect: at('deflect', 0.57),
