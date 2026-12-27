@@ -5,6 +5,10 @@
  *
  * Melodies are written one bar per string as `note:sixteenths`, `-` is a rest.
  * Patterns are one character per sixteenth.
+ *
+ * Creatures live in another sound: `drone` holds one low note a bar, `swell` is
+ * bowed and slow, `glass` rings and dies away, `heart` beats. Their bars may be
+ * silent: `rests` lists the bars of a section in which every pattern stops.
  */
 
 const PITCH = { C: 0, 'C#': 1, Db: 1, D: 2, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
@@ -57,10 +61,17 @@ const HALF = { kick: 'x.....x...x.....', snare: '........x.......', hat: '..o...
 
 /**
  * `reactive` tracks bring layers forward with the action.
- * @typedef {{ chords: string[], lead?: string[], double?: boolean, kick?: string, snare?: string,
+ * @typedef {{ chords: string[], pad?: boolean, rests?: number[], drone?: string[], swell?: string[], glass?: string[], heart?: string, lead?: string[], double?: boolean, kick?: string, snare?: string,
  *   hat?: string, perc?: string, bass?: string, arp?: string, fill?: boolean, crash?: boolean }} Section
- * @type {Record<string, { bpm: number, reactive?: boolean, sections: Section[], loopFrom: number | null, mix: Record<string, number> }>}
+ * `parts` lists the section each part begins with; a part repeats until `cue` calls the next.
+ * @type {Record<string, { bpm: number, parts?: number[], reactive?: boolean, sections: Section[], loopFrom: number | null, mix: Record<string, number> }>}
  */
+/** What plays in flight, against the boss and after it, by stage. */
+export const STAGE_MUSIC = {
+  coast: { playing: 'stage', boss: 'boss', clear: 'clear' },
+  reef: { playing: 'reef', boss: 'undertow', clear: 'story' },
+};
+
 export const TRACKS = {
   title: {
     bpm: 96,
@@ -149,6 +160,89 @@ export const TRACKS = {
         lead: ['D4:6 E4:2 F4:8', 'G4:6 F4:2 Eb4:8', 'D4:4 Bb3:4 G3:8', 'C#4:16'],
         bass: 'r.......r.......', kick: 'x..x............', arp: '4.......3.......',
       },
+    ],
+  },
+
+  // Wonder first: glass over a slow swell. Towards the ship graves the lights go out and the sea is heard.
+  reef: {
+    bpm: 104,
+    reactive: true,
+    loopFrom: 1,
+    mix: { drums: 0.62, perc: 0.5, bass: 0.8, pad: 1.55, arp: 0.72, lead: 0.55, drone: 0.7, swell: 0.95, glass: 1.2 },
+    sections: [
+      { chords: ['Dm', 'Dm', 'Bb', 'Bb'], glass: ['D5:6 E5:6 F5:4', 'A5:16', '-:4 F5:6 D5:6', 'Bb4:16'], drone: ['D2', 'D2', 'Bb1', 'Bb1'] },
+      {
+        chords: ['Dm', 'Bb', 'Gm', 'C', 'Dm', 'Bb', 'Gm', 'A'],
+        glass: ['D5:6 E5:6 F5:4', 'A5:10 F5:6', 'G5:6 A5:6 Bb5:4', 'G5:12 E5:4', 'D5:6 E5:6 F5:4', 'D6:10 A5:6', 'Bb5:6 A5:6 G5:4', 'E5:16'],
+        kick: 'x.........x.....', hat: '....o.......o...', perc: '..x...x...x...x.', bass: 'r.....r...r.....', arp: '0..2..4..2..1..3', drone: ['D2', 'Bb1', 'G1', 'C2', 'D2', 'Bb1', 'G1', 'A1'],
+      },
+      {
+        chords: ['Gm', 'Dm', 'Eb', 'Bb', 'Gm', 'Dm', 'Eb', 'A'],
+        swell: ['D4:10 Bb3:6', 'A3:16', 'G3:8 Bb3:8', 'D4:12 -:4', 'G4:10 D4:6', 'F4:12 D4:4', 'Eb4:16', 'C#4:12 -:4'],
+        kick: 'x..x......x.....', snare: '........o.......', hat: '..o...o...o...o.', perc: 'x..x..x..x..x.x.', bass: 'r..r....r..r..5.', arp: '4..3..2..1..0..1',
+      },
+      // The ship graves: hardly anything, and not every bar.
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Dm', 'Dm', 'Dm', 'Eb', 'A'], pad: false, rests: [1, 3, 5],
+        drone: ['D1', 'D1', 'Eb1', 'D1', 'D1', 'D1', 'Eb1', 'A1'],
+        glass: ['A5:4 -:12', '-:16', '-:8 Bb5:8', '-:16', 'D6:4 -:12', '-:16', '-:6 Ab5:10', '-:16'],
+        swell: ['-:16', 'D3:12 -:4', '-:16', 'F3:10 -:6', '-:16', 'D3:12 -:4', 'Eb3:16', 'E3:12 -:4'],
+        kick: 'x...............', perc: '....x.......x...', bass: 'r...............',
+      },
+      {
+        chords: ['Dm', 'Bb', 'Gm', 'C', 'Bb', 'Dm', 'Gm', 'A'],
+        glass: ['D5:6 E5:6 F5:4', 'A5:10 F5:6', 'G5:6 A5:6 Bb5:4', 'G5:16', 'F5:6 A5:6 D6:4', 'A5:16', 'Bb5:6 A5:6 G5:4', 'C#5:16'],
+        swell: ['D4:16', 'D4:16', 'Bb3:16', 'E4:16', 'F4:16', 'D4:16', 'D4:16', 'E4:16'],
+        kick: 'x..x..x...x..x..', snare: '........o......o', hat: '..o...o...o...o.', perc: '..x..x..x..x..x.', bass: 'r..r..r...r..r5.', arp: '0..2..4..2..1..3',
+      },
+    ],
+  },
+
+  /**
+   * Undertow. First only a shadow, and almost silence; then the gills, the
+   * coils, the throat. It grows by coming closer, not by getting louder: each
+   * part keeps a bar in which nothing moves but the drone.
+   * Its motif is the rising figure of the Lancers gone wrong: D-Eb-F-Ab.
+   */
+  undertow: {
+    bpm: 92,
+    loopFrom: 0,
+    parts: [0, 1, 3, 5],
+    mix: { drums: 0.95, perc: 0.7, bass: 0.95, pad: 0.75, arp: 0.6, lead: 0.5, drone: 0.62, swell: 1, glass: 0.7 },
+    sections: [
+      { chords: ['Dm', 'Dm', 'Dm', 'Eb'], pad: false, rests: [1, 3], drone: ['D1', 'D1', '-', 'Eb1'], heart: 'x...............', glass: ['-:16', '-:16', '-:10 Ab5:6', '-:16'] },
+
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Dm'], pad: false, rests: [3], drone: ['D1', 'D1', 'Eb1', 'D1'],
+        swell: ['D3:8 Eb3:8', 'F3:4 Ab3:12', 'G3:8 Eb3:8', 'D3:12 -:4'],
+        heart: 'x.......x.......', bass: 'r.....r...s.....', perc: '....x.......x...',
+      },
+      {
+        chords: ['Gm', 'Dm', 'Eb', 'A'], pad: false, rests: [3], drone: ['G1', 'D1', 'Eb1', 'A1'],
+        swell: ['Bb3:16', 'Ab3:4 F3:12', 'G3:8 Bb3:8', 'C#4:16'], glass: ['-:16', '-:8 Ab5:8', '-:16', '-:4 A5:12'],
+        heart: 'x.......x.......', kick: 'x.........x.....', bass: 'r..r..r...s.....', perc: '....x...x...x...',
+      },
+
+      // Round and round.
+      {
+        chords: ['Dm', 'Eb', 'Dm', 'Eb'], pad: false, drone: ['D1', 'Eb1', 'D1', 'Eb1'],
+        swell: ['D3:8 Eb3:8', 'F3:8 Ab3:8', 'D4:8 Ab3:8', 'G3:8 Eb3:8'],
+        kick: 'x.....x...x.....', perc: 'x..x..x..x..x..x', bass: 'r..r..r..r..s.r.', arp: '0.1.2.1.0.1.2.1.', heart: '........x.......',
+      },
+      {
+        chords: ['Gm', 'Eb', 'Dm', 'A'], rests: [3], drone: ['G1', 'Eb1', 'D1', 'A1'],
+        swell: ['G3:8 Bb3:8', 'Eb4:16', 'F4:8 Ab4:8', 'A4:12 -:4'], glass: ['-:16', '-:16', '-:16', 'E6:16'],
+        kick: 'x..x..x...x..x..', snare: '........x.......', perc: 'x..x..x..x..x..x', bass: 'r..r..r..r..s.r.', arp: '0.1.2.3.2.1.2.1.',
+      },
+
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Eb', 'Dm', 'Gm', 'Eb', 'A'], rests: [7], drone: ['D1', 'D1', 'Eb1', 'Eb1', 'D1', 'G1', 'Eb1', 'A1'],
+        swell: ['D3:16', 'D3:8 Ab3:8', 'G3:16', 'Eb3:8 Bb3:8', 'D4:16', 'D4:8 G4:8', 'Bb4:8 G4:8', 'A4:16'],
+        lead: ['D4:3 Eb4:3 F4:4 Ab4:6', 'A4:10 -:6', 'Eb4:3 F4:3 G4:4 Bb4:6', 'A4:4 G4:12', 'D5:3 Eb5:3 F5:4 Ab5:6', 'G5:10 -:6', 'Eb5:3 F5:3 G5:4 Bb5:6', 'A5:8 -:8'],
+        kick: 'x..x..x.x..x..x.', snare: '....x.......x...', perc: 'x.xx.xx.x.xx.xx.', bass: 'r.rr..r.r.rr..s.', arp: '0.0.1.0.0.2.0.1.', heart: '',
+      },
+      // It holds its breath, and so does everybody else.
+      { chords: ['Dm', 'Dm'], pad: false, rests: [1], drone: ['D1', 'Eb1'], heart: 'x...x...x...x...', glass: ['-:8 Ab5:8', '-:16'] },
     ],
   },
 

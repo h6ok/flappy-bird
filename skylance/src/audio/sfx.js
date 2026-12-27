@@ -12,6 +12,8 @@ const LIMITS = {
   shieldHit: { max: 3, gap: 0.05 },
   telegraph: { max: 1, gap: 0.3 },
   explosion: { max: 5, gap: 0.03 },
+  cry: { max: 3, gap: 0.09 },
+  roar: { max: 2, gap: 0.5 },
 };
 
 /** Pitch and tone of each speaker's radio babble. */
@@ -67,7 +69,95 @@ export function createSfx(graph) {
     if (s > 0.9) wind('bandpass', out, t + 0.09, 900, 160, length * 1.1, 0.4, { attack: 0.05 });
   }
 
+  /**
+   * One breath through a throat. `bend` and `open` are its pitch, relative to
+   * `pitch`, and its opening in Hz at the start, the height and the end.
+   */
+  function breath(out, t, { pitch, seconds, bend, open, peak, attack = 0.35, growl = 0, split = 1.5, air = 0.12 }) {
+    const top = t + seconds * attack;
+    const end = t + seconds;
+    let body = envelope(out, t, peak, seconds * attack, seconds * 0.1, seconds * (0.9 - attack));
+    if (growl) {
+      const rattle = graph.gain(0.62, body);
+      const lfo = osc('triangle', growl, t, end, graph.gain(0.38, rattle.gain));
+      lfo.frequency.linearRampToValueAtTime(growl * 1.7, end);
+      body = rattle;
+    }
+    const throat = filter('lowpass', open[0], body, 5);
+    throat.frequency.setValueAtTime(open[0], t);
+    throat.frequency.linearRampToValueAtTime(open[1], top);
+    throat.frequency.linearRampToValueAtTime(open[2], end);
+    for (const [ratio, amount, detune] of [[1, 0.42, -9], [1, 0.42, 10], [split, 0.2, 3], [2.02, 0.16, 0]]) {
+      const o = osc('sawtooth', pitch * ratio * bend[0], t, end + 0.05, graph.gain(amount, throat), detune);
+      o.frequency.exponentialRampToValueAtTime(pitch * ratio * bend[1], top);
+      o.frequency.exponentialRampToValueAtTime(pitch * ratio * bend[2], end);
+    }
+    wind('bandpass', out, t, open[0] * 1.4, open[1] * 1.4, seconds * 0.8, peak * air, { attack: seconds * attack * 0.6, q: 1.4 });
+  }
+
+  /**
+   * What a creature says. Large ones are felt first: a swell too low to be a
+   * tone, then the voice, then its echo off the sea floor.
+   */
+  function cry(out, t, { kind, pitch, seconds }) {
+    const large = pitch < 110;
+    const wide = large ? 1 : 0.7;
+    const at = (hz) => clamp(hz * wide + pitch * (large ? 3 : 2.2), 90, 7000);
+    const say = (later, options) => breath(out, t + later, { pitch, seconds, ...options });
+    if (kind === 'call') {
+      if (!large) { // two notes, the second an answer to the first
+        say(0, { seconds: seconds * 0.45, bend: [0.8, 1.25, 1], open: [at(200), at(1400), at(400)], peak: 0.34, attack: 0.2 });
+        say(seconds * 0.5, { seconds: seconds * 0.6, bend: [1.1, 1.5, 0.9], open: [at(200), at(1700), at(300)], peak: 0.26, attack: 0.2 });
+        return;
+      }
+      const o = osc('sine', pitch * 0.8, t, t + 2.6, envelope(out, t, 0.2, 1.1, 0.2, 1.2));
+      o.frequency.linearRampToValueAtTime(pitch * 1.1, t + 1.5);
+      say(0.95, { bend: [0.86, 1.5, 0.78], open: [150, 640, 130], peak: 0.27, split: 1.49 });
+      say(0.95 + seconds * 0.82, { bend: [0.84, 1.42, 0.7], open: [120, 330, 100], peak: 0.1, split: 1.49 });
+    } else if (kind === 'threat') { // draws breath, then a growl that grows until the attack
+      wind('bandpass', out, t, at(160), at(900), seconds * 0.22, 0.13, { attack: seconds * 0.1, q: 1.2 });
+      say(seconds * 0.12, { seconds: seconds * 0.62, bend: [0.72, 0.8, 1.06], open: [at(60), at(240), at(760)], peak: large ? 0.44 : 0.25, attack: 0.68, growl: large ? 11 : 27, split: 1.06 });
+    } else if (kind === 'hurt') {
+      say(0, { seconds: seconds * 0.42, bend: [1.2, 2.3, 1.05], open: [at(500), at(1500), at(180)], peak: large ? 0.36 : 0.24, attack: 0.1, growl: large ? 23 : 0, split: 1.41 });
+    } else { // sink: it lets go, and what was a discord comes to rest on a fifth
+      say(0, { seconds: seconds * 1.15, bend: [1.3, 1.12, 0.62], open: [at(300), at(520), at(20)], peak: large ? 0.3 : 0.15, attack: 0.16, split: 1.5, air: 0.3 });
+      notes(out, t + seconds * 0.3, [1, 1.5, 2].map((k) => clamp(pitch * 8, 280, 900) * k), seconds * 0.16, Math.max(0.5, seconds * 0.5), large ? 0.035 : 0.018, 'sine');
+    }
+  }
+
   const SOUNDS = {
+    cry,
+    roar: cry,
+    /** Tons of water, thrown up or closing over a back. */
+    splash(out, t, { under }) {
+      wind('lowpass', out, t, under ? 1500 : 3400, 130, under ? 1.7 : 2.3, 0.6, { attack: under ? 0.16 : 0.07 });
+      sweep('sine', out, t, 96, 31, 0.9, 0.5, 0.03);
+      if (under) for (let i = 0; i < 6; i++) sweep('sine', out, t + 0.5 + i * 0.16 + rng() * 0.09, 190 + rng() * 160, 430, 0.16, 0.07);
+      else wind('highpass', out, t + 0.45, 5200, 2400, 1.5, 0.11, { attack: 0.3 }); // the spray comes down
+    },
+    /** A body going past, on and on: water dragged along it, and its ribs. */
+    coil(out, t, { seconds = 9 }) {
+      const g = envelope(out, t, 0.3, seconds * 0.35, seconds * 0.2, seconds * 0.45);
+      const water = filter('bandpass', 160, g, 1.1);
+      water.frequency.setValueAtTime(160, t);
+      water.frequency.linearRampToValueAtTime(420, t + seconds * 0.5);
+      water.frequency.linearRampToValueAtTime(130, t + seconds);
+      hiss(t, t + seconds, water);
+      const ribs = graph.gain(0.5, g);
+      osc('sine', 3.1, t, t + seconds, graph.gain(0.5, ribs.gain));
+      osc('triangle', 41, t, t + seconds, ribs);
+      osc('triangle', 43.4, t, t + seconds, ribs);
+    },
+    /** A creature is no machine: its light goes out in bubbles and glass. */
+    dissolve(out, t, { size = 2 }) {
+      const s = clamp(size / 3, 0.4, 2);
+      wind('bandpass', out, t, 500, 1900, 0.3 + s * 0.25, 0.34, { attack: 0.04, q: 1 });
+      sweep('sine', out, t, 210, 620, 0.16 + s * 0.08, 0.3, 0.01);
+      for (let i = 0; i < 3 + Math.round(s * 3); i++) {
+        const f = 700 * (1 + rng() * 2.4);
+        sweep('sine', out, t + 0.04 + i * 0.055 + rng() * 0.03, f, f * 1.3, 0.1 + rng() * 0.2, 0.1);
+      }
+    },
     laser(out, t, { power = 1 }) {
       const bend = 1 + (rng() - 0.5) * 0.05;
       const tone = filter('lowpass', 5200, out);
@@ -278,7 +368,7 @@ export function createSfx(graph) {
   };
 
   /** Rough lengths, used for voice counting only. */
-  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6 };
+  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6, cry: 0.5, roar: 2.6 };
 
   return {
     /**
