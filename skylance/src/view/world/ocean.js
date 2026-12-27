@@ -8,13 +8,13 @@ import { KEY, LOW_SKY, glslVec3 } from './atmosphere.js';
 
 const CELL = 5; // metres per row; the mesh follows the ship in steps of this
 const NEAR_ROWS = 62;
-const MAX_MIRRORS = 6;
-const MAX_SHADOWS = 7;
+export const MAX_MIRRORS = 6;
+export const MAX_SHADOWS = 7;
 /** The light version looks at the nearest obstacles and shadows only, and saves texture reads. */
 const DETAIL = { full: { mirrors: MAX_MIRRORS, shadows: MAX_SHADOWS }, lite: { mirrors: 2, shadows: 3 } };
 
 /** Fine rows near the camera, wide flat ones out to the horizon. */
-function seaGeometry() {
+export function seaGeometry() {
   const xs = [];
   for (let x = 0; x < 60; x += 5) xs.push(x);
   for (let x = 60, w = 7; x < 900; x += w, w *= 1.28) xs.push(x);
@@ -45,9 +45,9 @@ function seaGeometry() {
   return geometry;
 }
 
-export function createOcean({ uniforms }, tile) {
+/** Tells a water shader what stands in the water, what flies over it and where the craft is. */
+export function createSeaWatch() {
   const own = {
-    tile: { value: tile },
     // Mirrored boxes: centre + visibility, half extents.
     uMirrorAt: { value: Array.from({ length: MAX_MIRRORS }, () => new THREE.Vector4()) },
     uMirrorSize: { value: Array.from({ length: MAX_MIRRORS }, () => new THREE.Vector3()) },
@@ -56,6 +56,42 @@ export function createOcean({ uniforms }, tile) {
     uShip: { value: new THREE.Vector4() }, // x, y, z, bank
     uShipOn: { value: 1 },
   };
+  return {
+    uniforms: own,
+    update(state) {
+      const p = state.player;
+      own.uShip.value.set(p.x, p.y, p.z, p.yaw * 1.4);
+      own.uShipOn.value = state.status === 'over' ? 0 : 1;
+      const { obstacles, enemies } = state;
+      for (let i = 0; i < MAX_MIRRORS; i += 1) {
+        const o = obstacles[i];
+        const at = own.uMirrorAt.value[i];
+        if (!o) at.w = 0;
+        else {
+          at.set(o.x, o.y, o.z, 1 - THREE.MathUtils.smoothstep(p.z - o.z, 160, 215));
+          own.uMirrorSize.value[i].set(o.hw, o.hh, o.hd);
+        }
+      }
+      // Enemies ahead cast round shadows, softer the higher they fly.
+      let used = 0;
+      for (let i = 0; i < enemies.length && used < MAX_SHADOWS; i += 1) {
+        const e = enemies[i];
+        const range = p.z - e.z;
+        if (range > 130 || range < -10) continue;
+        own.uShadow.value[used].set(e.x, e.z - e.y * 0.5, e.radius * (1.1 + e.y * 0.03), 0.62 * (1 - range / 150));
+        used += 1;
+      }
+      for (; used < MAX_SHADOWS; used += 1) own.uShadow.value[used].w = 0;
+    },
+  };
+}
+
+/** The sea follows the craft in steps that leave its facets where they are. */
+export const snapToCells = (z) => Math.round(z / CELL / 2) * CELL * 2;
+
+export function createOcean({ uniforms }, tile) {
+  const watch = createSeaWatch();
+  const own = { tile: { value: tile }, ...watch.uniforms };
   const createMaterial = ({ mirrors, shadows }, lite) => new THREE.ShaderMaterial({
     uniforms: { ...uniforms, ...own },
     defines: lite ? { SEA_LITE: '' } : {},
@@ -213,35 +249,16 @@ export function createOcean({ uniforms }, tile) {
     object: mesh,
     /** Hidden stand-in, so both versions are compiled at start-up (geometry attributes are part of a program). */
     sample: new THREE.Mesh(mesh.geometry, materials.lite),
+    dispose() {
+      for (const material of Object.values(materials)) material.dispose();
+    },
     /** @param {'full' | 'lite'} version */
     setDetail(version) {
       mesh.material = materials[version];
     },
     update(state) {
-      const p = state.player;
-      mesh.position.z = Math.round(p.z / CELL / 2) * CELL * 2;
-      own.uShip.value.set(p.x, p.y, p.z, p.yaw * 1.4);
-      own.uShipOn.value = state.status === 'over' ? 0 : 1;
-      const { obstacles, enemies } = state;
-      for (let i = 0; i < MAX_MIRRORS; i += 1) {
-        const o = obstacles[i];
-        const at = own.uMirrorAt.value[i];
-        if (!o) at.w = 0;
-        else {
-          at.set(o.x, o.y, o.z, 1 - THREE.MathUtils.smoothstep(p.z - o.z, 160, 215));
-          own.uMirrorSize.value[i].set(o.hw, o.hh, o.hd);
-        }
-      }
-      // Enemies ahead cast round shadows, softer the higher they fly.
-      let used = 0;
-      for (let i = 0; i < enemies.length && used < MAX_SHADOWS; i += 1) {
-        const e = enemies[i];
-        const range = p.z - e.z;
-        if (range > 130 || range < -10) continue;
-        own.uShadow.value[used].set(e.x, e.z - e.y * 0.5, e.radius * (1.1 + e.y * 0.03), 0.62 * (1 - range / 150));
-        used += 1;
-      }
-      for (; used < MAX_SHADOWS; used += 1) own.uShadow.value[used].w = 0;
+      mesh.position.z = snapToCells(state.player.z);
+      watch.update(state);
     },
   };
 }
