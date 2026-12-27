@@ -7,7 +7,8 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  reporter: 'list',
+  // Steps with their times show in the CI log where a slow test spent them.
+  reporter: [['list', { printSteps: Boolean(process.env.CI) }]],
   use: {
     browserName,
     // Headless Firefox has no WebGL without a GPU; in a window (Xvfb on CI) it does.

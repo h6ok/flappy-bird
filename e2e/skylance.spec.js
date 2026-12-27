@@ -84,11 +84,11 @@ test.describe('SKYLANCE interface', () => {
   let site;
   test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
   test.afterAll(() => site.close());
-  const open = (page, query = '?debug') => page.goto(`${site.url}skylance/index.html${query}`);
-  const fly = (page) => page.evaluate(() => {
+  const open = (page, query = '?debug') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  const fly = (page) => test.step('fly', () => page.evaluate(() => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
-  });
+  }));
   const advance = (page, seconds) => page.evaluate((time) => {
     window.skylance.advance(time);
     const { player, status } = window.skylance.state;
@@ -166,15 +166,15 @@ test.describe('SKYLANCE interface', () => {
   test('the result shows the run, and a record is kept', async ({ page }) => {
     await open(page);
     await fly(page);
-    await page.evaluate(() => {
+    await test.step('crash', () => page.evaluate(() => {
       const { state, advance: run } = window.skylance;
       Object.assign(state, { score: 4321, hits: 12, lives: 0, status: 'over' });
       state.events.push({ type: 'over' });
       run(0.5);
-    });
+    }));
     await expect(page.locator('#menu')).toBeHidden(); // the crash plays first
     await expect(page.locator('.aim')).toBeHidden();
-    await page.evaluate(() => window.skylance.advance(1.1));
+    await test.step('result', () => page.evaluate(() => window.skylance.advance(1.1)));
     await expect(page.getByRole('heading', { name: 'Mission failed' })).toBeVisible();
     await expect(page.locator('#menu .total')).toContainText('4,321');
     await expect(page.locator('#menu .record')).toContainText('New record');
