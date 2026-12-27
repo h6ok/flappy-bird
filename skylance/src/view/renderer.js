@@ -37,6 +37,7 @@ export function createRenderer(canvas) {
   }));
   const rig = createCameraRig(camera);
   const parts = [world]; // the others join during the start-up
+  let enemies = null;
   const post = createPost(renderer, scene, camera);
   const warmUp = createWarmUp(scene);
 
@@ -88,7 +89,8 @@ export function createRenderer(canvas) {
       model();
       yield;
     }
-    parts.push(createEnemyViews(scene));
+    enemies = createEnemyViews(scene);
+    parts.push(enemies);
     yield;
     parts.push(createEffects(scene), rig);
     yield* world.prepare();
@@ -119,14 +121,22 @@ export function createRenderer(canvas) {
   async function load(id, onProgress) {
     await start;
     if (world.has(id)) return;
-    // Fetching is the first half of the bar, building the second.
-    const { steps, object, finish } = await world.load(id, (share) => onProgress(share * 0.5));
+    // Fetching is the first half of the bar, building the second. The scenery is the larger part of the files.
+    const share = { scenery: 0, creatures: 0 };
+    const fetched = (part, value) => {
+      share[part] = value;
+      onProgress(share.scenery * 0.4 + share.creatures * 0.1);
+    };
+    const [{ steps, object, finish }] = await Promise.all([
+      world.load(id, (value) => fetched('scenery', value)),
+      enemies.prepare(id).then(() => fetched('creatures', 1)),
+    ]);
     const work = createStartup((function* build() {
       for (const [i, step] of steps.entries()) {
         step();
         yield onProgress(0.5 + (i / steps.length) * 0.4);
       }
-      post.compile(object);
+      post.compile(); // the creatures joined the scene as well
       for (let frames = 0; frames < 240 && !compiled(); frames += 1) yield FRAME;
       const warm = warmUp.steps(object, draw);
       for (const [i, step] of warm.entries()) {
@@ -162,7 +172,7 @@ export function createRenderer(canvas) {
   let gaveUp = null; // the stage that could not be loaded in passing
   /** Show the stage that is played even if nobody prepared it, for example the first one behind the title. */
   function follow({ stage: { id } }) {
-    if (world.shows(id) || id === gaveUp || loading.has(id) || world.has(id) || !world.knows(id)) return;
+    if (world.has(id) || id === gaveUp || loading.has(id) || !world.knows(id)) return;
     prepareStage(id).catch(() => { gaveUp = id; });
   }
 

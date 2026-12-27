@@ -115,16 +115,17 @@ export function createWorld(scene, renderer) {
     },
     /** Whether there is a look for this stage at all. */
     knows: (id) => id in LOOKS,
-    shows: (id) => shown.id === id,
-    /** Whether a stage can start without further work. */
-    has: (id) => (shown.id === id && !shown.chores.length && !shared.length) || waiting?.id === id,
+    /**
+     * Whether a stage can start. The one on show can, even if models further along
+     * the way are still missing: `work` builds them in time.
+     */
+    has: (id) => shown.id === id || waiting?.id === id,
     /**
      * Load a stage next to the one on show.
      * @returns {Promise<{ steps: (() => void)[], object: THREE.Object3D, finish: () => void }>} do all steps, then
      *   call `finish`; the stage appears by itself when the game switches to it
      */
     async load(id, onProgress) {
-      if (shown.id === id) return { steps: [...shown.chores.splice(0), ...shared.splice(0)], object: samples, finish() {} };
       const { createStage, assets } = await LOOKS[id](onProgress);
       const stage = assemble(id, (kit) => createStage(kit, assets));
       return {
