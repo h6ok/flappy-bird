@@ -57,9 +57,9 @@ export function writePack(path, models, raw = {}) {
       life[o * 4] = byte(mesh.glow[i]);
       life[o * 4 + 1] = byte(mesh.sway[i]);
       life[o * 4 + 2] = byte(mesh.amber[i]);
-      // Where one species ends and another begins.
+      // Where one species ends and another begins, unless the model says so itself.
       const [x, y, z] = [mesh.position[i * 3], mesh.position[i * 3 + 1], mesh.position[i * 3 + 2]];
-      life[o * 4 + 3] = byte((fbm(x * 0.085 + 7, y * 0.085, z * 0.085) - 0.5) * 2.2 + 0.5);
+      life[o * 4 + 3] = byte(mesh.field ? mesh.field[i] : (fbm(x * 0.085 + 7, y * 0.085, z * 0.085) - 0.5) * 2.2 + 0.5);
     });
     head[name] = {
       ...rest, count, min: min.map((v) => +v.toFixed(3)), span: span.map((v) => +v.toFixed(3)),

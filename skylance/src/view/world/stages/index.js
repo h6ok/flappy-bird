@@ -23,22 +23,27 @@
  *
  * @typedef {(kit: Kit, assets?: object) => Look} CreateStage
  */
-import { STAGES } from '../../../sim/stage.js';
+import { stageById } from '../../../sim/stage.js';
 import { fetchFile } from '../pack.js';
 import { createStage as createCoast } from './coast.js';
 import { createStage as createReef } from './reef.js';
+import { createStage as createValley } from './valley.js';
 
 export const FIRST = { id: 'coast', createStage: createCoast };
 
-/** Metres of rail; until a stage is in the script it is looked at over the length of the first. */
-const lengthOf = (id) => (STAGES.find((stage) => stage.id === id) ?? STAGES[0]).length;
+/** What a stage's own file holds, and how long its rail is. */
+async function fetchScenery(id, url, onProgress) {
+  return { scenery: await fetchFile(url, onProgress), length: stageById(id).length };
+}
 
 /** @type {Record<string, (onProgress: (share: number) => void) => Promise<{ createStage: CreateStage, assets?: object }>>} */
 export const LOOKS = {
   coast: async () => FIRST,
   async reef(onProgress) {
     // The code is part of the game: some browsers never ask again for a module that failed once.
-    const scenery = await fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress);
-    return { createStage: createReef, assets: { scenery, length: lengthOf('reef') } };
+    return { createStage: createReef, assets: await fetchScenery('reef', new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress) };
+  },
+  async valley(onProgress) {
+    return { createStage: createValley, assets: await fetchScenery('valley', new URL('../../../../assets/valley/world/scenery.bin', import.meta.url), onProgress) };
   },
 };

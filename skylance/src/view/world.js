@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { damp } from '../core/math.js';
-import { STAGES } from '../sim/stage.js';
+import { stageById } from '../sim/stage.js';
 import { seeThrough } from './ship/see-through.js';
 import { settings } from '../ui/settings.js';
 import { createAtmosphere } from './world/atmosphere.js';
@@ -19,7 +19,7 @@ import { createTile } from './world/tile.js';
 const APPEAR = [196, 238];
 
 /** The obstacles a stage's script will bring. */
-const obstaclesOf = (id) => (STAGES.find((stage) => stage.id === id)?.script ?? []).filter(({ kind }) => kind === 'obstacle');
+const obstaclesOf = (id) => stageById(id).script.filter(({ kind }) => kind === 'obstacle');
 
 /** Free everything a tree of objects holds on the GPU. @param {Set<THREE.Material>} shared materials that stay */
 function disposeTree(root, shared) {

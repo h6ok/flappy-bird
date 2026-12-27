@@ -16,8 +16,10 @@ export const glslVec3 = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join
 /**
  * Low sky as a tint of the fog colour. Fog, sky, sea and haze all use it, so
  * anything fully fogged is exactly the sky behind it and there is no hard line.
+ * @param {{ up: string, away: string, aside: string, middle: string }} tints as RGB: higher up, away from the sun,
+ *   on the way there, and what stands halfway in the haze
  */
-export const LOW_SKY = /* glsl */ `
+export const lowSkyWith = ({ up, away, aside, middle }) => /* glsl */ `
 #ifndef LOW_SKY
 #define LOW_SKY
 const vec3 SUN_DIR = ${glslVec3(SUN)};
@@ -25,21 +27,22 @@ vec3 lowSky(vec3 horizon, vec3 dir) {
   float up = clamp(dir.y, 0.0, 1.0);
   float s = max(dot(dir, SUN_DIR), 0.0);
   float s2 = s * s, s4 = s2 * s2, s16 = s4 * s4 * s4 * s4;
-  vec3 c = horizon * mix(vec3(1.0), vec3(0.5, 0.86, 1.36), smoothstep(0.0, 0.26, up));
+  vec3 c = horizon * mix(vec3(1.0), vec3(${up}), smoothstep(0.0, 0.26, up));
   // Away from the sun the low sky turns from gold to a clear blue.
   // By way of rose: gold and blue mixed directly would be grey.
   float to = dot(dir, SUN_DIR);
-  c *= mix(vec3(0.42, 0.9, 1.95), mix(vec3(0.94, 0.8, 1.22), vec3(1.0), smoothstep(0.35, 0.9, to)), smoothstep(-0.45, 0.5, to));
+  c *= mix(vec3(${away}), mix(vec3(${aside}), vec3(1.0), smoothstep(0.35, 0.9, to)), smoothstep(-0.45, 0.5, to));
   return c * (1.0 + vec3(0.06, 0.0, -0.08) * s4 + vec3(0.3, 0.1, -0.06) * s16);
 }
 /** Depth haze: crisp nearby, cool in the middle distance, exactly the low sky at the end. */
 vec3 inHaze(vec3 c, vec3 horizon, vec3 dir, float depth, float from, float to) {
   float t = clamp((depth - from) / (to - from), 0.0, 1.0);
-  vec3 air = lowSky(horizon, dir) * mix(vec3(0.5, 0.71, 1.0), vec3(1.0), smoothstep(0.3, 1.0, t));
+  vec3 air = lowSky(horizon, dir) * mix(vec3(${middle}), vec3(1.0), smoothstep(0.3, 1.0, t));
   return mix(c, air, t * (0.4 + t * (1.2 - 0.6 * t)));
 }
 #endif
 `;
+export const LOW_SKY = lowSkyWith({ up: '0.5, 0.86, 1.36', away: '0.42, 0.9, 1.95', aside: '0.94, 0.8, 1.22', middle: '0.5, 0.71, 1.0' });
 
 /** Patch the fog chunks so every fogged material, whoever owns it, melts into the sky. */
 function patchFog() {

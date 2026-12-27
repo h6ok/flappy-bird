@@ -46,8 +46,10 @@ function footprint({ attributes: { position } }) {
  * @param {{ spacing: number, wide: [number, number], narrow: [number, number] }[]} options.lanes
  * @param {(x: number, along: number) => number} options.ground height of the ground
  * @param {number} [options.detail] copies further away than this use the light version
+ * @param {number} [options.perRow] small models on every five metres of ground
+ * @param {boolean} [options.rooted] models stand on the ground, which is land; otherwise they stand at sea level
  */
-export function createProcession({ models, material, plan, lanes, ground, detail = 60 }) {
+export function createProcession({ models, material, plan, lanes, ground, detail = 60, perRow = COVER.perRow, rooted = false }) {
   const root = new THREE.Group();
   const kinds = new Map();
   const { biomeAt, biomes, landmarks, spans = [] } = plan;
@@ -66,7 +68,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
     return mesh;
   }
   function build(name) {
-    const capacity = covers.has(name) ? COVER.capacity : CAPACITY;
+    const capacity = covers.has(name) ? COVER.capacity * (perRow / COVER.perRow) : CAPACITY;
     const geometry = models.near(name);
     kinds.set(name, { near: instanced(geometry, capacity), far: instanced(models.far(name), capacity), reach: footprint(geometry) });
   }
@@ -105,7 +107,8 @@ export function createProcession({ models, material, plan, lanes, ground, detail
       const away = at - distance;
       if (away < -behind - 60 || away > AHEAD + 60) continue;
       const facing = side > 0 ? -turn : turn;
-      put(model, Math.abs(away) < lightFrom * 1.7, beside(model, lerp(x, 0, narrow), facing, side, size), 0, -at, size, facing);
+      const place = beside(model, lerp(x, 0, narrow), facing, side, size);
+      put(model, Math.abs(away) < lightFrom * 1.7, place, rooted ? ground(place, at) : 0, -at, size, facing);
     }
     for (const { model, at, every = Infinity, size = 1, turn = 0 } of spans) {
       const step = every === Infinity ? 0 : every;
@@ -132,22 +135,22 @@ export function createProcession({ models, material, plan, lanes, ground, detail
         const turn = roll(4) * Math.PI * 2;
         const x = lerp(lerp(lane.wide[0], lane.narrow[0], narrow), lerp(lane.wide[1], lane.narrow[1], narrow), roll(1));
         const at = beside(name, x, turn, side, size);
-        put(name, Math.hypot(along - distance, at) < lightFrom, at, 0, -along, size, turn, (0.88 + roll(5) * 0.3) * (1 + narrow * 0.22));
+        put(name, Math.hypot(along - distance, at) < lightFrom, at, rooted ? ground(at, along) : 0, -along, size, turn, (0.88 + roll(5) * 0.3) * (1 + narrow * 0.22));
       }
     }
   }
   function placeCover(distance) {
     for (let k = Math.floor((distance - COVER.behind) / COVER.row); k * COVER.row < distance + COVER.ahead; k += 1) {
       const { cover = [], thick = 0 } = biomeAt(k * COVER.row);
-      for (let i = 0; i < COVER.perRow && cover.length; i += 1) {
+      for (let i = 0; i < perRow && cover.length; i += 1) {
         const roll = (n) => hash(k, 900 + i * 17 + n);
         if (roll(0) > thick) continue;
         const x = (roll(1) + roll(2) - 1) * COVER.wide;
         const along = (k + roll(3)) * COVER.row;
         const y = ground(x, along);
-        // Always well below the water, or it could be taken for something solid.
-        const size = Math.min(0.8 + roll(4) * 1.2, (-y - 1.7) / 3.4);
-        if (size < 0.35) continue;
+        // Always well below the water, or it could be taken for something solid; on land it is low where the craft flies.
+        const size = Math.min(0.8 + roll(4) * 1.2, rooted ? 0.3 + Math.max(0, Math.abs(x) - 17) * 0.1 : (-y - 1.7) / 3.4);
+        if (size < (rooted ? 0.25 : 0.35)) continue;
         put(cover[Math.floor(roll(5) * cover.length)], along - distance < COVER.near, x, y - 0.1, -along, size, roll(6) * 6.28);
       }
     }
