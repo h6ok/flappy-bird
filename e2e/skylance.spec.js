@@ -85,7 +85,7 @@ test.describe('SKYLANCE interface', () => {
   test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
   test.afterAll(() => site.close());
   // Cheap graphics: these tests look at the interface, and CI draws in software.
-  const open = (page, query = '?debug&quality=4') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  const open = (page, query = '?debug&quality=4&scale=0.4') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
   const fly = (page) => test.step('fly', () => page.evaluate(() => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
@@ -219,15 +219,15 @@ test.describe('SKYLANCE interface', () => {
       const launch = page.getByRole('button', { name: 'Launch' });
       if (side) await launch.tap(); // makes it a touch device
       else await launch.click();
-      const covered = (panels, clear) => page.evaluate(([over, under]) => {
+      const covered = (panels, clear, gap = 0) => page.evaluate(([over, under, apart]) => {
         const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
           .map((e) => ({ name: e.getAttribute('class'), box: e.getBoundingClientRect() }));
         const found = [];
         for (const a of boxes(over)) for (const b of boxes(under)) {
-          if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom) found.push(`${a.name} over ${b.name}`);
+          if (a.box.left < b.box.right + apart && b.box.left < a.box.right + apart && a.box.top < b.box.bottom + apart && b.box.top < a.box.bottom + apart) found.push(`${a.name} over ${b.name}`);
         }
         return { shown: boxes(over).length, found };
-      }, [panels, clear]);
+      }, [panels, clear, gap]);
       const aim = '.reticle, .pad';
 
       await page.evaluate(() => {
@@ -292,7 +292,7 @@ test.describe('SKYLANCE interface', () => {
           state.events.push({ type: 'boss' });
           run(0.05, { x: dx, y: dy });
         }, [x, y]);
-        const { shown, found } = await covered('.banner.warning', `${aim}, .craft-box, .hud-score, .hud-status, .hud-lives, .hud-pause, .hud-centre, .radio.on`);
+        const { shown, found } = await covered('.banner.warning', `${aim}, .craft-box, .hud-score, .hud-status, .hud-lives, .hud-pause, .hud-centre, .radio.on`, 2);
         expect(shown).toBe(1);
         hidden.push(...found.map((text) => `${x},${y}: ${text}`));
         // The words stay inside their band and on the screen.
