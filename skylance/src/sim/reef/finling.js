@@ -60,6 +60,7 @@ export const FINLING = {
   radius: 2.6,
   score: 120,
   living: true,
+  bystander: 'panic',
   keep: true,
   create(e) {
     e.slot = e.phase;

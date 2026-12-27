@@ -10,6 +10,12 @@ import { NEEDLE } from './reef/needle.js';
 import { OMEN } from './reef/omen.js';
 import { UNDERTOW } from './reef/undertow.js';
 import { WRECKER } from './reef/wrecker.js';
+import { BORER } from './valley/borer.js';
+import { MOTH } from './valley/moth.js';
+import { POD } from './valley/pod.js';
+import { SPINNER } from './valley/spinner.js';
+import { STAG } from './valley/stag.js';
+import { VELVET } from './valley/velvet.js';
 import { WARDEN } from './warden.js';
 
 export { aimAtPlayer } from './core.js';
@@ -67,9 +73,11 @@ function interceptor(e, state, dt) {
  * path); `t` is its age. Before a shot, `telegraph` rises to 1 over the last
  * `telegraph` seconds. A machine as boss has `beaten`, the line that ends the stage; a boss may
  * leave in its own way with `updateBeaten`; `lastBlast` is the radius of its
- * `enemyDown` if that is not its own. A `ghost` can neither be aimed at nor hit. `fire` defaults to one aimed shot.
+ * `enemyDown` if that is not its own. A `ghost` can neither be aimed at nor hit; what is `touchy`
+ * better stays unhit, so lasers do not bend towards it. Downing a `bystander` helps the rank, letting
+ * it be does not harm it: `true`, or the name of the path on which it is one. `fire` defaults to one aimed shot.
  * @typedef {{ hp: number, radius: number, score: number, fireEvery?: number, telegraph?: number, shield?: number,
- *   beaten?: { speaker: string, text: string }, lastBlast?: number, ghost?: boolean,
+ *   beaten?: { speaker: string, text: string }, lastBlast?: number, ghost?: boolean, touchy?: boolean, bystander?: boolean | string,
  *   updateBeaten?: (enemy: object, state: object, dt: number) => void,
  *   update?: (enemy: object, state: object, dt: number) => void,
  *   fire?: (enemy: object, state: object) => void }} EnemyType
@@ -178,6 +186,7 @@ export const ENEMIES = {
     hp: 1,
     radius: 1.8,
     score: 50,
+    bystander: true,
     update(e, state) {
       const f = e.flight;
       if (f && e.t < f.time) {
@@ -205,6 +214,13 @@ export const ENEMIES = {
   wrecker: WRECKER,
   omen: OMEN,
   undertow: UNDERTOW,
+  // Creatures of the valley.
+  moth: MOTH,
+  borer: BORER,
+  pod: POD,
+  spinner: SPINNER,
+  stag: STAG,
+  velvet: VELVET,
 };
 
 for (const type of Object.values(ENEMIES)) type.update ??= (e, state) => e.path && followPath(e, state);
@@ -246,15 +262,14 @@ export function createEnemy(id, entry, z) {
   return enemy;
 }
 
-/** Downing them helps the rank, letting them be does not harm it. */
-const BYSTANDERS = new Set(['mine', 'jelly', 'omen']);
+const isBystander = ({ bystander = false }, { path }) => bystander === true || (bystander !== false && bystander === path);
 
 /** Add an enemy during play, e.g. an escort that a boss calls in. */
 export function spawnEnemy(state, entry, z = state.player.z - 150) {
   const enemy = createEnemy(state.nextId++, entry, z);
   if (enemy.parts) toughen(enemy, state.tuning.bossHp);
   state.enemies.push(enemy);
-  if (!BYSTANDERS.has(entry.type) && entry.path !== 'panic') state.stats.enemiesSpawned += 1;
+  if (!isBystander(ENEMIES[entry.type], entry)) state.stats.enemiesSpawned += 1;
   if (entry.group) {
     const group = (state.groups[entry.group] ??= { total: entry.groupSize, down: 0, reward: entry.reward ?? null });
     group.total = entry.groupSize;

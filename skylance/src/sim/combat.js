@@ -42,7 +42,9 @@ function countFormation(state, e) {
   if (reward) dropItem(state, reward, e);
   if (state.stats.formations === 1) say(state, 'tobi', 'Whole flight down! Show-off.');
   else if (state.stats.formations === 6) {
-    if (ENEMIES[e.type].living) say(state, 'quill', 'Six shoals. Even the fish will talk about you.');
+    const { living } = ENEMIES[e.type];
+    if (living === 'insect') say(state, 'quill', 'Six swarms. The valley will whisper about you.');
+    else if (living) say(state, 'quill', 'Six shoals. Even the fish will talk about you.');
     else say(state, 'quill', 'Six flights. They will write reports about you.');
   }
 }
@@ -65,7 +67,7 @@ function kill(state, e, source) {
   if (e.type === 'mine') detonate(state, e);
   if (e.drop) dropItem(state, e.drop, e);
   countFormation(state, e);
-  type.onDown?.(state, e);
+  type.onDown?.(state, e, source);
   if (e.id === state.bossId) clearStage(state, e);
 }
 

@@ -14,6 +14,7 @@ export const JELLY = {
   radius: 2,
   score: 70,
   living: true,
+  bystander: true,
   create(e) {
     e.stung = 0;
     e.rise = 0;

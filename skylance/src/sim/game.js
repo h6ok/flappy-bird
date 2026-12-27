@@ -169,9 +169,9 @@ export function aimDirection({ yaw, pitch }) {
 
 /**
  * The target closest to the aim line within `cone`, as { enemy, part, x, y, z }.
- * Of a machine with parts only the open ones count.
+ * Of a machine with parts only the open ones count. `touchy`: whether touchy ones do.
  */
-function findTarget(state, cone, maxRange) {
+function findTarget(state, cone, maxRange, touchy = true) {
   const p = state.player;
   const aim = aimDirection(p);
   let best = null;
@@ -188,7 +188,7 @@ function findTarget(state, cone, maxRange) {
     bestAngle = angle;
   };
   for (const e of state.enemies) {
-    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost || (!touchy && ENEMIES[e.type].touchy)) continue;
     if (!e.parts) consider(e, null, e.x, e.y, e.z, e.radius);
     else for (const part of e.parts) if (part.open) consider(e, part, e.x + part.x, e.y + part.y, e.z + part.z, part.radius);
   }
@@ -199,7 +199,7 @@ function findTarget(state, cone, maxRange) {
 function assistedAim(state, speed) {
   const p = state.player;
   const aim = aimDirection(p);
-  const target = findTarget(state, WEAPON.assistCone, WEAPON.assistRange);
+  const target = findTarget(state, WEAPON.assistCone, WEAPON.assistRange, false);
   if (!target) return aim;
   const { enemy } = target;
   const time = Math.hypot(target.x - p.x, target.y - p.y, target.z - p.z) / speed;
