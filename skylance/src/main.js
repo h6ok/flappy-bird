@@ -42,7 +42,9 @@ const hud = createHud(document.querySelector('#hud'), {
   onSpeak: audio.voice,
   onSound: audio.ui,
 });
-const menu = createMenu(document.querySelector('#menu'), { instant: debug, onAction: act, onSound: audio.ui, onLanguage: showLanguage });
+const menu = createMenu(document.querySelector('#menu'), {
+  instant: debug, onAction: act, onLoad: load, onSpeak: audio.voice, onSound: audio.ui, onMusic: audio.setScene, onLanguage: showLanguage,
+});
 const stepper = createStepper(() => step(state, input.read(), STEP));
 
 let paused = false;
@@ -51,6 +53,19 @@ let time = 0;
 /** When the mission ended and when its result showed, in `time`; null before that. */
 let endedAt = null;
 let resultAt = null;
+/** Whether the view still needs frames to get a stage ready. */
+let loading = false;
+
+/** Get a stage ready for `startGame`; the briefing shows how far it is. */
+async function load(stage, onProgress) {
+  if (!view.prepare) return;
+  loading = true;
+  try {
+    await view.prepare(stage, onProgress);
+  } finally {
+    loading = false;
+  }
+}
 
 function skipToResult() {
   if (endedAt !== null && resultAt === null && time - endedAt >= SKIP_AFTER) resultAt = time;
@@ -74,7 +89,7 @@ function act(name, { stage = state.stage.id } = {}) {
     audio.setPaused(false);
   }
   endedAt = resultAt = null;
-  if (name === 'title') Object.assign(state, createGame());
+  if (name === 'title') Object.assign(state, createGame({ stage })); // the place stays in view behind the menu
   else startGame(state, { stage, difficulty: settings.difficulty, seed: Math.floor(Math.random() * 2 ** 31) });
   if (debug) present(0);
 }
@@ -129,7 +144,9 @@ function present(dt, draw = true) {
   root.classList.toggle('calm', settings.reducedMotion);
   root.classList.toggle('lefty', settings.touchSide === 'right');
   input.setMode(status === 'playing' ? 'play' : 'menu');
-  if (draw) view.render(state, dt, time);
+  // A picture of the story hides the world, which can rest once it is ready.
+  const hidden = menu.covers && !loading && Boolean(view.prepare);
+  if (draw && !hidden) view.render(state, dt, time);
   else view.follow(state, dt, time);
   input.setShip(view.project(state.player));
   hud.update(state, dt, view.project);
@@ -155,6 +172,7 @@ if (debug) {
   root.classList.add('instant');
   window.skylance = {
     state,
+    view,
     start: (options) => startGame(state, options),
     /** Where a point of the world shows, in CSS pixels. */
     project: view.project,

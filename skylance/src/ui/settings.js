@@ -5,9 +5,11 @@
 
 const SETTINGS_KEY = 'skylance.settings';
 const RECORDS_KEY = 'skylance.records';
+const JOURNEY_KEY = 'skylance.journey';
 
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const LANGUAGES = ['en', 'ja'];
+const RANKS = ['S', 'A', 'B', 'C', 'D']; // best first
 
 const reducedMotionQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -73,18 +75,66 @@ export function updateSettings(changes) {
   save(SETTINGS_KEY, chosen);
 }
 
+/** Best results by stage and difficulty. Before the campaign there was only the coast, stored without its name. */
 const records = load(RECORDS_KEY);
+for (const difficulty of DIFFICULTIES) {
+  const old = records[difficulty];
+  if (!old) continue;
+  delete records[difficulty];
+  // A lost mission always ranks D, so anything better proves that the coast was cleared.
+  if (Number.isFinite(old.score)) keepBest('coast', difficulty, { ...old, cleared: old.rank !== undefined && old.rank !== 'D' });
+}
 
-/** @returns {{ score: number, rank?: string }} best run on a difficulty */
-export function bestRun(difficulty) {
-  const best = records[difficulty];
+/** Keeps the best of each: score and rank may come from different runs. @returns {boolean} whether the score is a record */
+function keepBest(stage, difficulty, { score, rank, cleared }) {
+  const best = bestRun(stage, difficulty);
+  const record = score > best.score;
+  records[stage] = {
+    ...records[stage],
+    [difficulty]: {
+      score: Math.max(score, best.score),
+      rank: best.rank && RANKS.indexOf(best.rank) < RANKS.indexOf(rank) ? best.rank : rank,
+      cleared: Boolean(cleared || best.cleared),
+    },
+  };
+  return record;
+}
+
+/** @returns {{ score: number, rank?: string, cleared?: boolean }} the best a player reached in a stage */
+export function bestRun(stage, difficulty) {
+  const best = records[stage]?.[difficulty];
   return Number.isFinite(best?.score) ? best : { score: 0 };
 }
 
-/** Keep a finished run if it is the best. @returns {boolean} whether it is a new record */
-export function recordRun(difficulty, { score, rank }) {
-  if (score <= bestRun(difficulty).score) return false;
-  records[difficulty] = { score, rank };
+/** Keep what is best of a finished run. @returns {boolean} whether its score is a new record */
+export function recordRun(stage, difficulty, run) {
+  if (!run.score && !run.cleared) return false;
+  const record = keepBest(stage, difficulty, run);
   save(RECORDS_KEY, records);
-  return true;
+  return record;
+}
+
+export const isCleared = (stage) => DIFFICULTIES.some((difficulty) => bestRun(stage, difficulty).cleared);
+/** The first stage is always open, each other one once the stage before it is cleared. @param {string[]} stages ids in play order */
+export const isOpen = (stages, stage) => {
+  const index = stages.indexOf(stage);
+  return index === 0 || (index > 0 && isCleared(stages[index - 1]));
+};
+/** Where the player goes on: the first open stage that is not cleared yet, or the one flown last. */
+export function nextStage(stages) {
+  const open = stages.filter((stage) => isOpen(stages, stage));
+  return open.find((stage) => !isCleared(stage)) ?? (open.includes(journey.last) ? journey.last : open.at(-1));
+}
+
+/** What the player has been through: scenes of the story that were shown, and the stage flown last. */
+const journey = load(JOURNEY_KEY);
+if (!Array.isArray(journey.seen)) journey.seen = [];
+export const wasSeen = (scene) => journey.seen.includes(scene);
+export function markSeen(scene) {
+  if (!wasSeen(scene)) journey.seen.push(scene);
+  save(JOURNEY_KEY, journey);
+}
+export function markFlown(stage) {
+  journey.last = stage;
+  save(JOURNEY_KEY, journey);
 }
