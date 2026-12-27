@@ -48,7 +48,8 @@ function interceptor(e, state, dt) {
   } else {
     e.telegraph = 1;
     e.ahead -= 105 * dt;
-    if (e.ahead < -24) e.done = true;
+    if (e.ahead < 0) e.y += 80 * dt; // clears the camera
+    if (e.ahead < -14) e.done = true;
   }
   e.z = player.z - e.ahead;
 }
