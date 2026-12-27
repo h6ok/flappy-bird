@@ -42,10 +42,10 @@ export function createLightning(particles, beams, flashes, { sparks }) {
   }
 
   /** The path from above down to the share `reach` of it. */
-  function drawPath({ path }, reach, width, color, strength, every = 1) {
+  function drawPath({ path }, reach, width, color, strength) {
     const end = reach * (POINTS - 1);
-    for (let i = 0; i < end; i += every) {
-      const to = Math.min(i + every, end, POINTS - 1);
+    for (let i = 0; i < end; i++) {
+      const to = Math.min(i + 1, end);
       const n = Math.min(Math.floor(to), POINTS - 2);
       const f = to - n;
       const a = i * 3;
@@ -70,7 +70,7 @@ export function createLightning(particles, beams, flashes, { sparks }) {
     const { path, x, y, z } = s;
     beams.glow(path[0], path[1], path[2], 3 + k * 4, COLOR.volt, 0.3 + k * 0.5);
     beams.glow(x, y + 0.4, z, 0.9 + k * 1.8, COLOR.volt, 0.5 + k * 0.5);
-    drawPath(s, k ** 0.7 * 0.9, 0.3, COLOR.volt, 0.3 + k * 0.3, 2);
+    drawPath(s, k ** 0.7 * 0.9, 0.3, COLOR.volt, 0.2 + k * 0.2);
     drawPath(s, k ** 0.7 * 0.9, 0.11, COLOR.bolt, 0.6 + k * 0.4);
     // Threads that reach up to meet it.
     const rise = smoothstep(0.45, 1, k) * 3.4;
@@ -123,7 +123,7 @@ export function createLightning(particles, beams, flashes, { sparks }) {
         const k = Math.max(0, 1 - s.since / AFTERGLOW);
         if (k === 0) s.busy = false;
         const glow = prefersReducedMotion() ? 0.35 : 1;
-        drawPath(s, 1, 0.55 + 0.5 * k, COLOR.volt, k * k * 0.55 * glow, 2);
+        drawPath(s, 1, 0.55 + 0.5 * k, COLOR.volt, k * k * 0.42 * glow);
         drawPath(s, 1, 0.1 + 0.14 * k, COLOR.bolt, k);
         drawForks(s, 0.05 + 0.06 * k, k * k);
       }

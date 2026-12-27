@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createEffects } from '../effects.js';
 import { createLiving, isLiving } from './living.js';
 import { PARTICLE_BUDGET } from './particles.js';
@@ -78,6 +78,23 @@ describe('effects of living creatures', () => {
     expect(seen('plant')).toEqual([false, true, true, true]);
   });
 
+  it('of the storm lose their charge, and jellyfish deflate without a burst of light at the end', () => {
+    const beams = { add: vi.fn(), glow: vi.fn() };
+    const husks = { leave: vi.fn() };
+    const make = () => createLiving({ spawn: () => {} }, { sparks: () => {} }, { beams, husks });
+    const storm = make();
+    storm.down({ x: 0, y: 9, z: 0, radius: 2, living: 'storm' }, 42);
+    run(storm, [], 0.1);
+    expect(beams.add.mock.calls.length).toBeGreaterThan(20);
+    run(storm, [], 2);
+    beams.add.mockClear();
+    run(storm, [], 0.5);
+    expect(beams.add).not.toHaveBeenCalled();
+    expect(husks.leave).not.toHaveBeenCalled();
+    make().down({ id: 1, x: 0, y: 9, z: 0, radius: 14, living: 'jelly' }, 42);
+    expect(husks.leave).toHaveBeenCalledTimes(1);
+  });
+
   it('throw up soil in the valley, and no water', () => {
     const { living, spawned } = setup();
     living.over(surfaceOf('valley'));
@@ -100,9 +117,9 @@ describe('effects of living creatures', () => {
     const effects = createEffects(new THREE.Scene());
     const state = { status: 'playing', speed: 42, player: { x: 0, y: 7, z: 0, laserLevel: 1 }, shots: [], enemies: [], enemyShots: [{ id: 1, kind: 'spat', x: 0, y: 5, z: -20, vx: 0, vy: 0, vz: 30 }] };
     const at = { id: 7, x: 0, y: 1, z: -40, radius: 6, living: true };
-    state.enemyShots.push({ ...state.enemyShots[0], id: 2, kind: 'silk' });
+    state.enemyShots.push({ ...state.enemyShots[0], id: 2, kind: 'silk' }, { ...state.enemyShots[0], id: 5, kind: 'spark' });
     state.shots.push({ id: 3, kind: 'laser', x: 0, y: 7, z: -20, vx: 0, vy: 0, vz: -200 });
-    for (const stage of ['reef', 'valley']) for (const type of ['start', 'enemyHit', 'enemyFire', 'partDown', 'bossBurst', 'splat', 'ink', 'spores', 'silk', 'breach', 'coil', 'dive', 'enemyDown']) effects.onEvent({ ...at, stage, type });
+    for (const stage of ['reef', 'valley', 'canopy']) for (const type of ['start', 'enemyHit', 'enemyFire', 'partDown', 'bossBurst', 'splat', 'ink', 'spores', 'silk', 'weather', 'leader', 'strike', 'gust', 'loom', 'breach', 'coil', 'dive', 'enemyDown']) effects.onEvent({ ...at, stage, type });
     for (let t = 0; t < 4; t += 1 / 60) effects.update(state, 1 / 60, t);
   });
 });
