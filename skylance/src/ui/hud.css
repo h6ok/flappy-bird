@@ -170,7 +170,7 @@
 .banner.intro, .banner.alert { padding: 0.9rem 1rem 1rem; background: linear-gradient(90deg, transparent, var(--glass) 28% 72%, transparent); }
 /* The mission card takes the place of the course line, well above the aim point. */
 .banner.intro { top: var(--edge-top); }
-.banner.intro.on ~ .hud-centre { opacity: 0; }
+.banner.intro:is(.on, .leaving) ~ .hud-centre { opacity: 0; }
 .hud-centre { transition: opacity 0.35s; }
 .banner.intro::before, .banner.intro::after { content: ""; position: absolute; left: 20%; right: 20%; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); animation: open 0.7s var(--pop); }
 .banner.intro::before { top: 0; }
@@ -194,7 +194,7 @@
 .hints span { display: inline-block; margin: 0 0.3rem; white-space: nowrap; }
 .hints.on { opacity: 1; }
 /* The hints wait until the mission card has gone. */
-.banner.on ~ .hints.on { opacity: 0; }
+.banner:is(.on, .leaving) ~ .hints.on { opacity: 0; }
 
 /* Touch controls */
 #touch { display: none; }
@@ -231,7 +231,7 @@
   /* On touch screens the hints take the place of the course line, and the radio waits below the mission card. */
   #game[data-device="touch"] .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); }
   #game[data-device="touch"] .hints.on ~ .hud-centre { opacity: 0; }
-  #game[data-device="touch"] .banner.intro.on ~ .radio { transform: translateY(6.4rem); }
+  #game[data-device="touch"] .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(6.4rem); }
 }
 
 /*
@@ -273,7 +273,7 @@
   .banner.intro { top: calc(var(--edge-top) + 5.9rem); padding: 0.3rem 1rem 0.35rem; }
   .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2.1rem; }
   .banner.intro .label { font-size: 0.85rem; }
-  #game .banner.intro.on ~ .radio { transform: translateY(4.4rem); }
+  #game .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(4.4rem); }
   .hints, #game[data-device="touch"] .hints { max-width: 92vw; top: 32%; bottom: auto; line-height: 1.6; }
 }
 /*
@@ -308,7 +308,7 @@
   .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2rem; white-space: nowrap; }
   .banner.intro .label { font-size: 0.8rem; }
   .banner.intro p:last-child { font-size: 0.85rem; }
-  #game[data-device="touch"] .banner.intro.on ~ .radio { transform: translateY(2.4rem); }
+  #game[data-device="touch"] .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(2.4rem); }
   /* The hints take the place of the course line too. */
   .hints, #game[data-device="touch"] .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); padding: 0 0.8rem; line-height: 1.5; }
   .hints.on ~ .hud-centre { opacity: 0; }
