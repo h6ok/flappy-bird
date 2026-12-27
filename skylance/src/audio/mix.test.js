@@ -29,6 +29,14 @@ describe('voices of creatures', () => {
     expect(duckFor({ type: 'cry', id: 1, enemy: 'finling', kind: 'call' }, state)).toBe(0);
   });
 
+  it('soil is no water, and only a machine fires a beam', () => {
+    const at = (id, boss) => ({ stage: { id, boss }, enemies: [] });
+    expect(EVENT_SOUNDS.breach({ type: 'breach', radius: 5 }, at('valley', 'velvet'))[0]).toBe('soil');
+    expect(EVENT_SOUNDS.breach({ type: 'breach', radius: 5 }, at('reef', 'undertow'))[0]).toBe('splash');
+    expect(EVENT_SOUNDS.beam({ type: 'beam' }, at('reef', 'undertow'))[0]).toBe('torrent');
+    expect(EVENT_SOUNDS.beam({ type: 'beam' }, at('coast', 'warden'))[0]).toBe('beam');
+  });
+
   it('a machine keeps its siren and its explosion', () => {
     expect(ENEMIES.warden.living).toBeFalsy();
     expect(EVENT_SOUNDS.boss({ type: 'boss' }, state)[0]).toBe('siren');

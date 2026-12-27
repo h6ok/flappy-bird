@@ -1,11 +1,11 @@
 /** 日本語テキスト。キーは en.js と同じ。 */
 export default {
   tagline: '紺碧の海岸を駆けるレールシューター',
-  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷' },
+  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷', canopy: '嵐の天蓋' },
   campaign: {
     title: '海岸の海図', places: '行き先', stage: 'ステージ{number}', fly: '出撃する', story: 'ストーリー', back: 'タイトルへ', noRank: '未出撃',
     unknown: '未知の海域', locked: '「{stage}」をクリアすると進めます。', uncharted: 'この先は、まだ誰も海図にしていない。',
-    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。' },
+    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。', canopy: '海の上に嵐が集まりはじめた。空への道は、まだ閉ざされている。' },
     status: { open: '{name}', cleared: '{name}、クリア済み', locked: '{name}、未開放', uncharted: '未知の海域', announced: '{name}、まだ行けません' },
   },
   briefing: {

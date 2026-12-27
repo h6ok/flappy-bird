@@ -1,11 +1,11 @@
 /** English texts. `{name}` is filled in by `t`. ja.js has the same keys. */
 export default {
   tagline: 'Rail assault over the Azure Coast',
-  stage: { coast: 'AZURE COAST', reef: 'SUNKEN REEF', valley: 'SPORE VALLEY' },
+  stage: { coast: 'AZURE COAST', reef: 'SUNKEN REEF', valley: 'SPORE VALLEY', canopy: 'STORM CANOPY' },
   campaign: {
     title: 'Chart of the coast', places: 'Places', stage: 'Stage {number}', fly: 'Fly', story: 'Story', back: 'Title', noRank: 'Not flown yet',
     unknown: 'Unknown waters', locked: 'Complete {stage} to open the way.', uncharted: 'Nobody has charted this far yet.',
-    announced: { valley: 'A light has begun to glow in the valley. The way inland is still closed.' },
+    announced: { valley: 'A light has begun to glow in the valley. The way inland is still closed.', canopy: 'A storm is gathering over the sea. The way up is still closed.' },
     status: { open: '{name}', cleared: '{name}, completed', locked: '{name}, locked', uncharted: 'Unknown waters', announced: '{name}, still closed' },
   },
   briefing: {

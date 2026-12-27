@@ -19,7 +19,10 @@ export const UI_LEVELS = { move: 1, confirm: 0.85, back: 1, tick: 1.35, rank: 0.
 /** Sliders feel even when loudness follows a curve. */
 export const loudness = (volume) => volume ** 1.7;
 
-/** Voices of creatures: the pitch they speak at, how long a call lasts, and how loud. */
+/**
+ * Voices of creatures: the pitch they speak at, how long a call lasts, and how loud.
+ * `rasp` is how often a second an insect draws one part of itself over another.
+ */
 const VOICES = {
   undertow: { pitch: 46, seconds: 3.4, level: 0.62 },
   finling: { pitch: 640, seconds: 0.42, level: 0.55 },
@@ -28,6 +31,12 @@ const VOICES = {
   anemone: { pitch: 175, seconds: 0.6, level: 0.5 },
   crab: { pitch: 125, seconds: 0.5, level: 0.5 },
   wrecker: { pitch: 62, seconds: 2.3, level: 0.6 }, // timber and shell
+  moth: { pitch: 720, seconds: 0.5, level: 0.56, rasp: 38 }, // dry wings
+  borer: { pitch: 118, seconds: 0.8, level: 0.62, rasp: 17 }, // heard through the soil
+  pod: { pitch: 230, seconds: 0.45, level: 0.4 },
+  spinner: { pitch: 1040, seconds: 0.7, level: 0.42, rasp: 13 }, // ticks, one leg after the other
+  stag: { pitch: 78, seconds: 1.7, level: 0.55, rasp: 24 },
+  velvet: { pitch: 55, seconds: 3.1, level: 0.58, rasp: 31 }, // a sigh, and the shiver of her wings
 };
 const LARGE = 110; // Hz: whoever speaks lower may push the music aside
 
@@ -38,6 +47,7 @@ export function voiceOf(type, radius = 2.5) {
   return { pitch: Math.min(1100, 50 / size ** 2.4), seconds: Math.min(3.4, Math.max(0.25, 3.2 * size ** 1.7)), level: 0.55 + 0.06 * Math.min(1, size) };
 }
 const voice = (event, state) => voiceOf(event.enemy, state?.enemies.find((e) => e.id === event.id)?.radius);
+const inSoil = (state) => state?.stage.id === 'valley';
 const bulk = ({ radius = 6 }) => Math.min(1, Math.max(0.3, radius / 6));
 export const isCreature = (type) => Boolean(ENEMIES[type]?.living);
 
@@ -60,8 +70,10 @@ export const EVENT_SOUNDS = {
     const { level, ...throat } = voice(event, state);
     return at(throat.pitch < LARGE ? 'roar' : 'cry', level, () => ({ kind: event.kind, ...throat }))(event);
   },
-  breach: (event) => at('splash', 0.4 * bulk(event))(event),
-  dive: (event) => at('splash', 0.33 * bulk(event), () => ({ under: true }))(event),
+  breach: (event, state) => at(inSoil(state) ? 'soil' : 'splash', 0.4 * bulk(event))(event),
+  dive: (event, state) => at(inSoil(state) ? 'soil' : 'splash', 0.33 * bulk(event), () => ({ under: true }))(event),
+  spores: at('spores', 0.7, (e) => ({ size: e.radius })),
+  silk: at('silk', 1.05, (e) => ({ size: e.radius })),
   splat: at('splat', 0.7),
   ink: at('splash', 0.2, () => ({ under: true })),
   coil: at('coil', 0.2, (e) => ({ seconds: e.seconds })),
@@ -82,7 +94,7 @@ export const EVENT_SOUNDS = {
   shieldHit: at('shieldHit', 1.24),
   shieldDown: at('shieldDown', 0.9),
   warning: at('telegraph', 2.48),
-  beam: at('beam', 1.18),
+  beam: (event, state) => (isCreature(state?.stage.boss) ? at('torrent', 1.05) : at('beam', 1.18))(event),
   gate: at('gate', 1.03, (e) => ({ index: e.index })),
   bonus: at('formation', 0.9),
   formation: at('formation', 1.2),
