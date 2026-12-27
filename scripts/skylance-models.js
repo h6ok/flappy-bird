@@ -24,7 +24,7 @@ const VIEWS = {
   below: { azimuth: 30, elevation: -28 },
 };
 
-const lancer = (pose) => `(m) => { const s = m.createModel(); s.setPose(${JSON.stringify(pose)}); s.setLook({}, 0, 0); return s.root; }`;
+const lancer = (pose, look = {}) => `(m) => { const s = m.createModel(); s.setPose(${JSON.stringify(pose)}); s.setLook(${JSON.stringify(look)}, 0, 0); return s.root; }`;
 
 /** Enemy machines, seen from the front, where the player meets them. */
 const FLEET = 'src/view/enemies/showpiece.js';
@@ -69,6 +69,12 @@ const SUBJECTS = {
     },
   },
   lancerBoost: { module: 'src/view/ship/model.js', build: lancer({ fold: -1.12, nozzle: 1 }), views: { rearRight: VIEWS.rearRight, top: VIEWS.top } },
+  // Fresh from a breach, over the glowing reef.
+  lancerWet: {
+    module: 'src/view/ship/model.js',
+    build: lancer({}, { wet: 1, below: [0.05, 0.62, 0.72] }),
+    views: { rearRight: VIEWS.rearRight, below: VIEWS.below, hull: { azimuth: 12, elevation: 30, zoom: 1.7, at: [0, 0, 0.6] } },
+  },
   lancerBrake: { module: 'src/view/ship/model.js', build: lancer({ fold: 0.16, lift: 0.12, flaps: [0.75, 0.75] }), views: { rear: VIEWS.rear } },
   ...Object.fromEntries(['dart', 'weaver', 'turret', 'skiff', 'gunship', 'aegis', 'interceptor', 'layer', 'mine', 'hoop'].map((type) => [type, enemy(type)])),
   gunshipHurt: enemy('gunship', { damage: 0.7 }, { quarter: ENEMY_VIEWS.quarter }),

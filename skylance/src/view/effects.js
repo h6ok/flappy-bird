@@ -4,6 +4,7 @@ import { BEAM } from './effects/beams.js';
 import { boltLength } from './effects/bolts.js';
 import { createDebris } from './effects/debris.js';
 import { createExplosions } from './effects/explosions.js';
+import { createLiving, isLiving } from './effects/living.js';
 import { sharedPools } from './effects/shared.js';
 import { COLOR, LOOK } from './effects/styles.js';
 import { createClock, prefersReducedMotion, random } from './effects/timing.js';
@@ -16,6 +17,7 @@ export function createEffects(scene) {
   const shell = createBlastShell(scene);
   const debris = createDebris(scene, (x, z, size) => explosions.splash(x, z, Math.min(1.2, size * 1.6)));
   const explosions = createExplosions(particles, debris, shell);
+  const living = createLiving(particles, explosions);
   const clock = createClock();
   let speed = 0; // of the ship, for things that move along with it
   let twin = false;
@@ -48,6 +50,11 @@ export function createEffects(scene) {
       }
       const k = 4.5 / v;
       const radius = s.heavy ? 1.7 : 1.04;
+      if (s.kind === 'spat') {
+        living.drip(s, dt);
+        beams.add(BEAM.GLOB, s.x, s.y, s.z, radius * 1.25, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7);
+        continue;
+      }
       beams.add(BEAM.HOSTILE, s.x, s.y, s.z, radius, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7 + (s.heavy ? 1 : 0));
     }
   }
@@ -91,21 +98,38 @@ export function createEffects(scene) {
       particles.clear();
       debris.clear();
       explosions.clear();
+      living.clear();
       shell.clear();
     },
     enemyDown(e) {
+      if (isLiving(e)) {
+        living.down(e, speed);
+        return;
+      }
       const radius = e.radius;
       if (radius >= BIG) explosions.collapse(e.x, e.y, e.z, radius, -speed);
       // Mines go off in clusters around the aim point, so each stays smaller.
       else explosions.blast(e.x, e.y, e.z, radius * (e.enemy === 'mine' ? 0.85 : 1.25), radius > 2.5 ? -speed * 0.55 : 0, 5 + Math.round(radius * 3));
     },
-    partDown({ x, y, z, radius }) {
+    partDown(e) {
+      if (isLiving(e)) {
+        living.part(e, speed);
+        return;
+      }
+      const { x, y, z, radius } = e;
       const size = Math.min(3, radius * 1.2);
       explosions.blast(x, y, z, size, -speed, 14);
       particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, size * 3.6, 1.5, COLOR.bomb);
       explosions.sparks(LOOK.ember, 14, 26, x, y, z, -speed, 1.8);
     },
-    bossBurst: ({ x, y, z, radius }) => explosions.blast(x, y, z, radius * 0.55, -speed, 2),
+    bossBurst(e) {
+      if (isLiving(e)) living.throe(e, speed);
+      else explosions.blast(e.x, e.y, e.z, e.radius * 0.55, -speed, 2);
+    },
+    splat: (e) => living.splat(e),
+    ink: (e) => living.ink(e, speed),
+    breach: (e) => living.breach(e, speed),
+    dive: (e) => living.dive(e, speed),
     mineBlast({ x, y, z, radius }) {
       // The fireball comes with `enemyDown`; this shows how far the blast reaches.
       particles.spawn(LOOK.shock, x, y, z, 0, 0, 0, radius * 0.5, 1.4, COLOR.hostile);
@@ -124,7 +148,12 @@ export function createEffects(scene) {
       particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, 5, 2, COLOR.bombRing);
       explosions.shatter(x, y, z + 2, 16, 12, -speed, SHIELD_GLASS);
     },
-    enemyHit({ x, y, z }) {
+    enemyHit(e) {
+      if (isLiving(e)) {
+        living.hit(e);
+        return;
+      }
+      const { x, y, z } = e;
       explosions.sparks(LOOK.hit, 7, 15, x, y, z + 1.5, 0);
       particles.spawn(LOOK.flash, x, y, z + 1.6, 0, 0, 0, 1.7, 0.7);
     },
@@ -144,7 +173,10 @@ export function createEffects(scene) {
     },
     bomb,
     item: pickup,
-    enemyFire: ({ x, y, z }) => particles.spawn(LOOK.flash, x, y, z + 1.5, 0, 0, 0, 2, 0.9, COLOR.hostile),
+    enemyFire(e) {
+      if (isLiving(e)) living.spit(e);
+      else particles.spawn(LOOK.flash, e.x, e.y, e.z + 1.5, 0, 0, 0, 2, 0.9, COLOR.hostile);
+    },
     deflect({ x, y, z }) {
       particles.spawn(LOOK.flash, x, y, z, 0, 0, -speed, 2.4, 1, COLOR.deflected);
       particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, 1.1, 0.7, COLOR.deflected);
@@ -171,6 +203,7 @@ export function createEffects(scene) {
       explosions.update(elapsed);
       debris.update(elapsed);
       shell.update(elapsed);
+      living.update(elapsed, state, speed);
       drawShots(state, elapsed);
       particles.update(elapsed);
       beams.flush(time);
