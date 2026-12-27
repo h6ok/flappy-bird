@@ -5,15 +5,11 @@ import { createEffects } from './effects.js';
 import { createEnemyViews } from './enemies.js';
 import { MODELS } from './enemies/models/index.js';
 import { createShip } from './ship.js';
+import { FRAME, createStartup } from './startup.js';
 import { createWorld } from './world.js';
 import { createPost } from './world/post.js';
 import { LEVELS, createQuality } from './world/quality.js';
 import { createWarmUp } from './world/warmup.js';
-
-/** Milliseconds of start-up work per frame, so that the menu answers meanwhile. */
-const SETUP_BUDGET = 12;
-/** What the start-up yields to have a frame painted; otherwise it goes on while there is time. */
-const FRAME = 'frame';
 
 export function createRenderer(canvas) {
   // The composer's target is multisampled; the canvas itself needs neither that nor depth.
@@ -72,7 +68,7 @@ export function createRenderer(canvas) {
    * Start-up, one step per frame: the menu paints and answers at once, and the
    * coast fades in behind it as soon as its shaders are ready.
    */
-  const setup = (function* prepare() {
+  const startup = createStartup((function* prepare() {
     yield FRAME; // first of all, let the page paint
     parts.push(createShip(scene));
     yield;
@@ -89,21 +85,15 @@ export function createRenderer(canvas) {
     post.compile();
     // Browsers that compile in parallel say when they are done; the others just wait at the first draw.
     for (let frames = 0; frames < 240 && !renderer.info.programs.every((program) => program.isReady()); frames += 1) yield FRAME;
-  })();
-  let ready = false;
-  const missed = []; // events from before the view was ready
+  })());
   let settled = false; // still building models: frame times say nothing about rendering
+  function dispatch(event) {
+    for (const part of parts) part.onEvent(event);
+  }
   function prepare(state) {
-    const all = debug || state.status !== 'title';
-    const end = performance.now() + SETUP_BUDGET;
-    let now;
-    do {
-      now = setup.next();
-      ready = now.done;
-    } while (!ready && (all || (now.value !== FRAME && performance.now() < end)));
-    if (!ready) return;
+    if (!startup.advance(debug || state.status !== 'title')) return;
     canvas.style.opacity = 1;
-    for (const event of missed.splice(0)) for (const part of parts) part.onEvent(event);
+    startup.replay(dispatch);
     if (debug) world.work(Infinity);
   }
   if (!debug) Object.assign(canvas.style, { opacity: 0, transition: 'opacity 0.5s' });
@@ -113,12 +103,12 @@ export function createRenderer(canvas) {
   const point = new THREE.Vector3();
   return {
     onEvent(event) {
-      if (!ready) missed.push(event);
-      else for (const part of parts) part.onEvent(event);
+      if (startup.ready) dispatch(event);
+      else startup.keep(event);
     },
     render(state, dt, time) {
-      if (!ready) prepare(state);
-      if (!ready) return;
+      if (!startup.ready) prepare(state);
+      if (!startup.ready) return;
       const now = performance.now();
       if (!debug && settled && lastFrame !== null) quality.sample((now - lastFrame) / 1000);
       lastFrame = now;
