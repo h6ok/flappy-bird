@@ -26,6 +26,7 @@
 import { STAGES } from '../../../sim/stage.js';
 import { fetchFile } from '../pack.js';
 import { createStage as createCoast } from './coast.js';
+import { createStage as createReef } from './reef.js';
 
 export const FIRST = { id: 'coast', createStage: createCoast };
 
@@ -36,9 +37,8 @@ const lengthOf = (id) => (STAGES.find((stage) => stage.id === id) ?? STAGES[0]).
 export const LOOKS = {
   coast: async () => FIRST,
   async reef(onProgress) {
-    const [{ createStage }, scenery] = await Promise.all([
-      import('./reef.js'), fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress),
-    ]);
-    return { createStage, assets: { scenery, length: lengthOf('reef') } };
+    // The code is part of the game: some browsers never ask again for a module that failed once.
+    const scenery = await fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress);
+    return { createStage: createReef, assets: { scenery, length: lengthOf('reef') } };
   },
 };

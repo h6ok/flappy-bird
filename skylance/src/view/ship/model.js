@@ -11,6 +11,7 @@ import { buildAirframe } from './model/airframe.js';
 import { buildGlass } from './model/cockpit.js';
 import { bakeOcclusion } from './model/occlusion.js';
 import { buildFlap, buildWing } from './model/wing.js';
+import { finish } from './steps.js';
 
 /** From modelling units to metres in the world. */
 const SCALE = 0.86;
@@ -35,19 +36,23 @@ const ANCHOR = {
  * @property {(pose: { fold?: number, lift?: number, flaps?: [number, number], nozzle?: number }) => void} setPose
  *   radians the wings swing (negative is back) and flex, flaps droop, right
  *   first, and 0..1 how far the nozzles open
- * @property {(look: { reveal?: number, shimmer?: number, flash?: number, power?: number, wet?: number, below?: number[] }, time: number, z: number) => void} setLook
+ * @property {(look: { reveal?: number, shimmer?: number, flash?: number, power?: number, wet?: number, below?: number[], pollen?: number }, time: number, z: number) => void} setLook
  *   reveal 0..1 materialises the hull, shimmer marks invulnerability, flash a
  *   hit, power brightens the exhausts, wet 0..1 lets
- *   drops run over the hull, below is light from the water (linear RGB); z is the world position of the craft
+ *   drops run over the hull, below is light from the water (linear RGB),
+ *   pollen 0..1 dusts it; z is the world position of the craft
  */
 
-/** @returns {ShipModel} */
-export function createModel() {
-  const { material, uniforms } = createHullMaterial();
+/** @returns {ShipModel} built in one go, for tools */
+export const createModel = () => finish(buildModel());
+
+/** @returns {Generator<void, ShipModel>} yields wherever it may be interrupted */
+export function* buildModel() {
+  const { material, uniforms } = yield* createHullMaterial();
   const root = new THREE.Group();
   root.scale.setScalar(SCALE);
-  const body = new THREE.Mesh(buildAirframe(), material);
-  const glass = new THREE.Mesh(buildGlass(), createGlassMaterial());
+  const body = new THREE.Mesh(yield* buildAirframe(), material);
+  const glass = new THREE.Mesh(yield* buildGlass(), createGlassMaterial());
   root.add(body, glass);
   const wings = [];
   const flaps = [];
@@ -55,9 +60,9 @@ export function createModel() {
     const [x, y, z] = ANCHOR.wingPivot;
     const wing = new THREE.Group();
     wing.position.set(x * side, y, z);
-    const flap = new THREE.Mesh(buildFlap({ mirror: side < 0 }), material);
+    const flap = new THREE.Mesh(yield* buildFlap({ mirror: side < 0 }), material);
     flap.position.set(0.24 * side, -0.01, 0.4);
-    wing.add(new THREE.Mesh(buildWing({ mirror: side < 0 }), material), flap);
+    wing.add(new THREE.Mesh(yield* buildWing({ mirror: side < 0 }), material), flap);
     root.add(wing);
     wings.push(wing);
     flaps.push(flap);
@@ -67,7 +72,7 @@ export function createModel() {
   const solid = [body, ...wings.map((wing) => wing.children[1]), ...flaps];
   root.scale.setScalar(1);
   root.updateMatrixWorld(true);
-  bakeOcclusion(solid);
+  yield* bakeOcclusion(solid);
   root.scale.setScalar(SCALE);
 
   return {
@@ -81,13 +86,14 @@ export function createModel() {
       flaps[1].rotation.x = droop[1];
       uniforms.uNozzle.value = nozzle * 0.07;
     },
-    setLook({ reveal = 1, shimmer = 0, flash = 0, power = 1, wet = 0, below = NO_LIGHT }, time, z) {
+    setLook({ reveal = 1, shimmer = 0, flash = 0, power = 1, wet = 0, below = NO_LIGHT, pollen = 0 }, time, z) {
       uniforms.uReveal.value = reveal;
       uniforms.uShimmer.value = shimmer;
       uniforms.uFlash.value = flash;
       uniforms.uPower.value = power;
       uniforms.uWet.value = wet;
       uniforms.uBelow.value.fromArray(below);
+      uniforms.uPollen.value = pollen;
       uniforms.uTime.value = time;
       uniforms.uShipZ.value = z;
       glass.visible = reveal > 0.6;

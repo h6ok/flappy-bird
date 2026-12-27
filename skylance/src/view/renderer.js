@@ -85,7 +85,7 @@ export function createRenderer(canvas) {
    */
   const startup = createStartup((function* prepare() {
     yield FRAME; // first of all, let the page paint
-    parts.push(createShip(scene));
+    parts.push(yield* createShip(scene));
     yield;
     // Each is built once, on first use; asking here spreads the work.
     for (const model of Object.values(MODELS)) {
@@ -136,11 +136,13 @@ export function createRenderer(canvas) {
       share[part] = value;
       onProgress(share.scenery * 0.4 + share.creatures * 0.1);
     };
-    const [{ steps, object, finish }] = await Promise.all([
+    const [build] = await Promise.all([
       world.load(id, (value) => fetched('scenery', value)),
       enemies.prepare(id).then(() => fetched('creatures', 1)),
     ]);
-    const work = createStartup((function* build() {
+    // Nothing is built before everything has arrived, so a failed download leaves nothing behind.
+    const { steps, object, finish, cancel } = build();
+    const work = createStartup((function* prepare() {
       for (const [i, step] of steps.entries()) {
         step();
         yield onProgress(0.5 + (i / steps.length) * 0.4);
@@ -153,7 +155,12 @@ export function createRenderer(canvas) {
         yield onProgress(0.9 + (i / warm.length) * 0.1);
       }
     })(), { budget: LOAD_BUDGET });
-    while (!work.advance()) await nextFrame();
+    try {
+      while (!work.advance()) await nextFrame();
+    } catch (error) {
+      cancel();
+      throw error;
+    }
     finish();
   }
   const loading = new Map();

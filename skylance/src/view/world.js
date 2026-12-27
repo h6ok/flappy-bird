@@ -121,20 +121,24 @@ export function createWorld(scene, renderer) {
      */
     has: (id) => shown.id === id || waiting?.id === id,
     /**
-     * Load a stage next to the one on show.
-     * @returns {Promise<{ steps: (() => void)[], object: THREE.Object3D, finish: () => void }>} do all steps, then
-     *   call `finish`; the stage appears by itself when the game switches to it
+     * Load a stage next to the one on show. Rejects if a file does not arrive.
+     * @returns {Promise<() => { steps: (() => void)[], object: THREE.Object3D, finish: () => void, cancel: () => void }>}
+     *   builds it: do all steps, then call `finish`, and the stage appears by itself when the game
+     *   switches to it; `cancel` drops it if a step fails
      */
     async load(id, onProgress) {
       const { createStage, assets } = await LOOKS[id](onProgress);
-      const stage = assemble(id, (kit) => createStage(kit, assets));
-      return {
-        steps: [...stage.essential.splice(0), ...stage.chores.splice(0), ...shared.splice(0)],
-        object: stage.look.object,
-        finish() {
-          if (waiting) drop(waiting);
-          waiting = stage;
-        },
+      return () => {
+        const stage = assemble(id, (kit) => createStage(kit, assets));
+        return {
+          steps: [...stage.essential.splice(0), ...stage.chores.splice(0), ...shared.map(() => () => shared.shift()?.())],
+          object: stage.look.object,
+          finish() {
+            if (waiting) drop(waiting);
+            waiting = stage;
+          },
+          cancel: () => drop(stage),
+        };
       };
     },
     /** What the finishing pass needs to know. */

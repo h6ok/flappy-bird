@@ -1,6 +1,6 @@
 /** Surface of the craft: worn, panelled paint with decals, lamps and the in-flight effects. */
 import * as THREE from 'three';
-import { DECAL_COLUMNS, DECAL_ROWS, createDecalTexture, createPanelTextures } from './model/textures.js';
+import { DECAL_COLUMNS, DECAL_ROWS, decalTextureInSteps, panelTexturesInSteps } from './model/textures.js';
 
 /** Caps mirror-like glints of the sun: one such pixel would bloom over the whole screen. */
 export function limitGlints(shader) {
@@ -11,9 +11,12 @@ export function limitGlints(shader) {
 /** Insert GLSL after a three.js shader chunk. */
 const after = (source, chunk, code) => source.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
 
-/** Reads the vertex attributes written by `model/kit.js`. */
-export function createHullMaterial() {
-  const { detail, normal } = createPanelTextures();
+/** Reads the vertex attributes written by `model/kit.js`. Yields wherever it may be interrupted. */
+export function* createHullMaterial() {
+  const { detail, normal } = yield* panelTexturesInSteps();
+  yield;
+  const decals = yield* decalTextureInSteps();
+  yield;
   const uniforms = {
     uShipZ: { value: 0 },
     uTime: { value: 0 },
@@ -24,8 +27,9 @@ export function createHullMaterial() {
     uNozzle: { value: 0 },
     uWet: { value: 0 },
     uBelow: { value: new THREE.Color(0, 0, 0) },
+    uPollen: { value: 0 },
     uDetail: { value: detail },
-    uDecals: { value: createDecalTexture() },
+    uDecals: { value: decals },
   };
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -70,6 +74,7 @@ export function createHullMaterial() {
       varying vec2 vPlan;
       uniform float uWet;
       uniform vec3 uBelow;
+      uniform float uPollen;
       /** Drops that run aft in lanes of their own, each with a fading trail. */
       float runningDrops(vec2 p, float lanes, float pace) {
         float x = p.x * lanes;
@@ -121,6 +126,18 @@ export function createHullMaterial() {
       totalEmissiveRadiance += vec3(0.9, 0.08, 0.03) * uFlash;
       // Drops and the wet film mirror the sky at a glancing angle.
       totalEmissiveRadiance += vec3(0.5, 0.66, 0.8) * (drops * (0.28 + glancing) + glancing * 0.16 * uWet);
+      if (uPollen > 0.0) {
+        // Pollen lies on what faces up or forward, thickest in the seams, in clumps and bright grains.
+        float up = smoothstep(-0.1, 0.75, inverseTransformDirection(normal, viewMatrix).y);
+        float bed = up * (0.35 + 0.65 * broad.b) + 0.5 * skin.g * up;
+        float layer = smoothstep(0.75 - 0.6 * uPollen, 1.15 - 0.6 * uPollen, bed) * step(vSurface.x, 1.0);
+        vec2 grain = vPlan * 13.0;
+        float speck = fract(sin(dot(floor(grain), vec2(12.99, 78.23))) * 43758.55);
+        float spot = step(1.0 - 0.3 * uPollen, speck) * (1.0 - smoothstep(0.12, 0.42, length(fract(grain) - 0.5)));
+        float twinkle = 0.6 + 0.4 * sin(uTime * 2.5 + speck * 90.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.16), layer * 0.6);
+        totalEmissiveRadiance += vec3(0.5, 0.66, 0.1) * layer * 0.3 + vec3(1.0, 1.3, 0.3) * spot * (0.25 + up) * twinkle * uPollen;
+      }
       // Light from glowing water below wraps around the hull.
       totalEmissiveRadiance += diffuseColor.rgb * uBelow * smoothstep(-0.55, 1.0, -inverseTransformDirection(normal, viewMatrix).y) * mix(0.3, 1.0, occlusion);
       if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);

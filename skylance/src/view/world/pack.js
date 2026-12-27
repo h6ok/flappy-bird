@@ -44,11 +44,14 @@ export async function fetchFile(url, onProgress = () => {}) {
     // A compressing server announces fewer bytes than arrive: start over without the bar.
     if (at + part.value.length > total) {
       await reader.cancel();
-      return (await fetch(url)).arrayBuffer();
+      const again = await fetch(url);
+      if (!again.ok) throw new Error(`${url.pathname}: ${again.status}`);
+      return again.arrayBuffer();
     }
     bytes.set(part.value, at);
     at += part.value.length;
     onProgress(at / total);
   }
+  if (at < total) throw new Error(`${url.pathname}: ${at} of ${total} bytes`);
   return bytes.buffer;
 }
