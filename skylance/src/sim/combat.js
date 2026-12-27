@@ -1,7 +1,7 @@
 /** Damage, kills, bonuses and drops. */
 import { BOUNDS, PLAYER, WEAPON } from '../config.js';
 import { clamp, retain } from '../core/math.js';
-import { at, emit, say } from './core.js';
+import { at, cry, emit, say } from './core.js';
 import { ENEMIES } from './enemies.js';
 import { rankOf } from './results.js';
 
@@ -41,7 +41,10 @@ function countFormation(state, e) {
   const reward = state.player.shield < 45 ? 'ring' : group.reward;
   if (reward) dropItem(state, reward, e);
   if (state.stats.formations === 1) say(state, 'tobi', 'Whole flight down! Show-off.');
-  else if (state.stats.formations === 6) say(state, 'quill', 'Six flights. They will write reports about you.');
+  else if (state.stats.formations === 6) {
+    if (ENEMIES[e.type].living) say(state, 'quill', 'Six shoals. Even the fish will talk about you.');
+    else say(state, 'quill', 'Six flights. They will write reports about you.');
+  }
 }
 
 /**
@@ -57,7 +60,8 @@ function kill(state, e, source) {
   state.score += type.score;
   state.hits += 1;
   const chained = e.type === 'mine' && (source === 'mine' || source === 'bomb');
-  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
+  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: (type.lastBlast ?? e.radius) * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
+  if (type.living) cry(state, e, 'sink');
   if (e.type === 'mine') detonate(state, e);
   if (e.drop) dropItem(state, e.drop, e);
   countFormation(state, e);
@@ -81,13 +85,14 @@ function clearStage(state, boss) {
   state.player.lockId = null;
   boss.mode = 'dying';
   boss.modeT = 0;
+  const { beaten } = ENEMIES[boss.type];
   for (const e of state.enemies) {
     if (e === boss || e.hp <= 0) continue;
     e.hp = 0;
     emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius, score: 0, ...at(e) });
   }
   retain(state.enemies, (e) => e === boss);
-  emit(state, 'message', { speaker: 'tobi', text: 'Light\'s out, big guy! Lancer, you beauty!' });
+  if (beaten) emit(state, 'message', { ...beaten });
   emit(state, 'clear', { score: state.score, hits: state.hits, stats: state.stats, rank: rankOf(state) });
 }
 
@@ -106,7 +111,10 @@ function damagePart(state, e, part, amount) {
   if (e.hp <= 0) kill(state, e);
   else {
     emit(state, 'enemyHit', { id: e.id, enemy: e.type, part: part.name, ...where });
-    if (part.hp <= 0) ENEMIES[e.type].onPartDown?.(state, e, part);
+    if (part.hp <= 0) {
+      if (ENEMIES[e.type].living) cry(state, e, 'hurt');
+      ENEMIES[e.type].onPartDown?.(state, e, part);
+    }
   }
 }
 
@@ -141,7 +149,7 @@ export function damageEnemy(state, e, amount, source = 'laser', part = null) {
 export function damageArea(state, centre, radius, amount, source) {
   // The list may grow or be cleared while kills trigger further blasts.
   for (const e of [...state.enemies]) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
     if (!e.parts) {
       if (Math.hypot(e.x - centre.x, e.y - centre.y, e.z - centre.z) < radius + e.radius) damageEnemy(state, e, amount, source);
       continue;
