@@ -1,7 +1,7 @@
 /** Damage, kills, bonuses and drops. */
 import { BOUNDS, PLAYER, WEAPON } from '../config.js';
 import { clamp, retain } from '../core/math.js';
-import { at, emit, say } from './core.js';
+import { at, cry, emit, say } from './core.js';
 import { ENEMIES } from './enemies.js';
 import { rankOf } from './results.js';
 
@@ -58,6 +58,7 @@ function kill(state, e, source) {
   state.hits += 1;
   const chained = e.type === 'mine' && (source === 'mine' || source === 'bomb');
   emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
+  if (type.living) cry(state, e, 'sink');
   if (e.type === 'mine') detonate(state, e);
   if (e.drop) dropItem(state, e.drop, e);
   countFormation(state, e);
@@ -106,7 +107,10 @@ function damagePart(state, e, part, amount) {
   if (e.hp <= 0) kill(state, e);
   else {
     emit(state, 'enemyHit', { id: e.id, enemy: e.type, part: part.name, ...where });
-    if (part.hp <= 0) ENEMIES[e.type].onPartDown?.(state, e, part);
+    if (part.hp <= 0) {
+      if (ENEMIES[e.type].living) cry(state, e, 'hurt');
+      ENEMIES[e.type].onPartDown?.(state, e, part);
+    }
   }
 }
 

@@ -42,6 +42,18 @@ const OPEN_HEART = Object.fromEntries([
 ]);
 const OPEN_LANTERN = Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`shutter${i}`, { move: [0, -4.2, -0.3] }]));
 
+const CREATURE_VIEWS = {
+  front: { azimuth: 0, elevation: 8 },
+  quarter: { azimuth: 38, elevation: 18 },
+  side: { azimuth: 90, elevation: 4 },
+  back: { azimuth: 205, elevation: 24 },
+  top: { azimuth: 0.01, elevation: 80, zoom: 0.8 },
+};
+/** Creatures of the reef: they face the camera at 0 degrees, nose towards +Z. */
+const creature = (kind, options = {}, views = CREATURE_VIEWS) => ({
+  module: 'src/view/creatures/showpiece.js', build: `(m) => m.createShowpiece('${kind}', ${JSON.stringify(options)})`, views,
+});
+
 const SUBJECTS = {
   lancer: {
     module: 'src/view/ship/model.js',
@@ -71,6 +83,21 @@ const SUBJECTS = {
   warden: enemy('warden', {}, { ...ENEMY_VIEWS, eye: { azimuth: 20, elevation: 8, zoom: 2.6, at: [0, 1, 5] }, lamp: { azimuth: 25, elevation: 10, zoom: 2.6, at: [0, 10, 0] } }),
   wardenLantern: enemy('warden', { damage: 0.2, down: ['batteryLeft', 'batteryRight'], pose: OPEN_LANTERN }, { quarter: ENEMY_VIEWS.quarter }),
   wardenHeart: enemy('warden', { damage: 0.5, down: ['batteryLeft', 'batteryRight', 'lantern'], pose: OPEN_HEART }, { front: ENEMY_VIEWS.front, eye: { azimuth: 20, elevation: 8, zoom: 2.4, at: [0, 1, 5] } }),
+  finling: creature('finling', {}, { ...CREATURE_VIEWS, face: { azimuth: 22, elevation: 8, zoom: 3.4, at: [0, 0.05, 0.9] } }),
+  undertow: creature('undertow', { scale: 0.3 }, {
+    ...CREATURE_VIEWS,
+    face: { azimuth: 30, elevation: 8, zoom: 9, at: [0, 0, 2] },
+    mouth: { azimuth: 4, elevation: -6, zoom: 11, at: [0, -0.5, 4] },
+    profile: { azimuth: 90, elevation: 5, zoom: 7, at: [0, 0.5, -1] },
+    flank: { azimuth: 70, elevation: 24, zoom: 4.6, at: [0, 0, -34] },
+    tail: { azimuth: 60, elevation: 20, zoom: 4.6, at: [0, 0, -138] },
+  }),
+  undertowRoar: creature('undertow', { scale: 0.3, pose: { jaw: { turn: [0.62, 0, 0] }, head: { turn: [-0.2, 0, 0] } }, looks: { throat: [0, 0, 1.6, 0] } }, {
+    mouth: { azimuth: 14, elevation: -2, zoom: 9, at: [0, -1.5, 4] },
+    face: { azimuth: 38, elevation: 12, zoom: 7, at: [0, 0, 0] },
+  }),
+  finlingFar: creature('finlingFar', {}, { quarter: CREATURE_VIEWS.quarter }),
+  finlingGone: creature('finling', { gone: 0.45 }, { quarter: CREATURE_VIEWS.quarter }),
 };
 
 const [out = 'test-results/skylance-models', ...flags] = process.argv.slice(2);
@@ -111,7 +138,7 @@ async function openStudio({ width, height, dark, module, build }) {
 
   const source = await import(module);
   const started = performance.now();
-  const object = (0, eval)(build)(source); // `build` comes from the table above
+  const object = await (0, eval)(build)(source); // `build` comes from the table above
   const built = performance.now() - started;
   object.traverse((mesh) => {
     if (mesh.isMesh && !mesh.material.transparent) mesh.castShadow = mesh.receiveShadow = true;
