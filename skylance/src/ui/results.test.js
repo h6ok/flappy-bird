@@ -81,6 +81,12 @@ describe('the way to the next rank', () => {
     expect(nextRank(run({ status: 'over', lives: 0 }))).toEqual({ reason: 'lost' });
   });
 
+  it('names no figure when none leaves room for a fair goal', () => {
+    const state = run({ hits: 125, groups: {} }, { shotsFired: 100, shotsHit: 49, damageTaken: 0, formations: 0, enemiesSpawned: 100 });
+    expect(rankOf(state)).not.toBe('S');
+    expect(nextRank(state)).toEqual({ reason: 'close' });
+  });
+
   it('copes with a run in which nothing happened', () => {
     const state = run({ hits: 0, groups: {} }, { shotsFired: 0, shotsHit: 0, damageTaken: 0, maxChain: 0, formations: 0, enemiesSpawned: 0 });
     expect(['steps', 'goal']).toContain(nextRank(state).reason);
