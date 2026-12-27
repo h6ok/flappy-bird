@@ -14,7 +14,7 @@
  */
 import { IMPACT, PLAYER } from '../../config.js';
 import { clamp, damp, lerp, smoothstep } from '../../core/math.js';
-import { damagePlayer } from '../combat.js';
+import { damagePlayer, dropItem } from '../combat.js';
 import { aimAtPoint, cry, emit, fireShot, say, warn } from '../core.js';
 import { spawnEnemy } from '../enemies.js';
 import { flock } from './groups.js';
@@ -30,6 +30,10 @@ const STOOP = { warning: 1.4, time: 0.95, half: 4.2 };
 const LURE = { need: 0.3, stay: 3.4, ahead: 40 };
 /** After this long she tires, and every hit counts double, so the fight always ends. */
 const TIRED = 85;
+/** For every ship she has brought down she takes her time, so many seconds more between two attacks. */
+const SATED = 1.3;
+/** Below this shield, a lost organ of hers leaves a repair ring. */
+const NEED = 45;
 
 const ACTS = { 1: ['spit', 'dust', 'clap', 'spit', 'brood'], 3: ['threads', 'stoop', 'spit', 'dust', 'swarm', 'stoop'] };
 const FURIOUS = { 1: ['spit', 'clap', 'spit', 'dust', 'brood', 'spit'], 3: ['threads', 'spit', 'stoop', 'dust', 'swarm', 'clap', 'spit', 'stoop'] };
@@ -197,7 +201,7 @@ const MODES = {
   rest(e, state, dt) {
     e.telegraph = 0;
     hover(e, state, dt);
-    if (e.modeT < REST[e.bossPhase] / state.tuning.fireRate) return;
+    if (e.modeT < REST[e.bossPhase] / state.tuning.fireRate + SATED * e.taken) return;
     const list = (state.tuning.fury ? FURIOUS : ACTS)[e.bossPhase];
     const act = list[e.cycle % list.length];
     e.cycle += 1;
@@ -218,7 +222,7 @@ const MODES = {
       cry(state, e, 'call');
       return;
     }
-    if (e.modeT < 2.2 / state.tuning.fireRate + 0.4) return;
+    if (e.modeT < 2.2 / state.tuning.fireRate + 0.4 + SATED * e.taken) return;
     if (e.stoops >= (state.tuning.fury ? 2 : 1)) {
       e.stoops = 0;
       setMode(e, 'pant');
@@ -361,7 +365,7 @@ export const VELVET = {
       part('throat', 0, -0.4, 5, 2.7, 42), part('heart', 0, -4, 3.6, 2.8, 84),
     ];
     Object.assign(e, {
-      size: SIZE, bossPhase: 1, cycle: 0, stoops: 0, broods: 0, lit: 0, damageTaken: 1, ahead: 88, y: HOVER.y + 3,
+      size: SIZE, taken: 0, bossPhase: 1, cycle: 0, stoops: 0, broods: 0, lit: 0, damageTaken: 1, ahead: 88, y: HOVER.y + 3,
       gaze: 0, dark: 1, spread: 0, beat: 0, fold: 0, calm: 0,
     });
     setMode(e, 'arrive');
@@ -390,11 +394,14 @@ export const VELVET = {
     e.z = state.player.z - e.ahead;
   },
   onPartDown(state, e) {
+    // What she took from other ships falls out of her wings, for a pilot in need of it.
+    if (state.player.shield < NEED) dropItem(state, 'ring', e);
     const [a, b, c, d, throat] = e.parts;
     if (e.bossPhase === 1 && [a, b, c, d].every((eye) => eye.hp <= 0)) enterPhase(state, e, 2);
     else if (e.bossPhase === 2 && throat.hp <= 0) enterPhase(state, e, 3);
   },
   onPlayerDown(state, e) {
+    e.taken += 1;
     if (!['arrive', 'pain', 'dying', 'return'].includes(e.mode) && !(e.mode === 'stoop' && e.fold > 0)) setMode(e, e.bossPhase === 2 ? 'prowl' : 'rest');
   },
   /** She sinks onto her young, folds her wings over them, and the course goes on past her. */

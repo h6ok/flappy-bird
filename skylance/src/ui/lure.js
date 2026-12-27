@@ -4,10 +4,9 @@
  * and lose their patience if it lasts; sleepers wake at it.
  */
 
-/** Sleepers this near, in metres, wake at a light (see `sim/valley/moth.js`). */
-const EARSHOT = { from: 20, to: 125 };
-/** Seconds moths circle a light before they come for it, and the share of it after which the sign warns. */
-const PATIENCE = 2.3;
+import { EARSHOT, PATIENCE } from '../sim/valley/moth.js';
+
+/** The share of their patience after which the sign warns. */
 const WARN_AT = 0.68;
 
 const sign = { kind: null, level: 0, hot: false };

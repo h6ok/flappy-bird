@@ -9,8 +9,10 @@ import { clamp, damp, smoothstep } from '../../core/math.js';
 import { cry, fireShot, warn } from '../core.js';
 import { ROOST_AHEAD } from './groups.js';
 
-/** How long they circle a light before they come for it. */
-const PATIENCE = 2.3;
+/** Seconds they circle a light before they come for it. */
+export const PATIENCE = 2.3;
+/** Sleepers this near, in metres, wake at a light. */
+export const EARSHOT = { from: 20, to: 125 };
 const LIGHT_AHEAD = 40;
 const STAY = 11;
 const STOOP = { warning: 0.95, time: 0.62, gap: 0.62 };
@@ -59,7 +61,7 @@ const MODES = {
     e.ahead = state.player.z - e.z;
     e.harmless = true;
     e.stir = damp(e.stir, flock.asleep ? 0.5 * state.player.charge * smoothstep(150, 90, e.ahead) : 1, 5, dt);
-    if (flock.asleep && flock.held > 0.25 && e.ahead > 20 && e.ahead < 125) wake(flock, state);
+    if (flock.asleep && flock.held > 0.25 && e.ahead > EARSHOT.from && e.ahead < EARSHOT.to) wake(flock, state);
     // The alarm runs along the wall.
     if (!flock.asleep && state.time - flock.woke > 0.12 * (e.phase % 9) + 0.15 && e.ahead > 0) {
       e.brave = e.ahead > 45 && flock.brave++ < BRAVE;

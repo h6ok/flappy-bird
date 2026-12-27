@@ -190,7 +190,7 @@ export default {
     'Hoops? Those are ours! We hung them for the kites!': 'あの輪っか、俺たちのだ！ 凧をくぐらせようって、みんなで吊るしたんだ！',
     'Every wall is full of wings. They sleep. Fly dark.': '壁じゅう、翅だらけ……。眠ってるわ。光を出さずに飛んで。',
     'No light. No light. Please. No light.': '光はなしだ。なしだぞ。頼む。光だけは、やめてくれ。',
-    'A hundred years, and I never dared to come in here.': '百年のあいだ、灯台守は誰もここへ入れなかった。……わしもだ。',
+    'A hundred years of keepers, and none dared to come in here.': '百年のあいだ、灯台守は誰もここへ入れなかった。……わしもだ。',
     'Something heavy, right behind you!': '真後ろ！ 何か重いのが来る！',
     'Horns down, it cannot turn now! Side step!': '角を下げた！ もう曲がれないぞ！ 横へよけろ！',
     'The case is off. Aim at the light on its back.': '殻がはずれた。背中の光を狙え。',

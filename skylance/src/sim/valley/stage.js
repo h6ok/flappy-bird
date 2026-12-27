@@ -23,16 +23,16 @@ export const VALLEY = {
     message(50, 'mara', 'Mushrooms like houses. Tobi, you grew up here?'),
     ...flock(110, 4, { side: 1 }),
     message(230, 'tobi', 'They were as high as my knee. We picked them.'),
-    message(400, 'quill', 'Moths love a light, Lancer. Hold your charge, then let go.'),
-    ...flock(520, 6, { side: -1, reward: 'laser' }),
+    message(380, 'quill', 'Moths love a light, Lancer. Hold your charge, then let go.'),
+    ...flock(560, 6, { side: -1, reward: 'laser' }),
     pillar(700, 12, 26), pillar(770, -11, 24),
     item(690, 'ring', -3, 8),
 
     // The ground is awake.
     pod(860, -6, 6), pod(880, 7, 8), pod(960, 0, 5),
-    message(800, 'mara', 'Those pods swell when hit. Charge, or leave them be.'),
+    message(740, 'mara', 'Those pods swell when hit. Charge, or leave them be.'),
     ...burrow(930, 2),
-    message(960, 'tobi', 'The furrows! It hears the engine! Step on it!'),
+    message(900, 'tobi', 'The furrows! It hears the engine! Step on it!'),
     pod(1170, -9, 7), pod(1185, 9, 5), pod(1200, 0, 10),
     ...flock(1190, 6, { side: 1 }),
     ...burrow(1330, 2, { gap: 1.3, reward: 'bomb' }),
@@ -40,7 +40,7 @@ export const VALLEY = {
 
     // Webs between the stems.
     web(1690, -4, 7),
-    message(1700, 'quill', 'Where there are spinners, the wind has stopped for years.'),
+    message(1400, 'quill', 'Where there are spinners, the wind has stopped for years.'),
     pillar(1770, 13, 30), pillar(1850, -13, 30),
     web(1880, 5, 10), pod(1960, -4, 5), pod(1970, 4, 11),
     ...flock(1830, 7, { side: -1 }),
@@ -54,7 +54,7 @@ export const VALLEY = {
     message(2470, 'mara', 'Every wall is full of wings. They sleep. Fly dark.'),
     ...roost(2700, SLEEPERS),
     message(2690, 'tobi', 'No light. No light. Please. No light.'),
-    message(3010, 'quill', 'A hundred years, and I never dared to come in here.'),
+    message(2950, 'quill', 'A hundred years of keepers, and none dared to come in here.'),
 
     // The gate breaker.
     item(3215, 'ring', 0, 8),
@@ -72,11 +72,11 @@ export const VALLEY = {
     pillar(4500, 12, 30), pillar(4560, -12, 30),
     web(4640, 6, 6), pod(4700, -8, 5), pod(4710, 0, 9), pod(4720, 8, 6),
     ...burrow(4640, 3, { gap: 1.1, reward: 'bomb' }),
-    message(4500, 'mara', 'The whole valley is up! Use your light!'),
+    message(4020, 'mara', 'The whole valley is up! Use your light!'),
 
     // Stillness, and two eyes.
-    message(4960, 'tobi', 'I dreamed of this place. It had her eyes.'),
+    message(4900, 'tobi', 'I dreamed of this place. It had her eyes.'),
     item(5030, 'laser', -3, 8), item(5060, 'ring', 3, 8), item(5090, 'bomb', 0, 6),
-    message(5120, 'quill', 'The second lamp is close. So is its keeper.'),
+    message(5040, 'quill', 'The second lamp is close. So is its keeper.'),
   ].sort((a, b) => a.at - b.at),
 };

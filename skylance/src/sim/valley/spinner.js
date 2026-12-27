@@ -9,7 +9,7 @@ import { damagePlayer } from '../combat.js';
 import { cry, emit, say, warn } from '../core.js';
 import { HOLE } from './groups.js';
 
-const NOTICE = 105;
+const NOTICE = 170;
 
 export const SPINNER = {
   hp: 6,

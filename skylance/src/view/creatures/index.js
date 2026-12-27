@@ -170,7 +170,7 @@ export function createCreatureViews(scene) {
       shade.update(state, time);
       breath.update(state, dt, time);
       dust.update(state, dt, time);
-      now.crowd?.update(state, time);
+      now.crowd?.update(state, dt, time, lite);
       for (const [id, view] of views) {
         if (view.seen === frame) continue;
         views.delete(id);

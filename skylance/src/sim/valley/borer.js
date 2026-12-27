@@ -33,7 +33,7 @@ export const BORER = {
       e.z = player.z - e.ahead;
       return;
     }
-    const wait = LISTEN * state.tuning.warning;
+    const wait = LISTEN * Math.max(0.95, state.tuning.warning);
     if (t < RUN) {
       const u = t / RUN;
       e.x = t <= dt ? player.x + 15 * e.side : damp(e.x, player.x + Math.sin(t * 6) * 3 * (1 - u), 3.2, dt);
