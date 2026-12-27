@@ -34,6 +34,21 @@ export function updateRadio(state, dt) {
   emit(state, 'message', { speaker, text });
 }
 
+/** Seconds between two cries of pain of one creature. */
+const HURT_GAP = 1;
+
+/**
+ * Let a creature be heard.
+ * @param {'call'|'threat'|'hurt'|'sink'} kind it appears or changes phase, begins an attack, is in pain, or goes
+ */
+export function cry(state, e, kind) {
+  if (kind === 'hurt') {
+    if (state.time < (e.hurtAgain ?? 0)) return;
+    e.hurtAgain = state.time + HURT_GAP;
+  }
+  emit(state, 'cry', { id: e.id, enemy: e.type, kind, ...at(e) });
+}
+
 const shotSpeed = (state) => WEAPON.enemyShotSpeed * state.tuning.shotSpeed;
 
 const MOST_LEAD = 5; // metres
@@ -58,8 +73,8 @@ export function aimAtPlayer(from, state, offsetX = 0, offsetY = 0) {
   return aimAtPoint(from, state, player.x + lead(player.vx) + offsetX, player.y + lead(player.vy) + offsetY);
 }
 
-/** One shot that arrives `offsetX`/`offsetY` metres beside the ship. `heavy` marks boss fire. */
-export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, heavy = false } = {}) {
+/** One shot that arrives `offsetX`/`offsetY` metres beside the ship. `heavy` marks boss fire, `kind: 'spat'` a glob. */
+export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, heavy = false, kind } = {}) {
   const jitter = () => (state.rng() - 0.5) * 2 * spread * state.tuning.spread;
   state.enemyShots.push({
     id: state.nextId++,
@@ -67,6 +82,7 @@ export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, he
     ...aimAtPlayer(from, state, offsetX + jitter(), offsetY + jitter()),
     life: 5,
     heavy,
+    ...(kind && { kind }),
   });
 }
 

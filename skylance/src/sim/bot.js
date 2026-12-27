@@ -41,7 +41,7 @@ export function createPilot({ reaction = 0.28, error = 1.7, attention = 0.8, dod
     let best = null;
     let bestCost = Infinity;
     for (const e of state.enemies) {
-      if (e.hp <= 0) continue;
+      if (e.hp <= 0 || e.type === 'omen') continue;
       for (const part of e.parts ?? [null]) {
         if (part && !part.open) continue;
         const x = e.x + (part?.x ?? 0);

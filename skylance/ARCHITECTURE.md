@@ -34,6 +34,7 @@ playerDown, item, over, clear`, and for the richer rules:
 | `beam` | | a light blade starts to sweep |
 | `bossPhase` | `id, phase` | phase 1, 2 or 3 of the boss begins |
 | `bossRam` | | the boss starts its charging pass |
+| `cry` | `id, enemy, kind` | voice of a creature: `call`, `threat`, `hurt` or `sink` |
 | `partDown` | `id, enemy, part, radius, score` | a part of a machine was destroyed |
 | `bossBurst` | `radius` | secondary explosions while the boss reels from losing a part, or sinks |
 
@@ -51,6 +52,7 @@ another blast, so that a chain of them does not hide the target.
 | `sim/combat.js` | damage, kills, bonuses, drops, losing a life |
 | `sim/enemies.js` | enemy types; `sim/harrow.js` (mid-boss), `sim/warden.js` (boss) |
 | `sim/paths.js`, `sim/stage.js` | flight paths, stage script |
+| `sim/reef/` | creatures of the reef: `finling.js` (shoal), `undertow.js` (boss), `serpent.js` (its body as points on a track) |
 | `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
 | `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
 | `sim/bot.js` | test pilots for balancing |
@@ -114,6 +116,21 @@ Look:
   remaining models between frames. With `?debug` everything is built at once.
 - Scenery, obstacle and item models are registries of factories in
   `view/world/models/`, separate from placement.
+
+Creatures live in `view/creatures/`, apart from the machines: `tools/creatures/bake.js`
+sculpts them from distance fields and sheets (`node skylance/tools/creatures/bake.js [name …]`)
+into `assets/<stage>/<name>.bin`; `load.js` reads those, `school.js` draws all of a kind in
+one call with four bones per vertex, `skin.js` is the material of them all, and one file per
+creature moves the bones. They are loaded by `enemyViews.prepare(stage)`.
+
+Only `prepare(stageId)` of the enemy views loads creatures; no other stage pays for
+them. `setQuality({ shadows })` of the same views switches giants to a coarser body.
+What a giant shows while it swims below the surface, its shadow and its eyes, is
+`view/creatures/shade.js`.
+
+A long body (`spine`) stops shots; the rules of the boss decide what its touch does.
+A boss that is not killed has `updateBeaten` and stays in `state.enemies` until it is
+`done`; its views listed with `swimsOff` do not dissolve on `enemyDown`.
 
 Enemy models: `view/enemies/models/<type>.js` builds one merged geometry whose
 vertices know their joint (`forge.js`, with the paints of `paint.js`). All copies
