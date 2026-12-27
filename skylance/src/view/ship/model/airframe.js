@@ -1,5 +1,5 @@
 /** Fuselage, lance fork, shoulders, tail and ventral fins. */
-import { createKit } from './kit.js';
+import { bladeSurface, createKit } from './kit.js';
 import { addCockpit } from './cockpit.js';
 import { addEnginePod } from './engine.js';
 import { PAINT as P } from './paint.js';
@@ -7,8 +7,14 @@ import { DECAL } from './textures.js';
 
 /** Chined outline, starting at the right chine and going up. */
 const HULL = [[1, -0.06], [0.72, 0.56], [0.3, 1], [-0.3, 1], [-0.72, 0.56], [-1, -0.06], [-0.62, -0.82], [0.62, -0.82]];
-const HULL_PAINT = [P.ivory, P.ivory, P.pale, P.ivory, P.ivory, P.slate, P.graphite, P.slate];
+const HULL_PAINT = [P.ivory, P.ivory, P.pale, P.ivory, P.ivory, P.slate, P.belly, P.slate];
 const HEX = [[1, 0], [0.5, 0.87], [-0.5, 0.87], [-1, 0], [-0.5, -0.87], [0.5, -0.87]];
+
+/** Sharp edge from the nose to the pod. */
+const STRAKE = [
+  { edge: [0.3, 0.0, -1.95], chord: 2.3, thick: 0.05 },
+  { edge: [0.72, 0.02, -1.0], chord: 1.2, thick: 0.045 },
+];
 
 function addFuselage(kit) {
   kit.loft(HULL, [
@@ -29,11 +35,7 @@ function addFuselage(kit) {
     });
     kit.at({ move: [0.36, 0.13, -1.75], turn: [0, -0.1, -0.7] }, () => kit.box(0.14, 0.06, 0.42, P.slate, 0.2));
     kit.at({ move: [0.375, 0.16, -1.93], turn: [0, -0.1, -0.7] }, () => kit.box(0.07, 0.05, 0.08, P.screen, 0.2));
-    // Strake: a sharp edge from the nose to the pod.
-    const strake = kit.blade([
-      { edge: [0.3, 0.0, -1.95], chord: 2.3, thick: 0.05 },
-      { edge: [0.72, 0.02, -1.0], chord: 1.2, thick: 0.045 },
-    ], (c) => (c < 0.12 ? P.graphite : P.pale));
+    const strake = kit.blade(STRAKE, (c) => (c < 0.12 ? P.graphite : P.pale));
     kit.panel(strake, [[0.45, 0.3], [0.9, 0.3], [0.9, 0.8], [0.45, 0.8]], 0.02, P.slate);
     // Small swept-forward canard, fixed.
     kit.blade([
@@ -131,6 +133,31 @@ function addVentralFins(kit) {
   });
 }
 
+const DOWN = [0, -1, 0];
+
+/** Keel armour, bay doors and markings, all readable from below with the nose up. */
+function addBelly(kit) {
+  kit.decal(DECAL.INSIGNIA, { origin: [0.21, 0, -0.62], u: [-0.42, 0, 0], v: [0, 0, 0.42], facing: DOWN }, () => {
+    kit.plate([[-0.16, -0.32, -1.1], [0.16, -0.32, -1.1], [0.25, -0.33, -0.6], [0.25, -0.33, 0.05], [-0.25, -0.33, 0.05], [-0.25, -0.33, -0.6]], 0.045, 0.1, P.ivory);
+  });
+  // Bay doors on either side of a dark seam, with an amber sill.
+  for (const x of [-0.125, 0.125]) kit.plate([[x - 0.11, -0.34, 0.16], [x + 0.11, -0.34, 0.16], [x + 0.11, -0.33, 1.1], [x - 0.11, -0.33, 1.1]], 0.035, 0.08, P.pale);
+  kit.at({ move: [0, -0.345, 0.105] }, () => kit.box(0.46, 0.07, 0.05, P.amber, 0.12));
+  kit.at({ move: [0, -0.35, 1.25] }, () => kit.box(0.16, 0.09, 0.2, P.graphite, 0.2));
+  kit.at({ move: [0, -0.4, 1.25] }, () => kit.box(0.09, 0.03, 0.12, P.tail, 0.2));
+  kit.bothSides(() => {
+    kit.decal(DECAL.HAZARD, { origin: [0.98, 0, -0.42], u: [-0.3, 0, 0], v: [0, 0, 0.3], facing: DOWN }, () => {
+      kit.plate([[0.66, -0.33, -0.48], [1.0, -0.33, -0.48], [1.02, -0.345, 0.45], [0.64, -0.345, 0.45]], 0.035, 0.1, P.ivory);
+    });
+    kit.decal(DECAL.STENCIL, { origin: [0.97, 0, 0.04], u: [-0.3, 0, 0], v: [0, 0, 0.3], facing: DOWN }, () => {
+      kit.plate([[0.67, -0.375, 0.02], [0.98, -0.375, 0.02], [0.98, -0.375, 0.36], [0.67, -0.375, 0.36]], 0.02, 0.06, P.pale);
+    });
+    // Cooling slots further aft.
+    for (let i = 0; i < 4; i++) kit.at({ move: [0.72, -0.345, 0.85 + i * 0.13], turn: [-0.4, 0, 0] }, () => kit.box(0.2, 0.03, 0.08, P.graphite, 0.15));
+    kit.panel(bladeSurface(STRAKE), [[0.1, 0.25], [0.9, 0.3], [0.9, 0.85], [0.1, 0.85]], 0.015, P.belly, { side: -1 });
+  });
+}
+
 export function buildAirframe() {
   const kit = createKit();
   addFuselage(kit);
@@ -140,5 +167,6 @@ export function buildAirframe() {
   addShoulders(kit);
   addTail(kit);
   addVentralFins(kit);
+  addBelly(kit);
   return kit.build();
 }
