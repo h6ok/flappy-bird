@@ -599,14 +599,19 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.locator('.story-log')).toBeHidden();
     await page.getByRole('button', { name: 'Skip' }).click();
 
+    // The way on is open.
+    await expect(page.getByRole('button', { name: /^SUNKEN REEF/ })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('button', { name: 'AZURE COAST, completed' })).toBeFocused();
     await expect(page.locator('.medals').getByLabel('Rank A')).toBeVisible();
     // Unknown places can be looked at, but not flown to.
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.place-name')).toHaveText('Unknown waters');
     await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeDisabled();
     await page.keyboard.press('Enter');
     await expect(page.locator('#menu')).toHaveAttribute('data-screen', 'chart');
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.getByRole('button', { name: 'Story' }).click();
     await expect(page.locator('.story-text')).toContainText('For eleven years');
