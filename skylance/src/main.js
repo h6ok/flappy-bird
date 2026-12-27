@@ -111,7 +111,7 @@ function dispatch() {
   }
 }
 
-function present(dt) {
+function present(dt, draw = true) {
   dispatch();
   if (endedAt !== null && resultAt === null && time - endedAt >= RESULT_AFTER[state.status]) resultAt = time;
   const status = paused ? 'paused' : state.status;
@@ -122,7 +122,7 @@ function present(dt) {
   root.classList.toggle('calm', settings.reducedMotion);
   root.classList.toggle('lefty', settings.touchSide === 'right');
   input.setMode(status === 'playing' ? 'play' : 'menu');
-  view.render(state, dt, time);
+  if (draw) view.render(state, dt, time);
   input.setShip(view.project(state.player));
   hud.update(state, dt, view.project);
   menu.update(state, screen, dt);
@@ -148,8 +148,8 @@ if (debug) {
   window.skylance = {
     state,
     start: (options) => startGame(state, options),
-    /** Simulate `seconds` with a fixed input, then draw one frame. */
-    advance(seconds, controls = {}) {
+    /** Simulate `seconds` with a fixed input, then draw one frame (or, without `draw`, only the interface). */
+    advance(seconds, controls = {}, { draw = true } = {}) {
       const held = { ...input.read(), ...controls };
       let simulated = 0;
       for (; simulated < seconds; simulated += STEP) {
@@ -158,7 +158,7 @@ if (debug) {
         dispatch();
         hud.tick(STEP);
       }
-      present(Math.min(simulated, 0.1));
+      present(Math.min(simulated, 0.1), draw);
     },
   };
 } else requestAnimationFrame(frame);

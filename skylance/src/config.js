@@ -6,15 +6,16 @@ export const STEP = 1 / 60;
 export const BOUNDS = { x: 15, yMin: 1.6, yMax: 15 };
 
 export const PLAYER = {
-  radius: 1.1,
-  steerX: 24,
-  steerY: 18,
-  steerResponse: 7, // 1/s, higher is snappier
+  radius: 0.8, // much smaller than the drawn wings: near misses are on the player's side
+  steerX: 26,
+  steerY: 19,
+  steerResponse: 9, // 1/s, higher is snappier
   aimYaw: 0.42,
   aimPitch: 0.34,
   maxShield: 100,
   lives: 3,
   invulnerable: 1.6,
+  respawnShield: 3, // seconds of invulnerability after losing a life
   cruise: 42,
   boost: 78,
   brake: 24,
@@ -28,6 +29,10 @@ export const WEAPON = {
   laserSpeed: 230,
   laserInterval: 0.11,
   laserDamage: 1,
+  burst: 3, // lasers per trigger pull; charging starts after them
+  assistCone: 0.065, // rad around the aim line in which lasers bend towards a target
+  assistStrength: 0.65, // 0 = none, 1 = perfect aim
+  assistRange: 170,
   shotLife: 1.1,
   chargeTime: 0.55,
   chargeDamage: 8,
@@ -37,8 +42,19 @@ export const WEAPON = {
   lockCone: 0.16,
   bombRadius: 60,
   bombDamage: 30,
-  enemyShotSpeed: 52,
-  enemyShotDamage: 12,
+  bombBossDamage: 14, // to each open part of a machine with parts
+  enemyShotSpeed: 36,
+  enemyShotDamage: 11,
+};
+
+/** Contact damage by what was hit. */
+export const IMPACT = { enemy: 22, mine: 16, obstacle: 20, beam: 20, ram: 26 };
+
+/** Multipliers chosen with `startGame(state, { difficulty })`. */
+export const DIFFICULTY = {
+  easy: { damage: 0.6, fireRate: 0.7, shotSpeed: 0.85, spread: 1.4, bossHp: 0.8 },
+  normal: { damage: 1, fireRate: 1, shotSpeed: 1, spread: 1, bossHp: 1 },
+  hard: { damage: 1.6, fireRate: 1.45, shotSpeed: 1.25, spread: 0.4, bossHp: 1.15 },
 };
 
 export const SPAWN_AHEAD = 230;
