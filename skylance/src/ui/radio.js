@@ -17,8 +17,9 @@ const hold = (text, waiting) => (waiting ? 0.8 : 1.8) + text.length * paceOf(tex
  * @param {HTMLElement} root the panel
  * @param {HTMLElement} announcer visually hidden live region: gets each message once, whole
  * @param {(speaker: string, seconds: number) => void} onSpeak
+ * @param {(speaker: string) => string} roleOf text key of what a speaker does in this stage
  */
-export function createRadio(root, announcer, onSpeak) {
+export function createRadio(root, announcer, onSpeak, roleOf) {
   root.innerHTML = `
     <div class="radio-face"></div>
     <div class="radio-body"><p class="radio-name"><b></b><span></span></p><p class="radio-text"><span></span><span class="unread"></span></p></div>`;
@@ -40,7 +41,7 @@ export function createRadio(root, announcer, onSpeak) {
       face.innerHTML = portrait(message.speaker);
     }
     name.textContent = t(`speaker.${message.speaker}`);
-    role.textContent = t(`speaker.${message.speaker}Role`);
+    role.textContent = t(roleOf(message.speaker));
     // The whole text is laid out at once, so the panel never reflows.
     typed.textContent = '';
     unread.textContent = message.text;

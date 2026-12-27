@@ -13,5 +13,7 @@ export const ICONS = {
   pause: svg('<path d="M8 5v14M16 5v14" stroke-width="3"/>'),
   danger: svg('<path d="M12 3l10 18H2zM12 10v5M12 17.500v1.500"/>'),
   moth: svg('<path d="M12 9C9 4 4 3 2 4c0 5 3 8 9 8-4 0-6 3-5 7 3 0 5-2 6-5 1 3 3 5 6 5 1-4-1-7-5-7 6 0 9-3 9-8-2-1-7 0-10 5z" fill="currentColor"/>'),
+  bolt: svg('<path d="M14 2L4 13.500h6L8.500 22 20 9.500h-6.500z" fill="currentColor" stroke="none"/>'),
+  aside: svg('<path d="M9 4L1 12l8 8zM15 4l8 8-8 8z" fill="currentColor" stroke="none"/>'),
   wing: svg('<path d="M12 3l4 7h-8zM5 13l4 7H1zM19 13l4 7h-8z" fill="currentColor"/>'),
 };

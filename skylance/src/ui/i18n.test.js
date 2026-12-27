@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ENEMIES, createEnemy } from '../sim/enemies.js';
 import { STAGES } from '../sim/stage.js';
 import { ALL_LINES, bossLines } from './boss-radio.js';
+import { isGreat } from './bosses.js';
 import { radioLine, t } from './i18n.js';
 import { PLACES } from './places.js';
 import { settings } from './settings.js';
@@ -44,7 +45,7 @@ describe('translations', () => {
 
   it('every stage has its texts, every large enemy its name, and the place after the last stage its announcement', () => {
     for (const { id } of STAGES) for (const key of [`stage.${id}`, `objective.${id}`, `banner.rising.${id}`]) expect(t(key)).not.toBe(key);
-    const large = Object.keys(ENEMIES).filter((type) => createEnemy(1, { type, x: 0, y: 0 }, 0).parts?.length);
+    const large = Object.keys(ENEMIES).filter((type) => isGreat(createEnemy(1, { type, x: 0, y: 0 }, 0)));
     expect(large).toContain('warden');
     for (const type of large) for (const key of [`boss.${type}`, `boss.${type}Title`]) expect(t(key)).not.toBe(key);
     const next = PLACES[STAGES.length]?.id;
@@ -53,7 +54,7 @@ describe('translations', () => {
 
   it('the crew has words for every moment with a creature, and none for a machine', () => {
     for (const event of [{ type: 'boss' }, { type: 'bossPhase', phase: 1 }, { type: 'bossPhase', phase: 2 }, { type: 'bossPhase', phase: 3 }, { type: 'clear' }]) {
-      for (const creature of ['undertow', 'velvet']) expect(bossLines(creature, event).length).toBeGreaterThan(0);
+      for (const creature of ['undertow', 'velvet', 'nimbus']) expect(bossLines(creature, event).length).toBeGreaterThan(0);
       expect(bossLines('warden', event)).toEqual([]);
     }
   });

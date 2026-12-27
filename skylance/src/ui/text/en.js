@@ -1,11 +1,11 @@
 /** English texts. `{name}` is filled in by `t`. ja.js has the same keys. */
 export default {
   tagline: 'Rail assault over the Azure Coast',
-  stage: { coast: 'AZURE COAST', reef: 'SUNKEN REEF', valley: 'SPORE VALLEY', canopy: 'STORM CANOPY' },
+  stage: { coast: 'AZURE COAST', reef: 'SUNKEN REEF', valley: 'SPORE VALLEY', canopy: 'STORM CANOPY', deep: "SLEEPER'S DEEP" },
   campaign: {
     title: 'Chart of the coast', places: 'Places', stage: 'Stage {number}', fly: 'Fly', story: 'Story', back: 'Title', noRank: 'Not flown yet',
     unknown: 'Unknown waters', locked: 'Complete {stage} to open the way.', uncharted: 'Nobody has charted this far yet.',
-    announced: { valley: 'A light has begun to glow in the valley. The way inland is still closed.', canopy: 'A storm is gathering over the sea. The way up is still closed.' },
+    announced: { valley: 'A light has begun to glow in the valley. The way inland is still closed.', canopy: 'A storm is gathering over the sea. The way up is still closed.', deep: 'Far out, the sea has opened. The way down is still closed.' },
     status: { open: '{name}', cleared: '{name}, completed', locked: '{name}, locked', uncharted: 'Unknown waters', announced: '{name}, still closed' },
   },
   briefing: {
@@ -27,9 +27,14 @@ export default {
       ['Contacts', 'Moths fly to a fully held charge. Pods burst when shot, borers follow the engine.'],
       ['Target', 'The Velvet Queen. In the dark she hides, but she loves a light too.'],
     ],
+    canopy: [
+      ['Way in', 'Up through the rain and between islands in the clouds. Gusts push the craft aside.'],
+      ['Contacts', 'Lightning follows you, then strikes. Lead it: lanterns pass it on, and it splits the hides of eels.'],
+      ['Target', 'Nimbus. No shot gets through its hide. Its own lightning does.'],
+    ],
   },
   story: { label: 'Story', skip: 'Skip', log: 'Log', logTitle: 'What was said', close: 'Close' },
-  objective: { coast: 'Break through and silence the Warden', reef: 'Cross the glowing reef and calm Undertow', valley: 'Fly dark past the sleepers and calm the Velvet Queen' },
+  objective: { coast: 'Break through and silence the Warden', reef: 'Cross the glowing reef and calm Undertow', valley: 'Fly dark past the sleepers and calm the Velvet Queen', canopy: 'Lead the lightning and calm Nimbus' },
   difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
 
   menu: {
@@ -85,7 +90,7 @@ export default {
     lives: '{count} lancers left', shield: 'Shield', low: 'Low', boost: 'Boost', recharging: 'Recharging', boosting: 'Boosting', braking: 'Braking',
     noBombs: 'No bombs', twin: 'Twin', lock: 'Lock',
     obstacle: 'Obstacle', behind: 'Behind you', shieldLow: 'Shield low',
-    lure: { drawn: 'Luring', angry: 'Let go!', asleep: 'Fly dark' },
+    sign: { drawn: 'Luring', angry: 'Let go!', asleep: 'Fly dark', follows: 'Lead it', locked: 'Now, away' },
   },
   pop: { part: 'Weak point down', freed: 'Light freed', formation: 'Formation down', gates: 'All rings threaded', bonus: 'Bonus', ring: 'Ring {index}/{count}' },
   toast: {
@@ -94,7 +99,7 @@ export default {
   banner: {
     mission: 'Mission {number}',
     lost: 'Lancer lost', rebuilt: 'Shield rebuilt', livesOne: '1 lancer left', livesMany: '{count} lancers left',
-    warning: 'Warning', rising: { coast: 'Colossal machine rising from the sea', reef: 'Something vast is coming up from the reef', valley: 'Eyes are opening in the mist' },
+    warning: 'Warning', rising: { coast: 'Colossal machine rising from the sea', reef: 'Something vast is coming up from the reef', valley: 'Eyes are opening in the mist', canopy: 'The cloud above you is alive' },
   },
   rollHint: { keyboard: 'Roll Q / E', mouse: 'Roll Q / E', gamepad: 'Roll LB / RB', touch: 'Flick to roll' },
   hint: {
@@ -102,6 +107,7 @@ export default {
     move: 'Move', left: 'Left', right: 'Right', stick: 'Stick',
     touchSteer: 'Drag to steer.', touchFire: 'Hold fire to lock on.', touchRoll: 'Flick sideways to roll.',
     lureHold: 'Hold {key}: your light draws moths', lureRelease: 'Let go: one shot for the swarm', lureTouch: 'Fire',
+    boltLead: 'Lightning follows you: fly in front of a target', boltAway: 'When it locks: get out of the lane',
   },
   touch: {
     fire: 'Fire', boost: 'Boost', brake: 'Brake', bomb: 'Bomb', roll: 'Roll',
@@ -114,10 +120,12 @@ export default {
     wrecker: 'WRECKER', wreckerTitle: 'Hermit of the ship graves',
     stag: 'OLD STAG', stagTitle: 'Horned giant of the furrows',
     velvet: 'VELVET QUEEN', velvetTitle: 'Mother of the brood',
+    mantle: 'MANTLE', mantleTitle: 'The lid over the storm',
+    nimbus: 'NIMBUS', nimbusTitle: 'The frightened thunderhead',
     harrow: 'HARROW', harrowTitle: 'Heavy interceptor',
   },
   speaker: {
-    mara: 'MARA', maraRole: 'Flight control', tobi: 'TOBI', tobiRole: 'Lancer Two',
+    mara: 'MARA', maraRole: 'Flight control', maraWing: 'Lancer Four', tobi: 'TOBI', tobiRole: 'Lancer Two',
     quill: 'QUILL', quillRole: 'Lancer Three', warden: 'WARDEN', wardenRole: 'Unknown machine',
   },
   /** Radio lines the rules send in English, by line. English shows them as they are. */

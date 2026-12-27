@@ -589,7 +589,7 @@ test.describe('SKYLANCE interface', () => {
         const find = (name) => document.querySelector(name);
         const boxes = (names) => [...document.querySelectorAll(names)].map((e) => e.getBoundingClientRect()).filter((box) => box.width);
         const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-        const sign = () => (find('.lure').hidden ? '' : `${find('.lure').className} ${find('.lure u').style.transform !== ''}`);
+        const sign = () => (find('.sign').hidden ? '' : `${find('.sign').className} ${find('.sign u').style.transform !== ''}`);
         const seen = {};
         fly(14.5);
         seen.hint = find('.hints').classList.contains('on') && find('.hints').childElementCount;
@@ -604,7 +604,7 @@ test.describe('SKYLANCE interface', () => {
         seen.after = sign();
         return seen;
       });
-      expect(seen, `${width}x${height} ${locale}`).toEqual({ hint: 2, free: true, before: '', drawn: 'lure true', angry: 'lure hot true', after: '' });
+      expect(seen, `${width}x${height} ${locale}`).toEqual({ hint: 2, free: true, before: '', drawn: 'sign true', angry: 'sign hot true', after: '' });
       await context.close();
     }
   });

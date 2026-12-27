@@ -72,6 +72,9 @@ const FACES = {
 /** Known speaker id for whatever the rules send. */
 export const speakerId = (name) => (FACES[name] ? name : 'mara');
 
+/** Text key of what a speaker does. Once the radio fails in the storm, Mara no longer controls the flight but takes part in it. */
+export const roleKey = (speaker, airborne) => `speaker.${speaker}${speaker === 'mara' && airborne ? 'Wing' : 'Role'}`;
+
 export function portrait(speaker) {
   return `<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">${FACES[speaker]}</svg>`;
 }

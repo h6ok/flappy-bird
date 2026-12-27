@@ -1,11 +1,11 @@
 /** 日本語テキスト。キーは en.js と同じ。 */
 export default {
   tagline: '紺碧の海岸を駆けるレールシューター',
-  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷', canopy: '嵐の天蓋' },
+  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷', canopy: '嵐の天蓋', deep: '眠りの淵' },
   campaign: {
     title: '海岸の海図', places: '行き先', stage: 'ステージ{number}', fly: '出撃する', story: 'ストーリー', back: 'タイトルへ', noRank: '未出撃',
     unknown: '未知の海域', locked: '「{stage}」をクリアすると進めます。', uncharted: 'この先は、まだ誰も海図にしていない。',
-    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。', canopy: '海の上に嵐が集まりはじめた。空への道は、まだ閉ざされている。' },
+    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。', canopy: '海の上に嵐が集まりはじめた。空への道は、まだ閉ざされている。', deep: 'はるか沖で、海が口を開けた。底への道は、まだ閉ざされている。' },
     status: { open: '{name}', cleared: '{name}、クリア済み', locked: '{name}、未開放', uncharted: '未知の海域', announced: '{name}、まだ行けません' },
   },
   briefing: {
@@ -27,9 +27,14 @@ export default {
       ['生き物', '蛾は、溜めきったチャージの光に集まる。サヤは撃つと弾け、地中の虫はエンジン音を追う。'],
       ['目標', 'ヴェルヴェット・クイーン。闇に隠れるが、彼女もまた光に弱い。'],
     ],
+    canopy: [
+      ['進路', '雨を抜け、雲に浮かぶ島々の間を昇っていく。突風で機体が流される。'],
+      ['生き物', '雷は機体を追い、狙いを定めて落ちる。うまく導けば、提灯クラゲからクラゲへ伝わり、ウナギの硬い皮も裂く。'],
+      ['目標', 'ニンバス。弾は皮に阻まれる。通るのは、あいつ自身の雷だけだ。'],
+    ],
   },
   story: { label: 'ストーリー', skip: 'スキップ', log: 'ログ', logTitle: 'これまでの会話', close: '閉じる' },
-  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ', valley: '眠る群れをやり過ごし、ヴェルヴェット・クイーンを静めろ' },
+  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ', valley: '眠る群れをやり過ごし、ヴェルヴェット・クイーンを静めろ', canopy: '雷を導き、ニンバスを静めろ' },
   difficulty: { easy: 'イージー', normal: 'ノーマル', hard: 'ハード' },
 
   menu: {
@@ -84,7 +89,7 @@ export default {
     lives: '残り{count}機', shield: 'シールド', low: '危険', boost: 'ブースト', recharging: '回復待ち', boosting: '加速中', braking: '減速中',
     noBombs: 'ボムなし', twin: 'ツイン', lock: 'ロック',
     obstacle: '障害物', behind: '後方注意', shieldLow: 'シールド低下',
-    lure: { drawn: '引き寄せ中', angry: '放て！', asleep: '光を消せ' },
+    sign: { drawn: '引き寄せ中', angry: '放て！', asleep: '光を消せ', follows: '雷を導け', locked: '離れろ！' },
   },
   pop: { part: '部位破壊', freed: '光を解放', formation: '編隊撃破', gates: 'リング全通過', bonus: 'ボーナス', ring: 'リング {index}/{count}' },
   toast: {
@@ -93,7 +98,7 @@ export default {
   banner: {
     mission: 'ミッション{number}',
     lost: 'ランサー大破', rebuilt: '予備機で復帰', livesOne: '残り1機', livesMany: '残り{count}機',
-    warning: '警告', rising: { coast: '巨大兵器、海中より浮上', reef: '巨大な生き物、礁の下より浮上', valley: '霧の奥で、無数の目が開く' },
+    warning: '警告', rising: { coast: '巨大兵器、海中より浮上', reef: '巨大な生き物、礁の下より浮上', valley: '霧の奥で、無数の目が開く', canopy: '頭上の雲が、生きている' },
   },
   rollHint: { keyboard: 'Q / E でロール', mouse: 'Q / E でロール', gamepad: 'LB / RB でロール', touch: 'フリックでロール' },
   hint: {
@@ -101,6 +106,7 @@ export default {
     move: '移動', left: '左', right: '右', stick: 'スティック',
     touchSteer: 'ドラッグで移動', touchFire: 'ショット長押しでロックオン', touchRoll: '横フリックでロール',
     lureHold: '{key}長押し：光が蛾を呼ぶ', lureRelease: '離す：群れをまとめて撃つ', lureTouch: 'ショット',
+    boltLead: '雷が追ってくる：標的の手前を飛べ', boltAway: '狙いが定まったら：横へよけろ',
   },
   touch: {
     fire: 'ショット', boost: 'ブースト', brake: 'ブレーキ', bomb: 'ボム', roll: 'ロール',
@@ -113,10 +119,12 @@ export default {
     wrecker: 'レッカー', wreckerTitle: '船の墓場の大ヤドカリ',
     stag: 'オールドスタッグ', stagTitle: '畑に棲む大角の主',
     velvet: 'ヴェルヴェット・クイーン', velvetTitle: '眠れる群れの母',
+    mantle: 'マントル', mantleTitle: '嵐にかぶさる大エイ',
+    nimbus: 'ニンバス', nimbusTitle: '怯える雷雲',
     harrow: 'ハロウ', harrowTitle: '重迎撃機',
   },
   speaker: {
-    mara: 'マーラ', maraRole: '管制官', tobi: 'トビー', tobiRole: 'ランサー2',
+    mara: 'マーラ', maraRole: '管制官', maraWing: 'ランサー4', tobi: 'トビー', tobiRole: 'ランサー2',
     quill: 'クイル', quillRole: 'ランサー3', warden: 'ウォーデン', wardenRole: '正体不明の機械',
   },
   radio: {
@@ -204,6 +212,25 @@ export default {
     'She wants the light! Hold it up, then let go!': '光に寄ってきた！ 溜めたまま引きつけて、それから放て！',
     'She is diving on you! Get off that spot!': '急降下してくる！ そこから離れて！',
     'She is tiring. Every shot counts double now.': '疲れてきたな。今なら一発が倍は効くぞ。',
+    'No more desk. I am in the air, Lancer, on your wing.': 'もう管制席にはいないわ。空よ、ランサー。あなたの隣を飛んでる。',
+    'They did not even look at us. What are they afraid of?': 'こっちには目もくれなかったぞ。……何を怖がってるんだ？',
+    'They turn like a mill! Slip in between and turn along!': '風車みたいに回ってる！ 羽根の間に入って、一緒に回って！',
+    'It strikes where you fly. So choose where you fly.': '雷は、おまえさんの飛ぶ場所に落ちる。ならば、どこを飛ぶかだ。',
+    'See the balloons? Fly at them, then hop aside!': 'あの風船みたいなのが見えるか？ まっすぐ向かって、ぎりぎりで横へよけろ！',
+    'My guns do nothing to that hide. Give it lightning!': 'あの皮、弾がまるで通らない。雷を浴びせてやって！',
+    'Mind the wake of the big ones. It throws you.': '大きいやつの後ろに気をつけろ。風で機体を持っていかれるぞ。',
+    'Somebody hung hoops up here, too? Who are you people?': 'こんな高さにまで輪っかを吊るしたのか？ 灯台守って何者なんだよ？',
+    'The light is going. Something is above us. All of it.': '暗くなってきた……。上に何かいる。空いっぱいに。',
+    'It is split open! Now shoot, before it heals!': '裂けたぞ！ 今だ、ふさがる前に撃て！',
+    'Stand under a wing, then get out of the lane!': '翼の下まで雷を誘って、それから横へ逃げて！',
+    'It is climbing. Even that one wants to be away.': '昇っていく。……あんなに大きくても、逃げたいのね。',
+    'We just threw the weather at something. I love this.': '俺たち今、天気をぶつけたんだよな？ 最高だ。',
+    'They all climb. What are they climbing away from?': 'みんな、上へ向かってる。いったい何から逃げてるの？',
+    'From the one below. I felt it turn in its sleep.': '下にいるやつからだ。……さっき、寝返りを打った。わしにはわかる。',
+    'It stopped. I can see stars. Why did it stop?': 'やんだ……。星が見える。なあ、なんでやんだんだ？',
+    'Because the storm is alive, boy. And it is looking at us.': '嵐が、生きているからさ。……そして今、わしらを見ている。',
+    'Six flocks. The clouds will keep their distance.': '群れを六つか。雲のほうが道をあけるぞ。',
+    'It is running dry. Every shot counts double now.': '雨が尽きてきたな。今なら一発が倍は効くぞ。',
     'It is going to ram! Cross to the other side!': '体当たりが来る！反対側へ逃げて！',
     'It is cooking itself. Every shot counts double now.': '自分の熱で焼けておる。今なら威力は倍だ。',
     "Light's out, big guy! Lancer, you beauty!": '消灯だぜ、デカブツ！ランサー、最高だ！',
@@ -227,6 +254,16 @@ export default {
     'So that is what she guards. The heart, Lancer. Free her.': '守ってたのは、それね。……心臓よ、ランサー。楽にしてあげて。',
     'The lights are out. Weapons cold, everyone.': '光が消えたわ。全機、もう撃たないで。',
     'She folds her wings over them. Like a blanket.': '翅をたたんで……包んでやってる。毛布みたいに。',
+
+    'That is no cloud. Lancers, stay close to me.': 'あれは、雲じゃない。……全機、私のそばを離れないで。',
+    'Nimbus. The whole storm hangs on it, and it cannot let go.': 'ニンバスだ。この嵐は、あれが抱えこんだものだ。……手放せずにいる。',
+    'Only its arms hang down. Lead its own lightning into them.': '届くのは、垂れた腕の先だけよ。あの子の雷を、そこへ導いて。',
+    'It is coming down over us. Like a hat. A very big hat.': 'かぶさってくるぞ。帽子みたいに。……ばかでかい帽子だな、おい。',
+    'We are inside it now. Lamps, along the throat. Same again.': '中に入ったな。喉に沿って灯が三つ。やることは同じだ。',
+    'There is its heart. Look how it trembles.': '心臓が見えた。……見て、震えてる。',
+    'It is more afraid than we are. Once more, and it is over.': 'わしらより、あれのほうが怯えている。もう一度だ。それで終わる。',
+    'It lets go. Guns cold. Let it rain.': '手放したな。全機、撃つな。……降らせてやれ。',
+    'It rises. It weighs nothing any more.': '昇っていくわ。……もう、あんなに軽い。',
   },
 
   unsupported: {

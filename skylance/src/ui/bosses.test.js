@@ -58,6 +58,8 @@ describe('large machines', () => {
     expect(find(enemy({ parts: [], hp: 0 }))).toBeUndefined();
     expect(find(enemy({ parts: [] }))).toBeTruthy();
     expect(find(enemy({ id: 9 }))).toBeTruthy();
+    expect(find(enemy({ type: 'eel', parts: [] }))).toBeUndefined(); // they come by twos and threes
+    expect(find(enemy({ type: 'eel', parts: [] }), enemy({ id: 9, type: 'nimbus', parts: [] })).type).toBe('nimbus');
     expect(stageTicks(enemy())).toEqual([]);
   });
 });

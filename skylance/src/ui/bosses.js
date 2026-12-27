@@ -19,9 +19,14 @@ export function stageTicks({ maxHp, parts = [] }) {
   return ticks;
 }
 
-/** The boss, or else a mid-boss that has arrived: any other machine built from parts. */
+/** They have parts, but come by twos and threes: no name, no bar. */
+const COMMON = new Set(['eel']);
+/** Whether a type gets the bar: a boss or mid-boss, built from parts. */
+export const isGreat = ({ type, parts }) => Boolean(parts) && !COMMON.has(type);
+
+/** The boss, or else a mid-boss that has arrived. */
 export function largeEnemy(state) {
-  return state.enemies.find((e) => e.hp > 0 && (e.id === state.bossId || (e.parts && !e.harmless)));
+  return state.enemies.find((e) => e.hp > 0 && (e.id === state.bossId || (isGreat(e) && !e.harmless)));
 }
 
 /** Its current stage, from 1. */

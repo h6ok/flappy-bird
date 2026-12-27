@@ -19,6 +19,13 @@ const LINES = {
     phase3: [['tobi', 'She keeps looking down. There is a nest under her!'], ['mara', 'So that is what she guards. The heart, Lancer. Free her.']],
     clear: [['mara', 'The lights are out. Weapons cold, everyone.'], ['tobi', 'She folds her wings over them. Like a blanket.']],
   },
+  nimbus: {
+    boss: [['mara', 'That is no cloud. Lancers, stay close to me.'], ['quill', 'Nimbus. The whole storm hangs on it, and it cannot let go.']],
+    phase1: [['mara', 'Only its arms hang down. Lead its own lightning into them.']],
+    phase2: [['tobi', 'It is coming down over us. Like a hat. A very big hat.'], ['quill', 'We are inside it now. Lamps, along the throat. Same again.']],
+    phase3: [['mara', 'There is its heart. Look how it trembles.'], ['quill', 'It is more afraid than we are. Once more, and it is over.']],
+    clear: [['quill', 'It lets go. Guns cold. Let it rain.'], ['mara', 'It rises. It weighs nothing any more.']],
+  },
 };
 export const isCreature = (type) => type in LINES;
 export const ALL_LINES = Object.values(LINES).flatMap((moments) => Object.values(moments).flat());

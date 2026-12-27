@@ -2,7 +2,7 @@
  * Shows scenes: the painted picture, whose layers drift apart a little, the
  * crew, and the words, line by line and never faster than the player wants.
  */
-import { portrait } from '../portraits.js';
+import { portrait, roleKey } from '../portraits.js';
 import { settings } from '../settings.js';
 import { t } from '../i18n.js';
 import { typingSeconds } from '../radio.js';
@@ -102,7 +102,7 @@ export function createStory(root, { scenes, onDone, onSpeak, onSound, onMusic, i
     root.classList.remove('waiting');
     root.dataset.speaker = speaker ?? '';
     name.textContent = speaker ? t(`speaker.${speaker}`) : '';
-    role.textContent = speaker ? t(`speaker.${speaker}Role`) : '';
+    role.textContent = speaker ? t(roleKey(speaker, scenes[scene].airborne)) : '';
     // The whole text is laid out at once, so that nothing reflows while it types.
     typed.textContent = '';
     unread.textContent = text;

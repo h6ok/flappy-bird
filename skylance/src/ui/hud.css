@@ -141,14 +141,18 @@
 .caution { display: flex; justify-content: center; align-items: center; margin: 4.6rem 0 0 -7rem; width: 14rem; padding: 0.15rem 0; white-space: nowrap; background: linear-gradient(90deg, transparent, var(--glass) 25% 75%, transparent);  font-weight: 700; font-size: 1.05rem; }
 .caution .icon { color: var(--warm); margin-right: 0.35rem; }
 
-/* The ship's light and who sees it: beside the charge ring, calm while it lures, warm when it wakes or angers. */
-.lure span { display: block; position: absolute; bottom: 3rem; width: max-content; transform: translateX(-50%); padding: 0.05rem 0.7rem 0.25rem; background: rgb(4 24 44 / 0.82); clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); font-size: 1rem; white-space: nowrap; }
-.lure .icon { margin-right: 0.35rem; color: var(--cyan); }
-.lure i { position: absolute; left: 0; right: 0; bottom: 0; height: 0.18rem; }
-.lure u { display: block; height: 100%; background: var(--cyan); transform-origin: left; }
-.lure.hot span { background: var(--warm); color: #2a0d02; text-shadow: none; }
-.lure.hot .icon { color: inherit; }
-.lure.hot u { background: #2a0d02; }
+/* A sign beside the charge ring: the ship's light and who sees it, or lightning on its way. Calm at first, warm when it is time to act. */
+.sign span { display: block; position: absolute; bottom: 3rem; width: max-content; transform: translateX(-50%); padding: 0.05rem 0.7rem 0.25rem; background: rgb(4 24 44 / 0.82); clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); font-size: 1rem; white-space: nowrap; }
+.sign .icon { margin-right: 0.35rem; color: var(--cyan); }
+.sign i { position: absolute; left: 0; right: 0; bottom: 0; height: 0.18rem; }
+.sign u { display: block; height: 100%; background: var(--cyan); transform-origin: left; }
+.sign.hot span { background: var(--warm); color: #2a0d02; text-shadow: none; }
+.sign.hot .icon { color: inherit; }
+.sign.hot u { background: #2a0d02; }
+/* Lightning: a slow pulse while it follows; pointed to both sides, and two pulses a second, once it is time to leave. */
+.sign.bolt span { animation: nudge 0.9s infinite; }
+.sign.bolt.hot span { padding-inline: 1.1rem; clip-path: polygon(0 50%, 0.7rem 0, calc(100% - 0.7rem) 0, 100% 50%, calc(100% - 0.7rem) 100%, 0.7rem 100%); animation-duration: 0.5s; }
+@keyframes nudge { 50% { opacity: 0.6; } }
 .burning .charge:not(.under) { stroke: var(--warm); }
 
 .pop { position: absolute; left: 0; top: 0; }
