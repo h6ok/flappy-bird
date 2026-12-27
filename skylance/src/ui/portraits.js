@@ -3,17 +3,6 @@
  * and a speaking one; CSS swaps them while the message types out.
  */
 
-export const SPEAKERS = {
-  mara: { name: 'MARA', role: 'Flight control' },
-  tobi: { name: 'TOBI', role: 'Lancer Two' },
-  quill: { name: 'QUILL', role: 'Lancer Three' },
-  warden: { name: 'WARDEN', role: 'Unknown machine' },
-};
-const ALIASES = { ops: 'mara', wing: 'tobi', boss: 'warden' };
-
-/** Known speaker id for whatever the rules send. */
-export const speakerId = (name) => (SPEAKERS[name] ? name : ALIASES[name] ?? 'mara');
-
 const mouth = (rest, open) => `<g class="mouth-rest">${rest}</g><g class="mouth-open">${open}</g>`;
 
 const FACES = {
@@ -79,6 +68,9 @@ const FACES = {
     ${mouth('<path d="M36 62H60V64H36Z" fill="#ff5a3c" opacity=".7"/>', '<path d="M37 61H41V67H37ZM43 58H47V69H43ZM49 60H53V68H49ZM55 62H59V66H55Z" fill="#ff8a5c"/>')}
     <path d="M24 80H34M62 80H72M22 88H36M60 88H74" stroke="#5b6b7a" stroke-width="2"/>`,
 };
+
+/** Known speaker id for whatever the rules send. */
+export const speakerId = (name) => (FACES[name] ? name : 'mara');
 
 export function portrait(speaker) {
   return `<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">${FACES[speaker]}</svg>`;

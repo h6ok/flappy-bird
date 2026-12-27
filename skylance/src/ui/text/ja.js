@@ -1,0 +1,139 @@
+/** 日本語テキスト。キーは en.js と同じ。 */
+export default {
+  tagline: '紺碧の海岸を駆けるレールシューター',
+  stage: { coast: '紺碧の海岸' },
+  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ' },
+  difficulty: { easy: 'イージー', normal: 'ノーマル', hard: 'ハード' },
+
+  menu: {
+    label: 'メインメニュー', start: '出撃', settings: '設定', controls: '操作方法', back: '戻る',
+    paused: 'ポーズ', resume: '再開', restart: '最初からやり直す', title: 'タイトルへ戻る',
+    best: 'ベスト記録', rank: 'ランク{rank}',
+  },
+  prompt: {
+    keyboard: '<kbd>↑</kbd><kbd>↓</kbd> 選択 <kbd>Enter</kbd> 決定',
+    mouse: 'クリックで決定',
+    gamepad: '<kbd>スティック</kbd> 選択 <kbd>A</kbd> 決定 <kbd>B</kbd> 戻る',
+    touch: 'タップで決定',
+  },
+
+  settings: {
+    sound: 'サウンド', music: '音楽', sfx: '効果音', off: 'オフ', percent: '{value}パーセント',
+    mission: 'ミッション', difficulty: '難易度', difficultyNote: '次の出撃から反映されます。',
+    handling: '操作', language: '言語',
+    touchSide: 'タッチスティック', left: '左手', right: '右手',
+    invertY: '上下操作を反転', invertYNote: '上で下降、下で上昇',
+    reducedMotion: '動きを減らす', reducedMotionNote: '揺れ・点滅・動きを控えめに',
+    mouse: 'マウス操縦', mouseNote: '飛行中にクリックで切り替え',
+    rumble: '振動', rumbleNote: 'ゲームパッドとスマートフォン',
+  },
+
+  controls: {
+    device: '操作デバイス', keyboard: 'キーボード', mouse: 'マウス', gamepad: 'パッド', touch: 'タッチ',
+    steer: '移動', fire: 'ショット', lock: 'ロックオン', boost: 'ブースト', brake: 'ブレーキ', roll: 'ローリング', bomb: 'スマートボム',
+    pause: 'ポーズ', takeOver: 'マウスに切替',
+    arrows: '矢印キー', holdSpace: 'Space長押しで離す', doubleTapKeys: '← → を2回',
+    clickInFlight: '飛行中にクリック', point: 'カーソル', leftButton: '左ボタン', rightButton: '右ボタン', holdLeft: '左長押しで離す',
+    leftStick: '左スティック', dpad: '十字キー', holdA: 'A長押しで離す', menuButton: 'メニュー',
+    dragStick: 'スティック側をドラッグ', fireButton: 'ショットボタン', holdFire: 'ショット長押しで離す', boostButton: 'ブーストボタン',
+    brakeButton: 'ブレーキボタン', rollButton: 'ロールボタン', flick: 'フリック', doubleTap: '2回タップ', bombButton: 'ボムボタン', topRight: '画面右上',
+  },
+
+  results: {
+    clear: 'ミッション成功', over: 'ミッション失敗', score: 'スコア', rank: 'ランク',
+    hits: '撃破数', accuracy: '命中率', chain: '最大連鎖', formations: '編隊撃破', damage: '被ダメージ', lives: '残機',
+    record: '新記録', best: 'ベスト {score}', again: 'もう一度出撃', retry: '再挑戦', title: 'タイトルへ',
+  },
+
+  next: {
+    top: '最高ランク達成', lost: 'ミッションを成功させればランクアップ',
+    hits: 'あと{value}機撃破でランク{rank}', accuracy: '命中率{value}%でランク{rank}', chain: '{value}連鎖でランク{rank}',
+    formations: '編隊撃破あと{value}つでランク{rank}', damage: '被ダメージ{value}以下でランク{rank}', most: '伸びしろは「{figure}」',
+  },
+
+  hud: {
+    score: 'スコア', hits: '撃破', chain: '連鎖 ×{count}', phase: 'フェーズ{phase}', bossHealth: 'ボスの耐久力', pause: 'ポーズ',
+    lives: '残り{count}機', shield: 'シールド', low: '危険', boost: 'ブースト', recharging: '回復待ち', boosting: '加速中', braking: '減速中',
+    noBombs: 'ボムなし', twin: 'ツイン', lock: 'ロック',
+    obstacle: '障害物', behind: '後方注意', shieldLow: 'シールド低下',
+  },
+  pop: { part: '部位破壊', formation: '編隊撃破', gates: 'リング全通過', bonus: 'ボーナス', ring: 'リング {index}/{count}' },
+  toast: {
+    ring: 'シールド回復', ringValue: '+30', bomb: 'スマートボム', bombValue: '+1', laser: 'ツインレーザー', laserValue: '装備',
+  },
+  banner: {
+    mission: 'ミッション{number}',
+    lost: 'ランサー大破', rebuilt: '予備機で復帰', livesOne: '残り1機', livesMany: '残り{count}機',
+    warning: '警告', bossRising: '巨大兵器、海中より浮上',
+  },
+  rollHint: { keyboard: 'Q / E でロール', mouse: 'Q / E でロール', gamepad: 'LB / RB でロール', touch: 'フリックでロール' },
+  hint: {
+    steer: '移動', fire: 'ショット（長押しでロック）', boost: 'ブースト', brake: 'ブレーキ', roll: 'ロール', bomb: 'ボム',
+    move: '移動', left: '左', right: '右', stick: 'スティック',
+    touchSteer: 'ドラッグで移動', touchFire: 'ショット長押しでロックオン', touchRoll: '横フリックでロール',
+  },
+  touch: {
+    fire: 'ショット', boost: 'ブースト', brake: 'ブレーキ', bomb: 'ボム', roll: 'ロール',
+    fireLabel: 'ショット、長押しでチャージ', boostLabel: 'ブースト', brakeLabel: 'ブレーキ', bombLabel: 'スマートボム', rollLabel: 'ローリング',
+  },
+
+  boss: {
+    warden: 'ウォーデン', wardenTitle: '海に沈んだ灯台要塞',
+    harrow: 'ハロウ', harrowTitle: '重迎撃機',
+  },
+  speaker: {
+    mara: 'マーラ', maraRole: '管制官', tobi: 'トビー', tobiRole: 'ランサー2',
+    quill: 'クイル', quillRole: 'ランサー3', warden: 'ウォーデン', wardenRole: '正体不明の機械',
+  },
+  radio: {
+    'Lancer One, the coast is yours. Weapons free.': 'ランサー1、海岸は任せたわ。攻撃を許可します。',
+    'Tap for lasers. Hold for the big green one.': '軽く押せばレーザー、長押しで緑のデカいのが出るぜ。',
+    'Wobbly ones! Lock on and let go!': 'ふらふら飛ぶやつだ！ロックオンして放て！',
+    'Old signal hoops ahead. Thread them if you dare.': '前方に古い信号リング。腕に自信があるなら、くぐってみて。',
+    'Heavy contact, high and behind. It is a Harrow!': '後方上空に大型反応。ハロウよ！',
+    'I lit this coast once, when the lamps were ours.': '昔はわしがこの海岸に灯をともしておった。灯台がまだ味方だった頃にな。',
+    'He gets poetic near water. Eyes up!': '海に来ると詩人になるんだよな。ほら、前を見ろ！',
+    'Two gunships. Someone woke the good silver.': 'ガンシップが2機。とっておきを出してきたな。',
+    'The water is boiling ahead. That is no ship.': '前方の海面が沸き立ってる。あれは船じゃない。',
+    'The Warden. It was built to keep us out.': 'ウォーデンだ。我々を締め出すために造られた。',
+
+    'Whole flight down! Show-off.': '編隊まるごと撃墜！見せつけてくれるね。',
+    'Six flights. They will write reports about you.': '6編隊か。敵の報告書はおまえの話でもちきりだな。',
+    'Lasers bounce off! Hold fire, then let go!': 'レーザーが弾かれる！長押しで溜めて、放て！',
+    'Three birds, one very green stone!': '緑の一発で3機まとめてだ！',
+    'A barrel roll turns their shots away. Use it.': 'ローリングで敵弾を弾ける。使え。',
+    'The scenery bites back! Mind the stone.': '景色に噛みつかれたぞ！岩に気をつけろ。',
+    'Shield critical. Find a repair ring.': 'シールド危険域。修理リングを探して。',
+    'Last airframe, Lancer. Make it count.': 'これが最後の機体よ、ランサー。大事に使って。',
+    'Spare airframe is live. You are back in.': '予備機、起動完了。戦線に復帰して。',
+    'Rammer behind you! Break off its line!': '後ろから突撃機！進路から離れて！',
+    'Contacts on your six, coming past!': '真後ろに敵影、追い抜いてくる！',
+    'Missed a hoop. I saw nothing.': 'ひとつ外したな。俺は何も見てないぜ。',
+    'Every hoop. The old crew would salute you.': '全部くぐったのね。昔のクルーも敬礼するわ。',
+
+    'It is running. Let it carry the story home.': '逃げていく。放っておけ、噂を持ち帰らせてやれ。',
+    'Pods gone. Now crack the middle.': 'ポッドは片づいた。次は中央を叩き割れ。',
+    'One pod down! Get the other!': 'ポッドひとつ撃破！もう片方もいけ！',
+    'The Harrow is confetti! Drinks on me!': 'ハロウは紙吹雪だ！今夜は俺のおごり！',
+
+    'COAST CLOSED. TURN BACK OR SINK.': '海岸ハ閉鎖。引キ返セ。サモナクバ沈メ。',
+    'Batteries on both arms. Take them off.': '両腕に砲台がある。もぎ取ってやれ。',
+    'One arm off! Same again, please!': '片腕もらった！もう一本も頼む！',
+    'ARMS LOST. LANTERN LIT.': '両腕喪失。灯火点灯。',
+    'The lantern sweeps the marked zone. Stay out of it.': '印の範囲を灯火がなぎ払うわ。中に入らないで。',
+    'DARK. ALL HANDS TO THE HEART.': '消灯。全力ヲ心臓ヘ。',
+    'There is its heart! Hit the glowy bit!': '心臓が見えた！光ってるところを撃て！',
+    'It is going to ram! Cross to the other side!': '体当たりが来る！反対側へ逃げて！',
+    'It is cooking itself. Every shot counts double now.': '自分の熱で焼けておる。今なら威力は倍だ。',
+    "Light's out, big guy! Lancer, you beauty!": '消灯だぜ、デカブツ！ランサー、最高だ！',
+  },
+
+  unsupported: {
+    title: 'このブラウザではゲームを表示できません',
+    reason: 'SKYLANCEには、ブラウザの3D描画機能「WebGL 2」が必要ですが、起動できませんでした。次の方法をお試しください。',
+    acceleration: 'ブラウザの設定で「ハードウェア（グラフィック）アクセラレーション」を有効にし、ブラウザを再起動する。',
+    browser: 'ブラウザを更新するか、最新のChrome、Edge、Firefox、Safariで開く。',
+    tabs: '3Dグラフィックを使っているほかのタブを閉じてから、もう一度試す。',
+    retry: 'もう一度試す',
+  },
+};

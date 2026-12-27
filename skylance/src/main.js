@@ -10,7 +10,7 @@ import { showUnsupported } from './ui/unsupported.js';
 import { createRenderer } from './view/renderer.js';
 
 /** Seconds the fly-off and the crash play before the result screen covers them. */
-const RESULT_AFTER = { clear: 4.5, over: 1.5 };
+const RESULT_AFTER = { clear: 6, over: 1.5 };
 /** From this many seconds on, confirm skips the rest of the wait. */
 const SKIP_AFTER = 1.5;
 /** Seconds a fresh result screen ignores confirm, so firing on doesn't close it. */
@@ -20,6 +20,7 @@ const RESULT_GUARD = 0.8;
 const debug = new URLSearchParams(location.search).has('debug');
 
 const root = document.querySelector('#game');
+document.documentElement.lang = settings.language;
 
 function openView() {
   try {
@@ -41,7 +42,7 @@ const hud = createHud(document.querySelector('#hud'), {
   onSpeak: audio.voice,
   onSound: audio.ui,
 });
-const menu = createMenu(document.querySelector('#menu'), { instant: debug, onAction: act, onSound: audio.ui });
+const menu = createMenu(document.querySelector('#menu'), { instant: debug, onAction: act, onSound: audio.ui, onLanguage: showLanguage });
 const stepper = createStepper(() => step(state, input.read(), STEP));
 
 let paused = false;
@@ -94,6 +95,12 @@ function showDevice() {
   menu.setDevice(input.device);
 }
 showDevice();
+function showLanguage() {
+  document.documentElement.lang = settings.language;
+  hud.translate();
+  input.translate();
+  if (debug) present(0);
+}
 
 window.addEventListener('blur', () => setPaused(true));
 document.addEventListener('visibilitychange', () => {
@@ -148,6 +155,8 @@ if (debug) {
   window.skylance = {
     state,
     start: (options) => startGame(state, options),
+    /** Where a point of the world shows, in CSS pixels. */
+    project: view.project,
     /** Simulate `seconds` with a fixed input, then draw one frame (or, without `draw`, only the interface). */
     advance(seconds, controls = {}, { draw = true } = {}) {
       const held = { ...input.read(), ...controls };

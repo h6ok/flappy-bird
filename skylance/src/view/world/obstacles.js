@@ -23,9 +23,10 @@ export function createObstacles(scene, materials, known) {
     mesh.receiveShadow = true;
     return mesh;
   }
-  known.forEach(modelFor);
   const pool = createEntityPool(scene, { create: build });
   return {
+    /** Work to spread over the title screen: models of all known obstacles. */
+    steps: known.slice(1).map((o) => () => modelFor(o)),
     /** Something to compile and upload before the first obstacle appears. */
     samples: known.slice(0, 1).map(build),
     update: (state) => pool.sync(state.obstacles),

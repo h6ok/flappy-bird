@@ -1,4 +1,5 @@
 /** Shown instead of the game when the browser cannot provide 3D graphics. */
+import { localize } from './i18n.js';
 import { logo } from './logo.js';
 
 export function showUnsupported(root, menu) {
@@ -8,15 +9,12 @@ export function showUnsupported(root, menu) {
   menu.innerHTML = `
     <section class="panel unsupported" role="alert">
       ${logo()}
-      <h1>This browser can't draw the game</h1>
-      <p>SKYLANCE needs WebGL 2, the browser's 3D graphics, and it could not be started here. To fix it:</p>
-      <ul>
-        <li>Turn on hardware or graphics acceleration in the browser settings, then restart the browser.</li>
-        <li>Update the browser, or open this page in a current Chrome, Edge, Firefox or Safari.</li>
-        <li>Close other tabs that use 3D graphics, then try again.</li>
-      </ul>
-      <button type="button" class="item primary"><span>Try again</span></button>
+      <h1 data-t="unsupported.title"></h1>
+      <p data-t="unsupported.reason"></p>
+      <ul>${['acceleration', 'browser', 'tabs'].map((key) => `<li data-t="unsupported.${key}"></li>`).join('')}</ul>
+      <button type="button" class="item primary"><span data-t="unsupported.retry"></span></button>
     </section>`;
+  localize(menu);
   const retry = menu.querySelector('button');
   retry.addEventListener('click', () => location.reload());
   retry.focus();

@@ -22,7 +22,7 @@ const countColours = (page, png) => page.evaluate(async (base64) => {
   return seen.size;
 }, png.toString('base64'));
 
-test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1, locale: 'en-US' });
 
 for (const { name, root } of targets) {
   test(`SKYLANCE flies from the ${name}`, async ({ page }, testInfo) => {
@@ -84,7 +84,8 @@ test.describe('SKYLANCE interface', () => {
   let site;
   test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
   test.afterAll(() => site.close());
-  const open = (page, query = '?debug') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  // Cheap graphics: these tests look at the interface, and CI draws in software.
+  const open = (page, query = '?debug&quality=4') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
   const fly = (page) => test.step('fly', () => page.evaluate(() => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
@@ -96,6 +97,7 @@ test.describe('SKYLANCE interface', () => {
   }, seconds);
 
   test('settings work from the keyboard alone and are remembered', async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 270 }); // only the interface matters, and small pictures are quick
     await open(page);
     await expect(page.getByRole('button', { name: 'Launch' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -117,6 +119,205 @@ test.describe('SKYLANCE interface', () => {
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(page.getByLabel('Music')).toHaveValue('6');
     await expect(page.getByRole('switch', { name: /Invert/ })).toBeChecked();
+  });
+
+  test('the interface follows the browser language, and the player can change it', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 480, height: 270 }, locale: 'ja-JP' });
+    const page = await context.newPage();
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('button', { name: '出撃' })).toBeFocused();
+    await page.evaluate(() => {
+      window.skylance.start({ seed: 3 });
+      window.skylance.advance(4);
+    });
+    await expect(page.locator('.radio-text')).toContainText('ランサー1');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.getByRole('button', { name: '設定' }).click();
+    await page.getByRole('button', { name: '言語: 日本語' }).click();
+    await expect(page.getByRole('button', { name: 'Language: English' })).toBeFocused();
+    await expect(page.locator('#menu h1')).toHaveText('Settings');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.hud-score')).toContainText('Score');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Launch' })).toBeVisible();
+    await context.close();
+  });
+
+  const sizes = [[390, 844], [844, 390], [960, 540], [1920, 1080]];
+  for (const [language, [width, height]] of ['en', 'ja'].flatMap((name) => sizes.map((size) => [name, size]))) {
+    test(`nothing overflows at ${width}x${height} in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 180 });
+      await page.addInitScript((value) => localStorage.setItem('skylance.settings', JSON.stringify({ language: value })), language);
+      await open(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      // Only the interface matters: a stamp-sized picture behind it keeps this quick.
+      await page.addStyleTag({ content: '#view { width: 32px !important; height: 18px !important; }' });
+      await page.setViewportSize({ width, height });
+      const problems = [];
+      const inspect = async (name) => {
+        const found = await page.evaluate(async () => {
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // let the animations end
+          const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
+          const scrolls = (e) => e.closest('.scroll');
+          return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
+            const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+            if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e)) return false;
+            const box = e.getBoundingClientRect();
+            if (box.left < -1 || box.right > innerWidth + 1) return true;
+            if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
+            return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
+          }).map((e) => `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 30)}`);
+        });
+        problems.push(...found.map((text) => `${name} ${text}`));
+      };
+      for (const screen of ['settings', 'controls']) {
+        await page.locator(`[data-act="${screen}"]`).click();
+        for (const tab of screen === 'controls' ? await page.locator('.tab').all() : [null]) {
+          await tab?.click();
+          await inspect(screen);
+        }
+        await page.keyboard.press('Escape');
+      }
+      await inspect('title');
+      await page.evaluate(() => {
+        const { state, start, advance: run } = window.skylance;
+        start({ seed: 3 });
+        run(0.3);
+        state.player.shield = 20;
+        state.player.laserLevel = 2;
+        state.distance = state.stage.length;
+        run(5);
+        for (const item of ['ring', 'laser', 'bomb']) state.events.push({ type: 'item', item });
+        state.events.push({ type: 'chain', count: 5, bonus: 2500, x: 0, y: 9, z: state.player.z - 50 });
+        run(0.02);
+      });
+      await inspect('flight');
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await inspect('paused');
+      await page.locator('[data-act="resume"]').click();
+      await page.evaluate(() => {
+        const { state, advance: run } = window.skylance;
+        Object.assign(state, { score: 1234567, status: 'clear' });
+        state.events.push({ type: 'clear' });
+        run(6.1);
+      });
+      await expect(page.locator('.results')).toBeVisible();
+      await inspect('results');
+      expect(problems).toEqual([]);
+    });
+  }
+
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right']]) {
+    test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, locale: 'en-US' });
+      const page = await context.newPage();
+      await page.addInitScript((touchSide) => localStorage.setItem('skylance.settings', JSON.stringify({ touchSide })), side);
+      await open(page);
+      // Every system brings its own font: the layout has to hold with a wide one.
+      await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+      await page.getByRole('button', { name: 'Launch' }).tap(); // makes it a touch device
+      const covered = (panels, clear) => page.evaluate(([over, under]) => {
+        const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((e) => ({ name: e.getAttribute('class'), box: e.getBoundingClientRect() }));
+        const found = [];
+        for (const a of boxes(over)) for (const b of boxes(under)) {
+          if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom) found.push(`${a.name} over ${b.name}`);
+        }
+        return { shown: boxes(over).length, found };
+      }, [panels, clear]);
+      const aim = '.reticle, .pad';
+
+      await page.evaluate(() => {
+        const { start, state, advance: run } = window.skylance;
+        start({ seed: 3 });
+        run(1.2);
+        state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+        run(0.3);
+      });
+      await expect(page.locator('.banner.intro.on')).toBeVisible();
+      expect(await covered('.banner, .radio', aim)).toEqual({ shown: 2, found: [] });
+      expect((await covered('.radio', '.banner, .hud-status, .hud-pause')).found).toEqual([]);
+      await advance(page, 2.6);
+      await expect(page.locator('.hints.on')).toBeVisible();
+      expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
+
+      // Low in the middle and out in the corners the craft and the aim come closest to the read-outs.
+      const covers = [];
+      for (const [x, y] of [[0, -1], [1, -1], [1, 1]]) {
+        await page.evaluate(([dx, dy]) => {
+          const { state, project, advance: run } = window.skylance;
+          state.stage = { ...state.stage, script: [] };
+          for (let i = 0; i < 20; i++) {
+            state.player.invulnerable = 9;
+            run(0.099, { x: dx, y: dy }, { draw: i % 4 === 3 });
+          }
+          if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+          run(0.05, { x: dx, y: dy });
+          // A stand-in as large as the craft on the screen: 3.3 m to each wing tip, and in a bank they reach almost as far up and down.
+          const { x: px, y: py, z } = state.player;
+          const [left, right] = [project({ x: px - 3.3, y: py, z }), project({ x: px + 3.3, y: py, z })];
+          const [top, bottom] = [project({ x: px, y: py + 3.1, z }), project({ x: px, y: py - 3.1, z })];
+          document.querySelector('.craft-box')?.remove();
+          const box = Object.assign(document.createElement('div'), { className: 'craft-box' });
+          box.style.cssText = `position:absolute;left:${left.x}px;top:${top.y}px;width:${right.x - left.x}px;height:${bottom.y - top.y}px`;
+          document.querySelector('#game').append(box);
+        }, [x, y]);
+        const { shown, found } = await covered('.radio', `${aim}, .craft-box, .hud-status, .hud-pause, .hud-centre`);
+        expect(shown).toBe(1);
+        covers.push(...found.map((text) => `${x},${y}: ${text}`));
+      }
+      expect(covers).toEqual([]);
+
+      // Shots may be in the air when the boss is announced: on a phone the meters stay readable.
+      if (height <= 500) {
+        await page.evaluate(() => {
+          window.skylance.state.events.push({ type: 'boss' });
+          window.skylance.advance(0.05);
+        });
+        expect(await covered('.banner.warning', `${aim}, .hud-status, .hud-lives, .hud-pause`)).toEqual({ shown: 1, found: [] });
+      }
+      await context.close();
+    });
+  }
+
+  test('turning the phone keeps the flight and lets go of every button', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en-US' });
+    const page = await context.newPage();
+    await open(page);
+    await page.getByRole('button', { name: 'Launch' }).tap();
+    const touch = (type, id, clientX, clientY) => page.evaluate(([name, init]) => {
+      document.elementFromPoint(init.clientX, init.clientY).dispatchEvent(new PointerEvent(name, { ...init, pointerType: 'touch', bubbles: true, cancelable: true }));
+    }, [type, { pointerId: id, clientX, clientY }]);
+    const centre = async (name) => {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    await advance(page, 0.1);
+    await touch('pointerdown', 101, 60, 740);
+    await touch('pointermove', 101, 110, 740);
+    await touch('pointerdown', 102, ...await centre('Boost'));
+    expect((await advance(page, 0.3)).boosting).toBe(true);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator('.pad.held, .stick.on')).toHaveCount(0);
+    const turned = await advance(page, 0.4);
+    expect(turned).toMatchObject({ status: 'playing', boosting: false, rolling: false });
+    // The old fingers are still down: moving or lifting them does nothing.
+    await touch('pointermove', 101, 200, 300);
+    await touch('pointerup', 101, 200, 300);
+    await touch('pointerup', 102, 400, 200);
+    const settled = await advance(page, 0.6);
+    expect(settled).toMatchObject({ boosting: false, rolling: false });
+    expect(Math.abs(settled.x - turned.x)).toBeLessThan(1);
+    for (const name of ['Fire, hold to charge', 'Boost', 'Brake', 'Smart bomb', 'Barrel roll', 'Pause']) {
+      const [x, y] = await centre(name);
+      expect(x > 0 && x < 844 && y > 0 && y < 390, name).toBe(true);
+    }
+    await touch('pointerdown', 103, ...await centre('Boost'));
+    expect((await advance(page, 0.2)).boosting).toBe(true);
+    await touch('pointerup', 103, ...await centre('Boost'));
+    await context.close();
   });
 
   test('losing focus pauses, and the pause menu resumes or quits', async ({ page }) => {
@@ -179,13 +380,14 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.locator('#menu .total')).toContainText('4,321');
     await expect(page.locator('#menu .record')).toContainText('New record');
     await expect(page.getByLabel('Rank D')).toBeVisible();
+    await expect(page.locator('.rank .next')).toHaveText('Complete the mission for a better rank');
     await page.getByRole('button', { name: 'Title' }).click();
     await expect(page.locator('#menu .best')).toContainText('004321');
   });
 
   for (const [name, viewport] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
     test(`every action is reachable by touch in ${name}`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport, hasTouch: true }); // isMobile is Chromium and WebKit only
+      const context = await browser.newContext({ viewport, hasTouch: true, locale: 'en-US' }); // isMobile is Chromium and WebKit only
       const page = await context.newPage();
       await open(page);
       await page.getByRole('button', { name: 'Launch' }).tap();

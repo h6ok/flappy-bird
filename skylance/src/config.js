@@ -44,17 +44,23 @@ export const WEAPON = {
   bombDamage: 30,
   bombBossDamage: 14, // to each open part of a machine with parts
   enemyShotSpeed: 36,
-  enemyShotDamage: 11,
+  enemyShotDamage: 22,
 };
 
 /** Contact damage by what was hit. */
-export const IMPACT = { enemy: 22, mine: 16, obstacle: 20, beam: 20, ram: 26 };
+export const IMPACT = { enemy: 26, mine: 22, obstacle: 26, beam: 30, ram: 40 };
 
-/** Multipliers chosen with `startGame(state, { difficulty })`. */
+/**
+ * Chosen with `startGame(state, { difficulty })`. The first five are
+ * multipliers. `lead` is how far shots are aimed ahead of a moving ship (0..1),
+ * `volley` adds shots to every salvo, `warning` scales the time that
+ * announced attacks give, and `fury` lets the machines use their nastier
+ * attack orders.
+ */
 export const DIFFICULTY = {
-  easy: { damage: 0.6, fireRate: 0.7, shotSpeed: 0.85, spread: 1.4, bossHp: 0.8 },
-  normal: { damage: 1, fireRate: 1, shotSpeed: 1, spread: 1, bossHp: 1 },
-  hard: { damage: 1.6, fireRate: 1.45, shotSpeed: 1.25, spread: 0.4, bossHp: 1.15 },
+  easy: { damage: 0.5, fireRate: 0.75, shotSpeed: 0.85, spread: 1.4, bossHp: 0.8, lead: 0, volley: 0, warning: 1.25, fury: false },
+  normal: { damage: 1, fireRate: 1.25, shotSpeed: 1, spread: 1, bossHp: 1, lead: 0.35, volley: 0, warning: 1, fury: false },
+  hard: { damage: 1.05, fireRate: 1.6, shotSpeed: 1.25, spread: 0.6, bossHp: 1.15, lead: 0.7, volley: 1, warning: 0.8, fury: true },
 };
 
 export const SPAWN_AHEAD = 230;
