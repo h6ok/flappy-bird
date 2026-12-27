@@ -379,14 +379,23 @@ function moveShots(state, dt) {
 
 /** Small craft take turns: never more than one new volley per this many seconds. */
 const FIRE_GATE = 0.32;
+/** On hard, small craft follow every shot with another one, this many seconds later. */
+const ECHO = 0.22;
 /** Up to this distance the aim of small craft is poor. */
 const WARM_UP = 1300;
 
 function fireControl(state, e, type, dt) {
   const { player, tuning } = state;
-  const rate = tuning.fireRate * lerp(0.9, 1.3, Math.min(1, state.distance / state.stage.length));
+  const rate = tuning.fireRate * lerp(0.7, 1.35, Math.min(1, state.distance / state.stage.length));
   e.fireIn -= dt * rate;
   const range = player.z - e.z;
+  if (e.echo > 0) {
+    e.echo -= dt;
+    if (e.echo <= 0 && range > 32) {
+      fireShot(state, e, { spread: 1.4 });
+      emit(state, 'enemyFire', { enemy: e.type, ...at(e) });
+    }
+  }
   const ready = range > 32 && range < 135 && Math.abs(e.x) < 34 && e.y < 24;
   if (!ready) {
     e.telegraph = 0;
@@ -399,7 +408,10 @@ function fireControl(state, e, type, dt) {
   e.telegraph = 0;
   state.fireGate = FIRE_GATE / rate;
   if (type.fire) type.fire(e, state);
-  else fireShot(state, e, { spread: state.distance < WARM_UP ? 3.4 : 1.4 });
+  else {
+    fireShot(state, e, { spread: state.distance < WARM_UP ? 3.4 : 1.4 });
+    e.echo = tuning.volley ? ECHO : 0;
+  }
   emit(state, 'enemyFire', { enemy: e.type, ...at(e) });
 }
 
@@ -490,19 +502,23 @@ function collideWorld(state) {
   retain(state.obstacles, (o) => o.z < p.z + DESPAWN_BEHIND + o.hd);
 }
 
-/** The beaten boss keeps burning in front of the ship and goes under. */
+/** Seconds from the last hit until the beaten boss's core goes; until then it only strains. */
+export const CORE_BLAST = 1.72;
+
+/** The beaten boss burns, bursts, then drops out of the sky and goes under. */
 function sinkBoss(state, dt) {
   const boss = state.enemies.find((e) => e.id === state.bossId);
   if (!boss) return;
   const before = boss.modeT;
   boss.modeT += dt;
-  boss.ahead += (4 + boss.modeT * 5) * dt;
-  boss.y -= boss.modeT * 1.5 * dt;
+  const falling = Math.max(0, boss.modeT - CORE_BLAST);
+  boss.ahead += (3 + falling * 7) * dt;
+  boss.y += (falling ? -falling * 5 : 0.9) * dt;
   boss.z = state.player.z - boss.ahead;
-  // Secondary explosions, slower and slower.
-  if (boss.modeT < 5 && Math.floor(before * 4) !== Math.floor(boss.modeT * 4)) {
+  // Secondary explosions, all over it at first, then from what still shows above the water.
+  if (boss.modeT < 5 && Math.floor(before * 5) !== Math.floor(boss.modeT * 5)) {
     const spot = (span) => (state.rng() - 0.5) * span;
-    emit(state, 'bossBurst', { x: boss.x + spot(24), y: boss.y + spot(16), z: boss.z + 6, radius: 3 + state.rng() * 4 });
+    emit(state, 'bossBurst', { x: boss.x + spot(24), y: Math.max(1, boss.y + spot(16)), z: boss.z + 6, radius: 3 + state.rng() * 4 });
   }
   if (boss.y < -30) state.enemies.length = 0;
 }

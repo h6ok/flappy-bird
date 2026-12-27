@@ -1,6 +1,6 @@
 /** Helpers shared by the rule modules: events, radio, enemy fire, telegraphs. */
 import { WEAPON } from '../config.js';
-import { retain } from '../core/math.js';
+import { clamp, retain } from '../core/math.js';
 
 export const emit = (state, type, data) => state.events.push({ type, ...data });
 export const at = ({ x, y, z }) => ({ x, y, z });
@@ -36,16 +36,26 @@ export function updateRadio(state, dt) {
 
 const shotSpeed = (state) => WEAPON.enemyShotSpeed * state.tuning.shotSpeed;
 
-/** Velocity of a shot that meets the ship if it keeps flying straight along the rail. */
-export function aimAtPlayer(from, state, offsetX = 0, offsetY = 0) {
+const MOST_LEAD = 5; // metres
+
+/** Velocity of a shot that is at x, y when it reaches the ship on the rail. */
+export function aimAtPoint(from, state, x, y) {
   const { player, speed } = state;
   const v = shotSpeed(state);
   const eta = Math.hypot(player.x - from.x, player.y - from.y, player.z - from.z) / (v + speed);
-  const dx = player.x + offsetX - from.x;
-  const dy = player.y + offsetY - from.y;
+  const dx = x - from.x;
+  const dy = y - from.y;
   const dz = player.z - speed * eta - from.z;
   const k = v / (Math.hypot(dx, dy, dz) || 1);
   return { vx: dx * k, vy: dy * k, vz: dz * k };
+}
+
+/** The same for the ship itself, a little ahead of where it is steering. */
+export function aimAtPlayer(from, state, offsetX = 0, offsetY = 0) {
+  const { player, speed, tuning } = state;
+  const eta = Math.hypot(player.x - from.x, player.y - from.y, player.z - from.z) / (shotSpeed(state) + speed);
+  const lead = (v) => clamp(v * tuning.lead * Math.min(eta, 0.8), -MOST_LEAD, MOST_LEAD);
+  return aimAtPoint(from, state, player.x + lead(player.vx) + offsetX, player.y + lead(player.vy) + offsetY);
 }
 
 /** One shot that arrives `offsetX`/`offsetY` metres beside the ship. `heavy` marks boss fire. */
@@ -60,8 +70,9 @@ export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, he
   });
 }
 
-/** `count` shots that arrive side by side, `gap` metres apart. */
-export function fireFan(state, from, count, gap, options = {}) {
+/** `count` shots that arrive side by side, `gap` metres apart; more of them on hard. */
+export function fireFan(state, from, shots, gap, options = {}) {
+  const count = shots + state.tuning.volley;
   for (let i = 0; i < count; i++) {
     fireShot(state, from, { ...options, offsetX: (i - (count - 1) / 2) * gap + (options.offsetX ?? 0) });
   }
