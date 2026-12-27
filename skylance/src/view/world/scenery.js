@@ -250,7 +250,8 @@ export function createScenery(material) {
       const n = Math.max(0, Math.ceil((distance - 10 - GATES.from) / GATES.every));
       helper.position.set(0, 86, -(GATES.from + n * GATES.every));
       helper.rotation.set(0, 0, 0);
-      helper.scale.set((GATES.x - 18) * (Math.floor(time * 14) % 2 ? 1 : -1), 0.6 + strike * 0.7, 1);
+      // Its shape changes from strike to strike, never within one: no flicker.
+      helper.scale.set((GATES.x - 18) * (n % 2 ? 1 : -1), 0.6 + strike * 0.7, 1);
       helper.updateMatrix();
       kinds.arc.near.setMatrixAt(0, helper.matrix);
       kinds.arc.near.count = 1;
