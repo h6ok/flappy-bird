@@ -1,10 +1,9 @@
 /** Small helpers shared by the ship, the effects and the camera. */
 import { clamp } from '../../core/math.js';
+import { settings } from '../../ui/settings.js';
 
-const query = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-
-/** Read on use, so changing the system setting applies at once. */
-export const prefersReducedMotion = () => Boolean(query?.matches);
+/** Read on use: the player can change it at any time, and it follows the system until then. */
+export const prefersReducedMotion = () => settings.reducedMotion;
 
 /**
  * Seconds of game time since the last frame. `advance()` in debug mode
