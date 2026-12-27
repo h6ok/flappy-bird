@@ -9,8 +9,9 @@ import { createNoiseTexture } from './noise-texture.js';
 
 export const PARTICLE_BUDGET = 2400;
 
-/** Sprite looks. GLOW, STREAK and the rings add light, the others cover. A MOTE is a glow that sways and twinkles. */
-export const KIND = { GLOW: 0, SMOKE: 1, FIRE: 2, STREAK: 3, RING: 4, FLAT_RING: 5, BUBBLE: 6, MOTE: 7 };
+/** Sprite looks. GLOW, STREAK and the rings add light, the others cover. A MOTE is a glow that sways and twinkles,
+ * a PETAL a thin leaf that tumbles. */
+export const KIND = { GLOW: 0, SMOKE: 1, FIRE: 2, STREAK: 3, RING: 4, FLAT_RING: 5, BUBBLE: 6, MOTE: 7, PETAL: 8 };
 
 const STRIDE = 24;
 
@@ -26,7 +27,7 @@ const vertexShader = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vHot;
   varying vec4 vCold;
-  varying vec3 vInfo; // age 0..1, kind, seed
+  varying vec4 vInfo; // age 0..1, kind, seed, tilt of a petal
   varying float vSink;
   #include <fog_pars_vertex>
 
@@ -44,7 +45,7 @@ const vertexShader = /* glsl */ `
     vUv = position.xy + 0.5;
     vHot = aHot;
     vCold = aCold;
-    vInfo = vec3(t, aKind, aTiming.w);
+    vInfo = vec4(t, aKind, aTiming.w, 1.0);
     vSink = 1.0;
     vec4 mvPosition = vec4(0.0, 0.0, 1.0, 1.0);
     if (t < 0.0 || t >= 1.0) {
@@ -81,7 +82,12 @@ const vertexShader = /* glsl */ `
       float a = aTiming.w * 6.283 + aSize.w * age;
       float s = sin(a), c = cos(a);
       mvPosition = modelViewMatrix * vec4(centre, 1.0);
-      vec2 corner = mat2(c, s, -s, c) * position.xy * size;
+      vec2 leaf = position.xy;
+      if (aKind > 7.5) {
+        vInfo.w = cos(age * (4.0 + aTiming.w * 5.0) + aTiming.w * 40.0);
+        leaf.x *= 0.12 + 0.88 * abs(vInfo.w);
+      }
+      vec2 corner = mat2(c, s, -s, c) * leaf * size;
       mvPosition.xy += corner;
       // Soften where a sprite dips into the water.
       float height = centre.y + corner.x * viewMatrix[1][0] + corner.y * viewMatrix[1][1];
@@ -100,7 +106,7 @@ const fragmentShader = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vHot;
   varying vec4 vCold;
-  varying vec3 vInfo;
+  varying vec4 vInfo;
   varying float vSink;
   #include <common>
   #include <fog_pars_fragment>
@@ -136,6 +142,14 @@ const fragmentShader = /* glsl */ `
     } else if (kind < 3.5) {
       float line = (1.0 - abs(q.x)) * smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.8, 1.0, vUv.y));
       light = colour.rgb * colour.a * line * (1.0 - t * t);
+    } else if (kind > 7.5) {
+      // Petals, leaves and wing scales: one shape, lit as they turn over.
+      float w = abs(q.x) / max(0.02, 0.78 * sqrt(max(0.0, 1.0 - q.y * q.y)) * (0.72 + 0.28 * q.y));
+      float body = (1.0 - smoothstep(0.86, 1.0, w)) * (1.0 - smoothstep(0.86, 1.0, 1.0 - smoothstep(0.0, 0.14, 1.0 - abs(q.y))));
+      float fade = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.75, 1.0, t));
+      cover = body * colour.a * fade;
+      paint = colour.rgb * (0.62 + 0.38 * vInfo.w) * (0.85 + 0.15 * q.y) * (1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.12, abs(q.x)))) * cover;
+      light = colour.rgb * pow(abs(vInfo.w), 24.0) * 0.5 * cover;
     } else if (kind > 6.5) {
       float twinkle = 0.62 + 0.38 * sin(t * 19.0 + vInfo.z * 40.0);
       float body = exp(-r * r * 7.0) - 0.001;

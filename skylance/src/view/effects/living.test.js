@@ -4,6 +4,7 @@ import { createEffects } from '../effects.js';
 import { createLiving, isLiving } from './living.js';
 import { PARTICLE_BUDGET } from './particles.js';
 import { LOOK } from './styles.js';
+import { surfaceOf } from './surface.js';
 
 const SERPENT = { id: 7, type: 'serpent', living: true, radius: 6, x: 0, y: 9, z: -60, spine: Array.from({ length: 60 }, (_, i) => ({ x: i * 0.5, y: 0, z: -i, radius: 2 })) };
 
@@ -65,11 +66,43 @@ describe('effects of living creatures', () => {
     expect(spawned.get(LOOK.pour)).toBe(poured);
   });
 
+  it('give insects wing scales, plants sap and leaves, and sea creatures neither', () => {
+    const own = [LOOK.scale, LOOK.petal, LOOK.sap, LOOK.puff];
+    const seen = (kind) => {
+      const { living, spawned } = setup();
+      living.down({ x: 0, y: 9, z: 0, radius: 2, living: kind }, 42);
+      return own.map((look) => spawned.has(look));
+    };
+    expect(seen(true)).toEqual([false, false, false, false]);
+    expect(seen('insect')).toEqual([true, false, false, false]);
+    expect(seen('plant')).toEqual([false, true, true, true]);
+  });
+
+  it('throw up soil in the valley, and no water', () => {
+    const { living, spawned } = setup();
+    living.over(surfaceOf('valley'));
+    living.breach({ id: 1, x: 0, z: 0, radius: 6 }, 42);
+    living.splat({ x: 0, y: 0.4, z: 0, radius: 1 });
+    living.down({ x: 0, y: 1, z: 0, radius: 2, living: 'insect' }, 42);
+    for (const look of [LOOK.jet, LOOK.mist, LOOK.wave, LOOK.spray, LOOK.bubble]) expect(spawned.has(look)).toBe(false);
+    expect(spawned.get(LOOK.clod)).toBeGreaterThan(20);
+  });
+
+  it('leave room in the pool when a giant insect dissolves', () => {
+    const { living, spawned } = setup();
+    run(living, [{ ...SERPENT, living: 'insect' }], 0.1);
+    living.down({ ...SERPENT, living: 'insect' }, 42);
+    run(living, [], 4);
+    expect(total(spawned)).toBeLessThan(PARTICLE_BUDGET * 0.6);
+  });
+
   it('survive every event of the contract, also without any creature around', () => {
     const effects = createEffects(new THREE.Scene());
     const state = { status: 'playing', speed: 42, player: { x: 0, y: 7, z: 0, laserLevel: 1 }, shots: [], enemies: [], enemyShots: [{ id: 1, kind: 'spat', x: 0, y: 5, z: -20, vx: 0, vy: 0, vz: 30 }] };
     const at = { id: 7, x: 0, y: 1, z: -40, radius: 6, living: true };
-    for (const type of ['start', 'enemyHit', 'enemyFire', 'partDown', 'bossBurst', 'splat', 'ink', 'breach', 'coil', 'dive', 'enemyDown']) effects.onEvent({ ...at, type });
+    state.enemyShots.push({ ...state.enemyShots[0], id: 2, kind: 'silk' });
+    state.shots.push({ id: 3, kind: 'laser', x: 0, y: 7, z: -20, vx: 0, vy: 0, vz: -200 });
+    for (const stage of ['reef', 'valley']) for (const type of ['start', 'enemyHit', 'enemyFire', 'partDown', 'bossBurst', 'splat', 'ink', 'spores', 'silk', 'breach', 'coil', 'dive', 'enemyDown']) effects.onEvent({ ...at, stage, type });
     for (let t = 0; t < 4; t += 1 / 60) effects.update(state, 1 / 60, t);
   });
 });
