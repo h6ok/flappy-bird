@@ -1,6 +1,6 @@
 /**
- * Mood of the world: palettes, lights, fog and the uniforms every world shader
- * shares. Two moods (clear morning, stormy dusk) blend through `setMood`.
+ * Mood of the world: lights, fog and the uniforms every world shader shares.
+ * Each stage brings its own palette; `setMood` blends along it.
  */
 import * as THREE from 'three';
 
@@ -70,45 +70,25 @@ function patchFog() {
 #endif`;
 }
 
-const COLORS = {
-  // name: [clear morning, stormy dusk]
-  horizon: [0xdfae86, 0x8c5a68],
-  zenith: [0x1f66c4, 0x171a35],
-  sun: [0xffe2b0, 0xff8a5a],
-  key: [0xffdcae, 0xd9a0b0],
-  rim: [0xffc58a, 0xff7a5c],
-  fillSky: [0xa9cdf5, 0x5a5f96],
-  fillGround: [0x7d8f8c, 0x423e62],
-  deep: [0x044a72, 0x1a3a63],
-  shallow: [0x1fa9a8, 0x3a6a86],
-  foam: [0xfff4e6, 0xa8a4bc],
-  cloudLit: [0xfff3e4, 0xa8707a],
-  cloudShade: [0x8facd8, 0x2f3050],
-  mountain: [0x567fae, 0x2b2c4c],
-};
-const NUMBERS = {
-  sunPower: [6.5, 1.6],
-  keyPower: [3.1, 1.9],
-  rimPower: [2.4, 1.7],
-  fillPower: [1.5, 1.35],
-  reflections: [0.55, 0.4],
-  fogNear: [90, 50],
-  fogFar: [600, 430],
-  swell: [1, 1.7],
-};
+/**
+ * The light of a stage at successive moments; `setMood` blends from the first to the last.
+ * @typedef {object} Palette
+ * @property {Record<string, number[]>} colors one colour per moment, for every name in COLORS
+ * @property {Record<string, number[]>} numbers one value per moment, for every name in NUMBERS
+ * @property {number} [storm] how much of the mood is bad weather, for shaders that ask
+ * @property {THREE.Vector3} [key] direction the key light comes from
+ */
+const COLORS = [
+  'horizon', 'zenith', 'sun', 'key', 'rim', 'fillSky', 'fillGround', 'deep', 'shallow', 'foam', 'cloudLit', 'cloudShade', 'mountain',
+];
+const NUMBERS = ['sunPower', 'keyPower', 'rimPower', 'fillPower', 'reflections', 'fogNear', 'fogFar', 'swell'];
 
 export function createAtmosphere(scene) {
   patchFog();
   // uBehind: metres of the far layers kept behind the camera, for views that look back.
   const uniforms = { uTime: { value: 0 }, uTravel: { value: 0 }, uMood: { value: 0 }, uFlash: { value: 0 }, uBehind: { value: 0 } };
-  const day = {};
-  const dusk = {};
-  for (const [name, [a, b]] of Object.entries(COLORS)) {
-    day[name] = new THREE.Color(a);
-    dusk[name] = new THREE.Color(b);
-    uniforms[name] = { value: new THREE.Color(a) };
-  }
-  for (const [name, [a]] of Object.entries(NUMBERS)) uniforms[name] = { value: a };
+  for (const name of COLORS) uniforms[name] = { value: new THREE.Color() };
+  for (const name of NUMBERS) uniforms[name] = { value: 0 };
 
   scene.fog = new THREE.Fog(0xffffff, 1, 2);
   scene.fog.color = uniforms.horizon.value;
@@ -132,18 +112,37 @@ export function createAtmosphere(scene) {
     left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 20, far: 180,
   });
 
+  let palette = null;
+  let shades = null; // the palette's colours, ready to blend
   let mood = -1;
   const atmosphere = {
     uniforms,
-    /** @type {THREE.Texture[]} reflections for the clear and the stormy mood */
+    /** @type {THREE.Texture[]} reflections for successive moods, evenly spread from first to last */
     environments: [],
-    /** @param {number} value 0 clear morning .. 1 stormy dusk */
+    /** Take on the light of a stage. @param {Palette} next @param {THREE.Texture[]} environments its reflections, possibly still to be filled */
+    wear(next, environments) {
+      palette = next;
+      shades = Object.fromEntries(COLORS.map((name) => [name, next.colors[name].map((hex) => new THREE.Color(hex))]));
+      atmosphere.environments = environments;
+      const now = Math.max(mood, 0);
+      mood = -1;
+      atmosphere.setMood(now);
+    },
+    /** What `wear` was last called with, to restore it. */
+    worn: () => [palette, atmosphere.environments, mood],
+    /** @param {number} value 0 first .. 1 last moment of the palette */
     setMood(value) {
       if (value === mood) return;
       mood = value;
-      uniforms.uMood.value = value;
-      for (const name of Object.keys(COLORS)) uniforms[name].value.lerpColors(day[name], dusk[name], value);
-      for (const [name, [a, b]] of Object.entries(NUMBERS)) uniforms[name].value = a + (b - a) * value;
+      uniforms.uMood.value = value * (palette.storm ?? 1);
+      const steps = shades.horizon.length - 1;
+      const from = Math.min(Math.floor(value * steps), steps - 1);
+      const t = value * steps - from;
+      for (const name of COLORS) uniforms[name].value.lerpColors(shades[name][from], shades[name][from + 1], t);
+      for (const name of NUMBERS) {
+        const [a, b] = [palette.numbers[name][from], palette.numbers[name][from + 1]];
+        uniforms[name].value = a + (b - a) * t;
+      }
       scene.fog.near = uniforms.fogNear.value;
       scene.fog.far = uniforms.fogFar.value;
       key.intensity = uniforms.keyPower.value;
@@ -154,7 +153,9 @@ export function createAtmosphere(scene) {
     },
     /** Pick the reflections that fit the mood best. */
     refresh() {
-      scene.environment = atmosphere.environments[mood < 0.5 ? 0 : 1] ?? atmosphere.environments[0] ?? null;
+      const { environments } = atmosphere;
+      const best = Math.min(Math.floor(mood * environments.length), environments.length - 1);
+      scene.environment = environments[best] ?? environments[0] ?? null;
     },
     /** Sheet lightning behind the clouds. @param {number} amount 0..1 */
     flash(amount) {
@@ -175,7 +176,7 @@ export function createAtmosphere(scene) {
     },
     follow(z) {
       key.target.position.set(0, 6, z - 18);
-      key.position.copy(KEY).multiplyScalar(90).add(key.target.position);
+      key.position.copy(palette.key ?? KEY).multiplyScalar(90).add(key.target.position);
     },
   };
   return atmosphere;
