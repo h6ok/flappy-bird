@@ -53,6 +53,7 @@ another blast, so that a chain of them does not hide the target.
 | `sim/enemies.js` | enemy types; `sim/harrow.js` (mid-boss), `sim/warden.js` (boss) |
 | `sim/paths.js`, `sim/stage.js`, `sim/script.js` | flight paths, the stages, the words their scripts are written in |
 | `sim/reef/` | creatures of the reef: `finling.js` (shoal), `anemone.js`, `jelly.js`, `crab.js`, `needle.js`, `wrecker.js` (mid-boss), `omen.js` (the boss passing below, a `ghost`: cannot be hit), `groups.js` (curtains, shoals and stitches for scripts), `stage.js` (the script), `undertow.js` (boss), `serpent.js` (its body as points on a track) |
+| `sim/valley/` | creatures of Spore Valley, which come to the light of a full charge: `moth.js`, `borer.js`, `pod.js`, `spinner.js`, `stag.js` (mid-boss), `velvet.js` (boss), `groups.js` (flocks, roosts, burrows, webs), `stage.js`. A stage in `DRAFTS` of `sim/stage.js` starts by its id, but is not in the list of stages yet |
 | `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
 | `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
 | `sim/bot.js` | test pilots for balancing |
@@ -72,7 +73,7 @@ State for the view and UI, besides the basics:
   Kinds: `beam`, `lane`, `dash` mark danger, `gap` marks the safe spot, `rear`
   announces craft from behind the camera.
 - `beams`: live light blades `[{id, kind: 'vertical'|'horizontal', x, y, z, hw,
-  hh, hd, t, from}]`.
+  hh, hd, t, from}]`. `living`: a breath; `dust` too: a wall of dust from wings.
 - `gates`: optional hoops `[{id, x, y, z, r, index, count, state: 'open'|'passed'|'missed'}]`.
 - `enemyShots[].heavy`: fired by a large machine.
 - `stats`: `{shotsFired, shotsHit, damageTaken, maxChain, itemsCollected,
@@ -127,6 +128,13 @@ Only `prepare(stageId)` of the enemy views loads creatures; no other stage pays 
 them. `setQuality({ shadows })` of the same views switches giants to a coarser body.
 What a giant shows while it swims below the surface, its shadow and its eyes, is
 `view/creatures/shade.js`, its breath (a beam marked `living`: body, front and drops in one draw call) in `view/creatures/breath.js`.
+Dust clapped out of wings (`dust`) is `dust.js`. A body with `gone` below 0 is hidden in
+mist: grain by grain it goes, until at -1 only the slits of its eyes burn. The creatures of
+two stages are kept, the one on show and the one prepared last.
+
+Flags of a type in `ENEMIES`: `living` (`true`, `'insect'`, `'plant'`), `touchy` (the aim
+assist of the lasers leaves it alone), `bystander` (`true`, or the name of the path on which
+it is one: downing it helps the rank, letting it pass costs nothing). `onDown(state, e, source)` learns what killed it.
 
 A long body (`spine`) stops shots; the rules of the boss decide what its touch does.
 A boss that is not killed has `updateBeaten` and stays in `state.enemies` until it is

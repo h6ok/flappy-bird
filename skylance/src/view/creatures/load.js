@@ -14,6 +14,14 @@ const FILES = {
   wrecker: () => new URL('../../../assets/reef/wrecker.bin', import.meta.url),
   undertow: () => new URL('../../../assets/reef/undertow.bin', import.meta.url),
   undertowFar: () => new URL('../../../assets/reef/undertowFar.bin', import.meta.url),
+  moth: () => new URL('../../../assets/valley/moth.bin', import.meta.url),
+  mothFar: () => new URL('../../../assets/valley/mothFar.bin', import.meta.url),
+  borer: () => new URL('../../../assets/valley/borer.bin', import.meta.url),
+  pod: () => new URL('../../../assets/valley/pod.bin', import.meta.url),
+  spinner: () => new URL('../../../assets/valley/spinner.bin', import.meta.url),
+  stag: () => new URL('../../../assets/valley/stag.bin', import.meta.url),
+  velvet: () => new URL('../../../assets/valley/velvet.bin', import.meta.url),
+  velvetFar: () => new URL('../../../assets/valley/velvetFar.bin', import.meta.url),
 };
 
 /**

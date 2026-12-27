@@ -15,11 +15,13 @@ const STAY = 40;
 /** It paces the ship for so long, then the horns drop. */
 const SIGHT = 1.5;
 const DROP = 0.85;
-const RAM = { time: 0.75, half: 4.4 };
+const RAM = { time: 0.75, half: 4.7 };
 const STUCK = 4.4;
-const HEIGHT = 5;
+/** Metres of the rules and the picture for one of the sculpture. */
+const SIZE = 1.35;
+const HEIGHT = 5 * SIZE;
 
-const part = (name, x, y, z, radius, hp) => ({ name, x, y, z, radius, hp, maxHp: hp, open: false, hitFlash: 0, charge: 0 });
+const part = (name, x, y, z, radius, hp) => ({ name, x: x * SIZE, y: y * SIZE, z: z * SIZE, radius: radius * 1.2, hp, maxHp: hp, open: false, hitFlash: 0, charge: 0 });
 
 function setMode(e, mode) {
   Object.assign(e, { mode, modeT: 0, fired: 0, spot: null });
@@ -115,7 +117,7 @@ const MODES = {
     }
     if (!e.fired && e.modeT > wait) {
       e.fired = 1;
-      const from = { x: e.x, y: e.y + 4, z: e.z + 5 };
+      const from = { x: e.x, y: e.y + 4, z: e.z + 7 };
       for (let x = -15; x <= 15; x += 6) {
         for (let y = 2.5; y < 15; y += 4.2) {
           if (Math.abs(x - e.spot.x) < 4.8 && Math.abs(y - e.spot.y) < 4) continue;
@@ -123,7 +125,7 @@ const MODES = {
           state.enemyShots.push({ id: state.nextId++, ...at, ...aimAtPoint(at, state, x, y), life: 5, heavy: true });
         }
       }
-      emit(state, 'breach', { id: e.id, x: e.x, z: e.z + 6, radius: 5 });
+      emit(state, 'breach', { id: e.id, x: e.x, z: e.z + 8, radius: 6 });
       emit(state, 'enemyFire', { enemy: e.type, ...from });
     }
     if (e.modeT > wait + 1) setMode(e, 'sight');
@@ -143,13 +145,13 @@ const MODES = {
 
 export const STAG = {
   hp: 52,
-  radius: 5,
+  radius: 6.5,
   score: 3500,
   living: 'insect',
   keep: true,
   create(e) {
     e.parts = [part('caseLeft', -3.1, 3.4, 1.5, 2.6, 14), part('caseRight', 3.1, 3.4, 1.5, 2.6, 14), part('heart', 0, 3.8, 0.5, 2.6, 24)];
-    Object.assign(e, { cycle: 0, ahead: -34, y: 25, split: 0, flying: 1, pace: 0 });
+    Object.assign(e, { size: SIZE, cycle: 0, ahead: -34, y: 25, split: 0, flying: 1, pace: 0 });
     setMode(e, 'arrive');
   },
   update(e, state, dt) {
