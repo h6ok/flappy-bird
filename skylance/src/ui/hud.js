@@ -61,7 +61,7 @@ const TEMPLATE = `
       <g><path d="M0-15L15 0L0 15L-15 0ZM0-24V-19M0 24V19M-24 0H-19M24 0H19"/><circle r="1.600"/></g>
       <circle class="charge under" r="25" data-id="chargeUnder"/><circle class="charge" r="25" data-id="charge"/></svg>
     <div class="hit" data-id="hit"><svg viewBox="-40 -40 80 80"><path d="M-22-22l9 9M22-22l-9 9M-22 22l9-9M22 22l-9-9"/></svg></div>
-    <div class="lock" data-id="lock" hidden><svg viewBox="-50 -50 100 100"><g class="lock-spin"><path d="M-34-20L-34-34L-20-34M20-34L34-34L34-20M34 20L34 34L20 34M-20 34L-34 34L-34 20"/></g><path d="M0-46l6-9h-12zM0 46l6 9h-12zM-46 0l-9 6v-12zM46 0l9 6v-12z" class="solid"/></svg><span>Lock</span></div>
+    <div class="lock" data-id="lock" hidden><svg viewBox="-50 -50 100 100"><g class="lock-spin"><path class="under" d="M-34-18V-34H-18M18-34H34V-18M34 18V34H18M-18 34H-34V18"/><path d="M-34-18V-34H-18M18-34H34V-18M34 18V34H18M-18 34H-34V18"/></g><path d="M0-46l6-9h-12zM0 46l6 9h-12zM-46 0l-9 6v-12zM46 0l9 6v-12z" class="solid"/></svg><span>Lock</span></div>
     <div class="threat" data-id="threat0" hidden><i></i></div><div class="threat" data-id="threat1" hidden><i></i></div><div class="threat" data-id="threat2" hidden><i></i></div>
     <div class="edge" data-id="edge0" hidden><i></i></div><div class="edge" data-id="edge1" hidden><i></i></div><div class="edge" data-id="edge2" hidden><i></i></div>
     <div class="caution" data-id="caution" hidden>${ICONS.danger}<span data-id="cautionText"></span></div>

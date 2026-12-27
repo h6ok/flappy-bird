@@ -41,7 +41,7 @@
 @keyframes arrive { from { opacity: 0; transform: translateY(-1.4rem) scale(1.08); } }
 @keyframes pierce { from { transform: translateX(-120%); opacity: 0; } }
 @keyframes shine { 0% { transform: translateX(0); } 28%, 100% { transform: translateX(1000px); } }
-.tagline { margin-top: 0.3rem; font-size: 1.15rem; font-weight: 600; text-shadow: 0 0 0.2em var(--navy), 0 0 0.5em rgb(4 24 44 / 0.8); animation: rise 0.6s 0.6s both; }
+.tagline { margin-top: 0.3rem; font-size: 1.15rem; font-weight: 600; text-shadow: 0 0 0.15em var(--navy), 0 0 0.3em var(--navy), 0 0 0.8em var(--navy); animation: rise 0.6s 0.6s both; }
 .title-list { position: absolute; left: calc(var(--edge) + 2.4vw); bottom: calc(var(--edge-bottom) + 3vh); width: 17.5rem; }
 .title-list .item { animation: slide 0.45s var(--pop) both; }
 .title-list .item:nth-child(1) { animation-delay: 0.5s; }
