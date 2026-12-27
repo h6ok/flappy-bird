@@ -1,0 +1,163 @@
+/**
+ * Mood of the world: palettes, lights, fog and the uniforms every world shader
+ * shares. Two moods (clear morning, stormy dusk) blend through `setMood`.
+ */
+import * as THREE from 'three';
+
+/** Direction towards the visible sun: low, ahead and slightly to the left. */
+export const SUN = new THREE.Vector3(-0.3, 0.2, -1).normalize();
+/** The key light is cheated round to the left so shapes facing the camera stay lit. */
+export const KEY = new THREE.Vector3(-0.6, 0.74, 0.3).normalize();
+/** Half size of the area around the ship that gets real shadows. */
+const SHADOW_REACH = 34;
+
+export const glslVec3 = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(', ')})`;
+
+/**
+ * Low sky as a tint of the fog colour. Fog, sky, sea and haze all use it, so
+ * anything fully fogged is exactly the sky behind it and there is no hard line.
+ */
+export const LOW_SKY = /* glsl */ `
+#ifndef LOW_SKY
+#define LOW_SKY
+const vec3 SUN_DIR = ${glslVec3(SUN)};
+vec3 lowSky(vec3 horizon, vec3 dir) {
+  float up = clamp(dir.y, 0.0, 1.0);
+  float s = max(dot(dir, SUN_DIR), 0.0);
+  float s2 = s * s, s4 = s2 * s2, s16 = s4 * s4 * s4 * s4;
+  vec3 c = horizon * mix(vec3(1.0), vec3(0.5, 0.86, 1.36), smoothstep(0.0, 0.26, up));
+  c *= mix(vec3(0.74, 0.88, 1.08), vec3(1.0), smoothstep(-0.2, 0.9, dot(dir, SUN_DIR)));
+  return c * (1.0 + vec3(0.16, 0.05, -0.05) * s4 + vec3(0.34, 0.13, -0.04) * s16);
+}
+#endif
+`;
+
+/** Patch the fog chunks so every fogged material, whoever owns it, melts into the sky. */
+function patchFog() {
+  const { ShaderChunk } = THREE;
+  ShaderChunk.fog_pars_vertex = `
+#ifdef USE_FOG
+  varying float vFogDepth;
+  varying vec3 vFogView;
+#endif`;
+  ShaderChunk.fog_vertex = `
+#ifdef USE_FOG
+  vFogDepth = length(mvPosition.xyz);
+  vFogView = mvPosition.xyz;
+#endif`;
+  ShaderChunk.fog_pars_fragment = `
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+  uniform float fogNear;
+  uniform float fogFar;
+  varying float vFogDepth;
+  varying vec3 vFogView;
+  ${LOW_SKY}
+  float hazeAt(float depth) {
+    float t = clamp((depth - fogNear) / (fogFar - fogNear), 0.0, 1.0);
+    return t * (1.4 - 0.4 * t);
+  }
+#endif`;
+  ShaderChunk.fog_fragment = `
+#ifdef USE_FOG
+  vec3 fogDir = normalize((vec4(vFogView, 0.0) * viewMatrix).xyz);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, lowSky(fogColor, fogDir), hazeAt(vFogDepth));
+#endif`;
+}
+
+const COLORS = {
+  // name: [clear morning, stormy dusk]
+  horizon: [0xeac29c, 0x8a5560],
+  zenith: [0x1f66c4, 0x171a35],
+  sun: [0xffe2b0, 0xff8a5a],
+  key: [0xffdcae, 0xd9a0b0],
+  rim: [0xffc58a, 0xff7a5c],
+  fillSky: [0xa9cdf5, 0x5a5f96],
+  fillGround: [0x7d8f8c, 0x2c2a44],
+  deep: [0x044a72, 0x12284a],
+  shallow: [0x1fa9a8, 0x2a4a60],
+  foam: [0xfff4e6, 0xa8a4bc],
+  cloudLit: [0xfff3e4, 0xa8707a],
+  cloudShade: [0x8facd8, 0x2f3050],
+  mountain: [0x567fae, 0x2b2c4c],
+};
+const NUMBERS = {
+  sunPower: [6.5, 1.6],
+  keyPower: [3.1, 1.9],
+  rimPower: [2.4, 1.7],
+  fillPower: [1.5, 1.35],
+  reflections: [0.55, 0.4],
+  fogNear: [105, 50],
+  fogFar: [600, 430],
+  swell: [1, 1.7],
+};
+
+export function createAtmosphere(scene) {
+  patchFog();
+  const uniforms = { uTime: { value: 0 }, uTravel: { value: 0 }, uMood: { value: 0 }, uFlash: { value: 0 } };
+  const day = {};
+  const dusk = {};
+  for (const [name, [a, b]] of Object.entries(COLORS)) {
+    day[name] = new THREE.Color(a);
+    dusk[name] = new THREE.Color(b);
+    uniforms[name] = { value: new THREE.Color(a) };
+  }
+  for (const [name, [a]] of Object.entries(NUMBERS)) uniforms[name] = { value: a };
+
+  scene.fog = new THREE.Fog(0xffffff, 1, 2);
+  scene.fog.color = uniforms.horizon.value;
+  const fill = new THREE.HemisphereLight();
+  const key = new THREE.DirectionalLight();
+  fill.color = uniforms.fillSky.value;
+  fill.groundColor = uniforms.fillGround.value;
+  key.color = uniforms.key.value;
+  // Back light from the visible sun: bright edges on everything we chase.
+  const rim = new THREE.DirectionalLight();
+  rim.color = uniforms.rim.value;
+  rim.position.copy(SUN).setY(0.42);
+  scene.add(fill, key, key.target, rim);
+
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.normalBias = 0.06;
+  key.shadow.bias = -0.0006;
+  key.shadow.radius = 2.5;
+  Object.assign(key.shadow.camera, {
+    left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 20, far: 180,
+  });
+
+  let mood = -1;
+  const atmosphere = {
+    uniforms,
+    /** @type {THREE.Texture[]} reflections for the clear and the stormy mood */
+    environments: [],
+    /** @param {number} value 0 clear morning .. 1 stormy dusk */
+    setMood(value) {
+      if (value === mood) return;
+      mood = value;
+      uniforms.uMood.value = value;
+      for (const name of Object.keys(COLORS)) uniforms[name].value.lerpColors(day[name], dusk[name], value);
+      for (const [name, [a, b]] of Object.entries(NUMBERS)) uniforms[name].value = a + (b - a) * value;
+      scene.fog.near = uniforms.fogNear.value;
+      scene.fog.far = uniforms.fogFar.value;
+      key.intensity = uniforms.keyPower.value;
+      rim.intensity = uniforms.rimPower.value;
+      fill.intensity = uniforms.fillPower.value;
+      scene.environment = atmosphere.environments[value < 0.5 ? 0 : 1] ?? null;
+      scene.environmentIntensity = uniforms.reflections.value;
+    },
+    /** Sheet lightning behind the clouds. @param {number} amount 0..1 */
+    flash(amount) {
+      uniforms.uFlash.value = amount;
+      fill.intensity = uniforms.fillPower.value * (1 + amount * 1.2);
+    },
+    setShadows(enabled) {
+      key.castShadow = enabled;
+    },
+    follow(z) {
+      key.target.position.set(0, 6, z - 18);
+      key.position.copy(KEY).multiplyScalar(90).add(key.target.position);
+    },
+  };
+  return atmosphere;
+}

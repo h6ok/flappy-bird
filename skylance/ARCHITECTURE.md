@@ -35,6 +35,17 @@ Every part is `createX(scene)` returning `update(state, dt, time)` and
 `onEvent(event)`. `dt` is 0 while paused. Use `createEntityPool` for anything
 that maps one-to-one to simulated entities.
 
+Look:
+
+- Bloom starts at linear brightness 1.0. Anything that should glow (lasers,
+  engines, explosions) needs a colour above 1, e.g. `color.multiplyScalar(2.5)`.
+- Craft use `MeshStandardMaterial`; reflections come from `scene.environment`.
+  Opaque meshes attached before the object joins the scene get shadows
+  automatically.
+- Glowing amber bands mean "solid, will hurt". Keep amber off harmless scenery.
+- Scenery, obstacle and item models are registries of factories in
+  `view/world/models/`, separate from placement.
+
 ## Constraints
 
 - Runs both bundled and straight from source: relative imports only, plus
