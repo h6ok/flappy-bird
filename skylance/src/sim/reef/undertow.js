@@ -72,7 +72,7 @@ const ATTACKS = {
   spit(e, act, state) {
     const wait = later(state, 0.85);
     e.telegraph = clamp(act.t / wait, 0, 1);
-    const volleys = 2 + (e.bossPhase === 2 ? 0 : state.tuning.volley);
+    const volleys = 2 + state.tuning.volley;
     if (act.fired < volleys && act.t > wait + act.fired * 0.45) {
       const count = (e.bossPhase === 2 ? 1 : 3) + state.tuning.volley;
       const from = mouth(e, state);
@@ -146,7 +146,7 @@ const ATTACKS = {
     const from = mouth(e, state);
     if (!act.fired) {
       act.fired = 1;
-      state.beams.push({ id: state.nextId++, kind: upright ? 'vertical' : 'horizontal', x: 0, y: 0, z: 0, ...act.size, hd: 60, t: TIME, from });
+      state.beams.push({ id: state.nextId++, kind: upright ? 'vertical' : 'horizontal', x: 0, y: 0, z: 0, ...act.size, hd: 60, t: TIME, from, living: true });
       emit(state, 'beam', from);
     }
     const beam = state.beams[0];

@@ -1,4 +1,7 @@
-/** Undertow, long before it shows itself: a shadow that overtakes the ship and is gone. */
+/**
+ * Undertow, long before it shows itself: it overtakes the ship and is gone. Deep
+ * down (`y` below the sea floor) only its shadow shows.
+ */
 import { smoothstep } from '../../core/math.js';
 import { createSpine, createTrack, layTrack, threadBody } from './serpent.js';
 
@@ -15,13 +18,12 @@ export const OMEN = {
     e.harmless = true;
     e.spine = createSpine();
     e.track = createTrack(20);
-    e.parts = []; // nothing to aim at
-    Object.assign(e, { y: -7, gaze: 0, jaw: 0, frill: 0, pain: 0, calm: 0, sunk: 1 });
+    Object.assign(e, { y: -7, gaze: 0, jaw: 0, frill: 0, pain: 0, calm: 0, sunk: 1, shadow: 0.85 });
   },
   update(e, state) {
     if (!e.from) {
       const keys = [];
-      for (let i = 0; i < 18; i++) keys.push([e.baseX + Math.sin(i * 0.9) * 7 * e.side + smoothstep(12, 17, i) * 60 * e.side, -6.5 - smoothstep(12, 17, i) * 8, -270 + i * 34]);
+      for (let i = 0; i < 18; i++) keys.push([e.baseX + Math.sin(i * 0.9) * 7 * e.side + smoothstep(12, 17, i) * 60 * e.side, e.baseY - smoothstep(12, 17, i) * 8, -270 + i * 34]);
       layTrack(e.track, keys);
       e.from = 225;
     }

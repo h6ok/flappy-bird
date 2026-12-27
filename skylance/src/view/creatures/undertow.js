@@ -81,7 +81,7 @@ export function animateUndertow(view, e, state, dt, time) {
   turn.setFromAxisAngle(right.set(1, 0, 0), -view.jaw * 0.36);
   bones.head.quaternion.multiply(turn);
   for (let i = 0; i < 3; i++) bones[`tongue${i}`].rotation.set(-0.1 - view.jaw * 0.12 + Math.sin(time * 3.1 - i) * 0.1 * view.jaw, Math.sin(time * 2.3 - i * 0.9) * 0.12 * view.jaw, 0);
-  const swell = 1 + 0.06 * Math.sin(time * 4) + 0.35 * (e.parts[5]?.charge ?? 0);
+  const swell = 1 + 0.06 * Math.sin(time * 4) + 0.35 * (e.parts?.[5].charge ?? 0);
   bones.throat.scale.setScalar(swell);
 
   view.frill = view.fresh ? e.frill : damp(view.frill, e.frill, 6, dt);
@@ -121,7 +121,7 @@ export function animateUndertow(view, e, state, dt, time) {
   looks.body[2] = (0.8 + 0.6 * view.jaw) * (1 - 0.8 * e.calm);
   looks.eyes[1] = 0.22 + 0.2 * Math.sin(time * 0.7) ** 8;
   looks.eyes[2] = 3 + 1.5 * view.jaw - 2.5 * e.calm;
-  for (const part of e.parts) {
+  for (const part of e.parts ?? []) {
     const at = looks[part.name];
     at[0] = part.hitFlash > 0.05 ? 1 : 0;
     if (at[0]) looks.body[0] = 0.12;

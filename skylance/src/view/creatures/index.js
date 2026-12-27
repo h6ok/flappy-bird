@@ -7,6 +7,7 @@ import { animateAnemone, animateJelly } from './drifters.js';
 import { animateFinling } from './finling.js';
 import { createBody, createSchool } from './school.js';
 import { animateNeedle } from './needle.js';
+import { createBreath } from './breath.js';
 import { createShade } from './shade.js';
 import { animateCrab, animateWrecker } from './shells.js';
 import { animateUndertow } from './undertow.js';
@@ -34,6 +35,7 @@ export function createCreatureViews(scene) {
   const spare = {};
   let school = null;
   let shade = null;
+  let breath = null;
   let loaded = null;
   let loading = null;
   let rehearsed = false;
@@ -49,6 +51,7 @@ export function createCreatureViews(scene) {
         loaded = Object.fromEntries(entries);
         school = createSchool(scene, loaded);
         shade = createShade(scene);
+        breath = createBreath(scene);
       })
       .catch((error) => {
         loading = null; // may be tried again
@@ -118,6 +121,7 @@ export function createCreatureViews(scene) {
       }
       school.end();
       shade.update(state, time);
+      breath.update(state, dt, time);
       for (const [id, view] of views) {
         if (view.seen === frame) continue;
         views.delete(id);

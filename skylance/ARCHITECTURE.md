@@ -51,8 +51,8 @@ another blast, so that a chain of them does not hide the target.
 | `sim/game.js` | step order, flying, guns, shots, hoops, hazards |
 | `sim/combat.js` | damage, kills, bonuses, drops, losing a life |
 | `sim/enemies.js` | enemy types; `sim/harrow.js` (mid-boss), `sim/warden.js` (boss) |
-| `sim/paths.js`, `sim/stage.js` | flight paths, stage script |
-| `sim/reef/` | creatures of the reef: `finling.js` (shoal), `undertow.js` (boss), `serpent.js` (its body as points on a track) |
+| `sim/paths.js`, `sim/stage.js`, `sim/script.js` | flight paths, the stages, the words their scripts are written in |
+| `sim/reef/` | creatures of the reef: `finling.js` (shoal), `anemone.js`, `jelly.js`, `crab.js`, `needle.js`, `wrecker.js` (mid-boss), `omen.js` (the boss passing below, a `ghost`: cannot be hit), `groups.js` (curtains, shoals and stitches for scripts), `stage.js` (the script), `undertow.js` (boss), `serpent.js` (its body as points on a track) |
 | `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
 | `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
 | `sim/bot.js` | test pilots for balancing |
@@ -126,7 +126,7 @@ creature moves the bones. They are loaded by `enemyViews.prepare(stage)`.
 Only `prepare(stageId)` of the enemy views loads creatures; no other stage pays for
 them. `setQuality({ shadows })` of the same views switches giants to a coarser body.
 What a giant shows while it swims below the surface, its shadow and its eyes, is
-`view/creatures/shade.js`.
+`view/creatures/shade.js`, its breath (a beam marked `living`) in `view/creatures/breath.js`.
 
 A long body (`spine`) stops shots; the rules of the boss decide what its touch does.
 A boss that is not killed has `updateBeaten` and stays in `state.enemies` until it is
