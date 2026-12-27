@@ -224,7 +224,7 @@ export function kelp(ctx, rng, x, y, tall, { tone, light, wide = 0.03, lights = 
 }
 
 /** A closed line through the middles between `points`, which it only leans towards. */
-function smooth(ctx, points, s) {
+export function smooth(ctx, points, s) {
   ctx.beginPath();
   points.forEach(([a, b], i) => {
     const [c, d] = points[(i + 1) % points.length];
