@@ -47,7 +47,7 @@ export function createWorld(scene, renderer) {
   // Each is hidden by itself, which lets the warm-up take them one at a time.
   const samples = new THREE.Group();
   function sample(object, parent) {
-    object.traverse((mesh) => { mesh.visible = !mesh.isMesh; });
+    object.traverse((part) => { part.visible = !(part.isMesh || part.isPoints || part.isLine || part.isSprite); });
     parent.add(object);
   }
   for (const object of items.samples) sample(object, samples);

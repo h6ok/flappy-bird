@@ -5,17 +5,14 @@ import { createEffects } from './effects.js';
 import { createEnemyViews } from './enemies.js';
 import { MODELS } from './enemies/models/index.js';
 import { createShip } from './ship.js';
+import { FRAME, createStartup } from './startup.js';
 import { createWorld } from './world.js';
 import { createPost } from './world/post.js';
 import { LEVELS, createQuality } from './world/quality.js';
 import { createWarmUp } from './world/warmup.js';
 
-/** Milliseconds of start-up work per frame, so that the menu answers meanwhile. */
-const SETUP_BUDGET = 12;
-/** The same while a stage loads: its briefing is on the screen, which needs less. */
+/** Milliseconds of work per frame while a stage loads: its briefing is on the screen, which needs little itself. */
 const LOAD_BUDGET = 24;
-/** What the start-up yields to have a frame painted; otherwise it goes on while there is time. */
-const FRAME = 'frame';
 
 /** Resolves with the next frame, or soon after when the page is hidden and has none. */
 const nextFrame = () => new Promise((resolve) => {
@@ -82,7 +79,7 @@ export function createRenderer(canvas) {
    * Start-up, one step per frame: the menu paints and answers at once, and the
    * coast fades in behind it as soon as its shaders are ready.
    */
-  const setup = (function* prepare() {
+  const startup = createStartup((function* prepare() {
     yield FRAME; // first of all, let the page paint
     parts.push(createShip(scene));
     yield;
@@ -99,24 +96,18 @@ export function createRenderer(canvas) {
     post.compile();
     // Browsers that compile in parallel say when they are done; the others just wait at the first draw.
     for (let frames = 0; frames < 240 && !compiled(); frames += 1) yield FRAME;
-  })();
-  let ready = false;
+  })());
   let started = null; // tells whoever loads a stage that the start-up is over
   const start = new Promise((resolve) => { started = resolve; });
-  const missed = []; // events from before the view was ready
   let settled = false; // still building models: frame times say nothing about rendering
+  function dispatch(event, state) {
+    for (const part of parts) part.onEvent(event, state);
+  }
   function prepare(state) {
-    const all = debug || state.status !== 'title';
-    const end = performance.now() + SETUP_BUDGET;
-    let now;
-    do {
-      now = setup.next();
-      ready = now.done;
-    } while (!ready && (all || (now.value !== FRAME && performance.now() < end)));
-    if (!ready) return;
+    if (!startup.advance(debug || state.status !== 'title')) return;
     started();
     canvas.style.opacity = 1;
-    for (const event of missed.splice(0)) for (const part of parts) part.onEvent(event, state);
+    startup.replay((event) => dispatch(event, state));
     if (debug) world.work(Infinity);
   }
   if (!debug) Object.assign(canvas.style, { opacity: 0, transition: 'opacity 0.5s' });
@@ -130,20 +121,20 @@ export function createRenderer(canvas) {
     if (world.has(id)) return;
     // Fetching is the first half of the bar, building the second.
     const { steps, object, finish } = await world.load(id, (share) => onProgress(share * 0.5));
-    let end = performance.now() + LOAD_BUDGET;
-    async function run(list, from, to) {
-      for (let i = 0; i < list.length; i += 1) {
-        list[i]();
-        if (performance.now() < end) continue;
-        onProgress(from + ((to - from) * (i + 1)) / list.length);
-        await nextFrame();
-        end = performance.now() + LOAD_BUDGET;
+    const work = createStartup((function* build() {
+      for (const [i, step] of steps.entries()) {
+        step();
+        yield onProgress(0.5 + (i / steps.length) * 0.4);
       }
-    }
-    await run(steps, 0.5, 0.9);
-    post.compile(object);
-    for (let frames = 0; frames < 240 && !compiled(); frames += 1) await nextFrame();
-    await run(warmUp.steps(object, draw), 0.9, 1);
+      post.compile(object);
+      for (let frames = 0; frames < 240 && !compiled(); frames += 1) yield FRAME;
+      const warm = warmUp.steps(object, draw);
+      for (const [i, step] of warm.entries()) {
+        step();
+        yield onProgress(0.9 + (i / warm.length) * 0.1);
+      }
+    })(), { budget: LOAD_BUDGET });
+    while (!work.advance()) await nextFrame();
     finish();
   }
   const loading = new Map();
@@ -180,12 +171,12 @@ export function createRenderer(canvas) {
   return {
     prepare: prepareStage,
     onEvent(event, state) {
-      if (!ready) missed.push(event);
-      else for (const part of parts) part.onEvent(event, state);
+      if (startup.ready) dispatch(event, state);
+      else startup.keep(event);
     },
     render(state, dt, time) {
-      if (!ready) prepare(state);
-      if (!ready) return;
+      if (!startup.ready) prepare(state);
+      if (!startup.ready) return;
       follow(state);
       const now = performance.now();
       if (!debug && settled && lastFrame !== null) quality.sample((now - lastFrame) / 1000);
