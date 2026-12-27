@@ -146,7 +146,6 @@ test.describe('SKYLANCE interface', () => {
   });
 
   test('queued radio messages are all shown', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 180 }); // 40 frames, and only their text matters
     await open(page);
     await fly(page);
     const lines = await page.evaluate(() => {
@@ -155,7 +154,7 @@ test.describe('SKYLANCE interface', () => {
       for (const text of ['First line.', 'Second line.', 'Third line.']) state.events.push({ type: 'message', speaker: 'quill', text });
       const seen = new Set();
       for (let i = 0; i < 40; i++) {
-        run(0.5);
+        run(0.5, {}, { draw: false }); // only the text matters, and software rendering is slow
         if (document.querySelector('.radio.on')) seen.add(document.querySelector('.radio-text').textContent);
       }
       return [...seen];
