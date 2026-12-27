@@ -27,11 +27,11 @@ const MOMENTS = [
   { name: 'rammer', distance: 3465, seconds: 4.5 },
   { name: 'gunship', distance: 4005, seconds: 3.9 },
   { name: 'boss', distance: 4900, seconds: 5 },
-  { name: 'boss-wall', distance: 4900, seconds: 1.5, boss: { attack: 'wall' } },
-  { name: 'boss-lantern', distance: 4900, seconds: 1.4, boss: { phase: 2, attack: 'bladeV' } },
-  { name: 'boss-blade', distance: 4900, seconds: 2.2, boss: { phase: 2, attack: 'bladeH' } },
-  { name: 'boss-ram', distance: 4900, seconds: 1.2, boss: { phase: 3, attack: 'ram' } },
-  { name: 'boss-heart', distance: 4900, seconds: 1, boss: { phase: 3, attack: 'overheated' } },
+  { name: 'boss-wall', distance: 4900, seconds: 0.9, boss: { attack: 'wall' } },
+  { name: 'boss-lantern', distance: 4900, seconds: 0.1, boss: { phase: 2, attack: 'bladeV' } },
+  { name: 'boss-blade', distance: 4900, seconds: 1.6, boss: { phase: 2, attack: 'bladeH' } },
+  { name: 'boss-ram', distance: 4900, seconds: 0.4, boss: { phase: 3, attack: 'ram' } },
+  { name: 'boss-heart', distance: 4900, seconds: 0.4, boss: { phase: 3, attack: 'overheated' } },
 ];
 
 const [out = 'test-results/skylance', ...flags] = process.argv.slice(2);
@@ -56,7 +56,7 @@ for (const { name, distance, seconds, controls, boss } of MOMENTS) {
       const { state } = skylance;
       // Draw along the way, so that the camera and animations keep up.
       const play = (duration, controls) => {
-        for (let t = 0; t < duration; t += 1 / 30) skylance.advance(1 / 30 - 1e-6, controls);
+        for (let t = 0; t < duration; t += 0.1) skylance.advance(0.1 - 1e-6, controls);
       };
       state.distance = from;
       while (state.stage.script[state.scriptIndex]?.at < from) state.scriptIndex += 1;
@@ -71,10 +71,12 @@ for (const { name, distance, seconds, controls, boss } of MOMENTS) {
         Object.assign(warden, { hp: warden.parts.reduce((sum, part) => sum + part.hp, 0), mode: boss.attack, modeT: 0, fired: 0, aim: null });
       }
       play(time, held);
+      // Smoke and spray only look right when every step is drawn.
+      if (boss) for (let i = 0; i < 50; i++) skylance.advance(1 / 60 - 1e-6, held);
     }, [distance, seconds, controls ?? {}, boss]);
   }
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(out, `${name}.png`) });
+  await page.screenshot({ path: join(out, `${name}.png`), timeout: 120_000 });
 }
 await browser.close();
 site.close();

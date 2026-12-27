@@ -53,8 +53,15 @@ const tower = () => {
 const windows = () => {
   const s = sculpt({ shade: false });
   for (const [x, y] of [[4, 1.8], [4.3, -0.6], [3.9, -3], [2.4, 4.9], [0.8, 4.95]]) {
-    s.both(block(0.42, 0.95, 0.3, 0.06), GLOW.orange, { at: [x, y, Math.sqrt(Math.max(0, 5.75 ** 2 - x * x))], rot: [0, x / 6, 0] });
+    s.both(block(0.42, 0.95, 0.3, 0.06), GLOW.red, { at: [x, y, Math.sqrt(Math.max(0, 5.75 ** 2 - x * x))], rot: [0, x / 6, 0] });
   }
+  // Running lights that draw the outline at dusk: foot, gallery and the rim of the eye.
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) / 12) * TAU;
+    s.add(block(1.1, 0.2, 0.16, 0.04), GLOW.red, { at: [Math.sin(a) * 6.55, 5.72, Math.cos(a) * 6.55], rot: [0, a, 0] });
+    s.add(block(0.7, 0.22, 0.2, 0.04), GLOW.red, { at: [Math.sin(a) * 8.15, -5.7, Math.cos(a) * 8.15], rot: [0, a, 0] });
+  }
+  s.add(hoop(3.95, 0.09, 24, 4), GLOW.red, { at: [0, 0, 6.15] });
   return s.done();
 };
 
@@ -92,8 +99,8 @@ const geometry = lazy(() => {
     .add(slab([[-0.2, 0.05], [0.2, 0.05], [1.85, 3.25], [-1.85, 3.25]], 0.3, 0.06), INK.stoneLight)
     .add(slab([[-0.5, 1.9], [0.5, 1.9], [0.9, 2.9], [-0.9, 2.9]], 0.2, 0.05), INK.copper, { at: [0, 0, 0.26] });
 
-  const lens = sculpt({ shade: false }).add(turned([[0, -1.7], [1.5, -1.5], [2.1, 0], [1.5, 1.5], [0, 1.7]], 8), GLOW.amber);
-  for (const y of [-1.1, 0, 1.1]) lens.add(hoop(2.25 - Math.abs(y) * 0.4, 0.13, 8, 4), GLOW.orange, { at: [0, y, 0], rot: [Math.PI / 2, 0, 0] });
+  const lens = sculpt({ shade: false }).add(turned([[0, -1.7], [1.5, -1.5], [2.1, 0], [1.5, 1.5], [0, 1.7]], 8), GLOW.magenta);
+  for (const y of [-1.1, 0, 1.1]) lens.add(hoop(2.25 - Math.abs(y) * 0.4, 0.13, 8, 4), GLOW.rose, { at: [0, y, 0], rot: [Math.PI / 2, 0, 0] });
 
   return {
     tower: tower(),
@@ -101,17 +108,17 @@ const geometry = lazy(() => {
     cage: cage.done(),
     broken: broken.done(),
     lens: lens.done(),
-    shutter: sculpt().add(block(1.9, 4.1, 0.24), INK.stoneLight).add(block(0.4, 3.2, 0.2), INK.copper, { at: [0, 0, 0.18] }).done(),
+    shutter: sculpt().add(block(3.35, 4.1, 0.24), INK.stoneLight).add(block(0.4, 3.2, 0.2), INK.copper, { at: [0, 0, 0.18] }).done(),
     arm: arm.done(),
     battery: battery.done(),
-    batteryLight: sculpt({ shade: false }).add(ball(1.3, 1), GLOW.orange, { at: [0, 0, 1.55], scale: [1, 1, 0.55] }).done(),
+    batteryLight: sculpt({ shade: false }).add(ball(1.3, 1), GLOW.magenta, { at: [0, 0, 1.55], scale: [1, 1, 0.55] }).done(),
     stump: sculpt()
       .add(slab([[-1.8, -1.6], [0.6, -2], [1.2, -0.4], [0.2, 0.2], [1, 1.4], [-1.5, 1.5]], 2.4, 0.2), INK.dark, { at: [0, 0, -1.6] })
       .add(block(0.4, 3, 0.4), INK.steel, { at: [0.6, 0.8, -0.8], rot: [0.6, 0, 0.7] })
       .done(),
     stumpLight: sculpt({ shade: false }).add(ball(0.8, 0), GLOW.ember, { at: [0, -0.2, -0.4] }).done(),
     petal: petal.done(),
-    heart: sculpt({ shade: false }).add(ball(2.4, 2), GLOW.magenta).add(ball(1.15, 1), GLOW.white, { at: [0, 0, 1.65] }).done(),
+    heart: sculpt({ shade: false }).add(ball(2.4, 2), GLOW.magenta).add(ball(0.95, 1), GLOW.rose, { at: [0, 0, 1.75] }).done(),
     socket: sculpt().add(barrel(3.4, 2.6, 0.4, 12), INK.dark).done(),
   };
 });
