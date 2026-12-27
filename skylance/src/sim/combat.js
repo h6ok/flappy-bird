@@ -56,8 +56,10 @@ function kill(state, e, source) {
   e.hp = Math.min(e.hp, 0);
   state.score += type.score;
   state.hits += 1;
+  // Creatures dissolve into light, which the view shows; only a small puff is left for the blast.
+  const life = type.organic ? { organic: true, size: e.radius, radius: 0.15 } : null;
   const chained = e.type === 'mine' && (source === 'mine' || source === 'bomb');
-  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
+  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius * (chained ? CHAINED_SIZE : 1), score: type.score, ...life, ...at(e) });
   if (e.type === 'mine') detonate(state, e);
   if (e.drop) dropItem(state, e.drop, e);
   countFormation(state, e);

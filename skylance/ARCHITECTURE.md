@@ -38,7 +38,9 @@ playerDown, item, over, clear`, and for the richer rules:
 | `bossBurst` | `radius` | secondary explosions while the boss reels from losing a part, or sinks |
 
 `enemyDown` has the `radius` of the fireball; it is halved for a mine set off by
-another blast, so that a chain of them does not hide the target.
+another blast, so that a chain of them does not hide the target. Creatures have
+`organic: true`: they dissolve into light, so their `radius` is almost nothing and
+`size` says how big they were.
 `enemyHit` has `part` and the position of that part for machines with parts;
 `spark` has `armor: true` when closed armour was hit; `over` and `clear` have
 `stats` and `rank`.
@@ -51,6 +53,7 @@ another blast, so that a chain of them does not hide the target.
 | `sim/combat.js` | damage, kills, bonuses, drops, losing a life |
 | `sim/enemies.js` | enemy types; `sim/harrow.js` (mid-boss), `sim/warden.js` (boss) |
 | `sim/paths.js`, `sim/stage.js` | flight paths, stage script |
+| `sim/reef/` | creatures of the reef and their shoals |
 | `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
 | `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
 | `sim/bot.js` | test pilots for balancing |
@@ -114,6 +117,12 @@ Look:
   remaining models between frames. With `?debug` everything is built at once.
 - Scenery, obstacle and item models are registries of factories in
   `view/world/models/`, separate from placement.
+
+Creatures live in `view/creatures/`, apart from the machines: `tools/creatures/bake.js`
+sculpts them from distance fields and sheets (`node skylance/tools/creatures/bake.js [name …]`)
+into `assets/<stage>/<name>.bin`; `load.js` reads those, `school.js` draws all of a kind in
+one call with four bones per vertex, `skin.js` is the material of them all, and one file per
+creature moves the bones. They are loaded by `enemyViews.prepare(stage)`.
 
 Enemy models: `view/enemies/models/<type>.js` builds one merged geometry whose
 vertices know their joint (`forge.js`, with the paints of `paint.js`). All copies
