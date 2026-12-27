@@ -245,7 +245,7 @@ test.describe('SKYLANCE interface', () => {
         const { state, advance: run } = window.skylance;
         state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
         const card = document.querySelector('.banner.intro');
-        for (let i = 0; i < 80 && card.classList.contains('on'); i++) run(0.05);
+        for (let i = 0; i < 80 && card.classList.contains('on'); i++) run(0.05, {}, { draw: false });
         const [a, b] = [card, document.querySelector('.radio.on')].map((e) => e.getBoundingClientRect());
         return { fading: !card.classList.contains('on'), apart: b.top >= a.bottom || b.left >= a.right };
       });
