@@ -79,3 +79,184 @@ test('SKYLANCE starts from the keyboard and pauses', async ({ page }) => {
     site.close();
   }
 });
+
+test.describe('SKYLANCE interface', () => {
+  let site;
+  test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
+  test.afterAll(() => site.close());
+  const open = (page, query = '?debug') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  const fly = (page) => test.step('fly', () => page.evaluate(() => {
+    window.skylance.start({ seed: 3 });
+    window.skylance.advance(0.1);
+  }));
+  const advance = (page, seconds) => page.evaluate((time) => {
+    window.skylance.advance(time);
+    const { player, status } = window.skylance.state;
+    return { x: player.x, y: player.y, rolling: player.rollT > 0, bombs: player.bombs, boosting: player.boosting, status };
+  }, seconds);
+
+  test('settings work from the keyboard alone and are remembered', async ({ page }) => {
+    await open(page);
+    await expect(page.getByRole('button', { name: 'Launch' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('button', { name: 'Difficulty: Hard' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#menu h1')).toHaveText('Settings');
+    await expect(page.getByLabel('Music')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await page.getByRole('switch', { name: /Invert/ }).focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('switch', { name: /Invert/ })).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Difficulty: Hard' })).toBeVisible();
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByLabel('Music')).toHaveValue('6');
+    await expect(page.getByRole('switch', { name: /Invert/ })).toBeChecked();
+  });
+
+  test('losing focus pauses, and the pause menu resumes or quits', async ({ page }) => {
+    const game = page.locator('#game');
+    await open(page);
+    await fly(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(game).toHaveAttribute('data-status', 'paused');
+    await page.keyboard.press('Enter');
+    await expect(game).toHaveAttribute('data-status', 'playing');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Quit to title' }).click();
+    await expect(game).toHaveAttribute('data-status', 'title');
+    await expect(page.getByRole('button', { name: 'Launch' })).toBeFocused();
+  });
+
+  test('a double tap on a direction rolls, and quick taps are never lost', async ({ page }) => {
+    await open(page);
+    await fly(page);
+    await page.keyboard.press('KeyB');
+    expect((await advance(page, 0.05)).bombs).toBe(2);
+    // Sent from inside the page: a busy machine would space real presses too far apart.
+    await page.evaluate(() => {
+      for (const type of ['keydown', 'keyup', 'keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowRight' }));
+    });
+    expect((await advance(page, 0.05)).rolling).toBe(true);
+  });
+
+  test('queued radio messages are all shown', async ({ page }) => {
+    await open(page);
+    await fly(page);
+    const lines = await page.evaluate(() => {
+      const { state, advance: run } = window.skylance;
+      state.stage = { ...state.stage, script: [] };
+      for (const text of ['First line.', 'Second line.', 'Third line.']) state.events.push({ type: 'message', speaker: 'quill', text });
+      const seen = new Set();
+      for (let i = 0; i < 40; i++) {
+        run(0.5, {}, { draw: false }); // only the text matters, and software rendering is slow
+        if (document.querySelector('.radio.on')) seen.add(document.querySelector('.radio-text').textContent);
+      }
+      return [...seen];
+    });
+    // The stage may add lines of its own in between.
+    expect(lines.filter((line) => line.endsWith(' line.'))).toEqual(['First line.', 'Second line.', 'Third line.']);
+  });
+
+  test('the result shows the run, and a record is kept', async ({ page }) => {
+    await open(page);
+    await fly(page);
+    await test.step('crash', () => page.evaluate(() => {
+      const { state, advance: run } = window.skylance;
+      Object.assign(state, { score: 4321, hits: 12, lives: 0, status: 'over' });
+      state.events.push({ type: 'over' });
+      run(0.5);
+    }));
+    await expect(page.locator('#menu')).toBeHidden(); // the crash plays first
+    await expect(page.locator('.aim')).toBeHidden();
+    await test.step('result', () => page.evaluate(() => window.skylance.advance(1.1)));
+    await expect(page.getByRole('heading', { name: 'Mission failed' })).toBeVisible();
+    await expect(page.locator('#menu .total')).toContainText('4,321');
+    await expect(page.locator('#menu .record')).toContainText('New record');
+    await expect(page.getByLabel('Rank D')).toBeVisible();
+    await page.getByRole('button', { name: 'Title' }).click();
+    await expect(page.locator('#menu .best')).toContainText('004321');
+  });
+
+  for (const [name, viewport] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
+    test(`every action is reachable by touch in ${name}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport, hasTouch: true }); // isMobile is Chromium and WebKit only
+      const page = await context.newPage();
+      await open(page);
+      await page.getByRole('button', { name: 'Launch' }).tap();
+      await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+      await advance(page, 0.1);
+      for (const pad of ['Fire, hold to charge', 'Boost', 'Brake', 'Smart bomb', 'Barrel roll', 'Pause']) {
+        const box = await page.getByRole('button', { name: pad, exact: true }).boundingBox();
+        expect(Math.min(box.width, box.height), pad).toBeGreaterThanOrEqual(44);
+        expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, pad).toBe(true);
+      }
+
+      // One thumb steers while the other boosts.
+      const touch = (type, id, clientX, clientY) => page.evaluate(([name, init]) => {
+        const target = document.elementFromPoint(init.clientX, init.clientY);
+        target.dispatchEvent(new PointerEvent(name, { ...init, pointerType: 'touch', bubbles: true, cancelable: true }));
+      }, [type, { pointerId: id, clientX, clientY }]);
+      const boost = await page.getByRole('button', { name: 'Boost' }).boundingBox();
+      const thumb = [boost.x + boost.width / 2, boost.y + boost.height / 2];
+      const y = viewport.height - 100;
+      const before = await advance(page, 0.02);
+      await touch('pointerdown', 101, 60, y);
+      await touch('pointermove', 101, 110, y);
+      await touch('pointerdown', 102, ...thumb);
+      const during = await advance(page, 0.4);
+      expect(during.x).toBeGreaterThan(before.x + 1);
+      expect(during.boosting).toBe(true);
+      await touch('pointerup', 102, ...thumb);
+      const after = await advance(page, 0.1);
+      expect(after.boosting).toBe(false);
+      expect(after.x).toBeGreaterThan(during.x); // the other thumb still steers
+      await touch('pointerup', 101, 110, y);
+
+      await page.getByRole('button', { name: 'Barrel roll' }).tap();
+      expect((await advance(page, 0.05)).rolling).toBe(true);
+      await page.getByRole('button', { name: 'Smart bomb' }).tap();
+      expect((await advance(page, 0.05)).bombs).toBe(2);
+      await page.getByRole('button', { name: 'Pause' }).tap();
+      await expect(page.locator('#game')).toHaveAttribute('data-status', 'paused');
+      await context.close();
+    });
+  }
+
+  test('without WebGL a message says what to do', async ({ page }) => {
+    await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await open(page, '');
+    await expect(page.locator('#menu h1')).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('hardware or graphics acceleration');
+    await expect(page.getByRole('alert')).toContainText('Firefox');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath('unsupported.png') });
+  });
+
+  test('a gamepad runs the menu and flies', async ({ page }) => {
+    await page.addInitScript(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons };
+      navigator.getGamepads = () => [pad];
+      window.pad = { pad, press: (i, on) => { buttons[i] = { pressed: on, value: on ? 1 : 0 }; } };
+    });
+    await open(page, '');
+    const button = (i, on) => page.evaluate(([index, value]) => window.pad.press(index, value), [i, on]);
+    const game = page.locator('#game');
+    await button(0, true);
+    await expect(game).toHaveAttribute('data-status', 'playing');
+    await expect(game).toHaveAttribute('data-device', 'gamepad');
+    await button(0, false);
+    await page.waitForTimeout(300);
+    await button(9, true);
+    await expect(game).toHaveAttribute('data-status', 'paused');
+    await button(9, false);
+    await page.evaluate(() => { window.pad.pad.axes[1] = 1; });
+    await expect(page.getByRole('button', { name: 'Resume' })).not.toBeFocused();
+  });
+});

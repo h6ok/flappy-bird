@@ -19,7 +19,8 @@ Click / tap / Space / ↑ to flap. After game over, the same input restarts
 An original 3D rail shooter, in [`skylance/`](skylance/ARCHITECTURE.md).
 Demo: https://h6ok.github.io/flappy-bird/skylance/ (local: `npm run dev`, then
 open `/skylance/`). Arrows / WASD steer, Space fires (hold to lock on), Shift
-boosts, Ctrl brakes, Q and E roll, B drops a bomb, P pauses.
+boosts, C brakes, Q and E roll, B drops a bomb, P pauses. Mouse, touch and
+gamepad work too.
 
 ## Scripts
 
@@ -28,7 +29,7 @@ boosts, Ctrl brakes, Q and E roll, B drops a bomb, P pauses.
 | `npm test`     | Run Vitest unit tests |
 | `npm run build`| Production build      |
 | `npm run dev`  | Vite dev server       |
-| `npm run test:e2e` | Build, then check rendering in Chromium (run `npx playwright install chromium` once) |
+| `npm run test:e2e` | Build, then check rendering in Chromium (run `npx playwright install chromium` once). CI also runs Firefox and WebKit |
 
 ## Automated review
 

@@ -29,6 +29,8 @@ export function createRenderer(canvas) {
   // Tools and tests need the same picture every time.
   const debug = new URLSearchParams(location.search).has('debug');
   const quality = createQuality({ onChange: resize });
+  const gl = renderer.getContext();
+  const pixel = new Uint8Array(4);
   let lastFrame = null;
 
   function resize() {
@@ -61,6 +63,9 @@ export function createRenderer(canvas) {
       for (const part of parts) part.update(state, dt, time);
       renderer.info.reset();
       post.render(world.look);
+      // Reading a pixel waits for the frame. Without it a script that steps the
+      // game quickly queues frames, and whatever draws next has to wait for them.
+      if (debug) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
     /** World position to CSS pixels in the canvas; `visible` is false behind the camera. */
     project({ x, y, z }) {

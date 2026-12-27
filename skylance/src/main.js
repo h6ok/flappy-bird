@@ -5,81 +5,160 @@ import { createInput } from './input.js';
 import { createGame, drainEvents, startGame, step } from './sim/game.js';
 import { createHud } from './ui/hud.js';
 import { createMenu } from './ui/menu.js';
+import { settings } from './ui/settings.js';
+import { showUnsupported } from './ui/unsupported.js';
 import { createRenderer } from './view/renderer.js';
 
-/** Ignore "confirm" briefly after a mission ends, so held fire doesn't skip the result. */
-const RESULT_DELAY = 1.2;
+/** Seconds the fly-off and the crash play before the result screen covers them. */
+const RESULT_AFTER = { clear: 4.5, over: 1.5 };
+/** From this many seconds on, confirm skips the rest of the wait. */
+const SKIP_AFTER = 1.5;
+/** Seconds a fresh result screen ignores confirm, so firing on doesn't close it. */
+const RESULT_GUARD = 0.8;
+
+// `?debug` lets tests and tools drive the game deterministically.
+const debug = new URLSearchParams(location.search).has('debug');
 
 const root = document.querySelector('#game');
-const view = createRenderer(document.querySelector('#view'));
-const hud = createHud(document.querySelector('#hud'));
-const menu = createMenu(document.querySelector('#menu'));
-const input = createInput(root);
-const audio = createAudio();
+
+function openView() {
+  try {
+    return createRenderer(document.querySelector('#view'));
+  } catch (error) {
+    showUnsupported(root, document.querySelector('#menu'));
+    // Nothing below can run without a view: stop here, with the cause in the console.
+    throw error;
+  }
+}
+const view = openView();
+
 const state = createGame();
+const audio = createAudio({ settings });
+const input = createInput(root, settings);
+const hud = createHud(document.querySelector('#hud'), {
+  instant: debug,
+  onPause: () => setPaused(true),
+  onSpeak: audio.voice,
+  onSound: audio.ui,
+});
+const menu = createMenu(document.querySelector('#menu'), { instant: debug, onAction: act, onSound: audio.ui });
 const stepper = createStepper(() => step(state, input.read(), STEP));
 
 let paused = false;
 let lastTime = null;
 let time = 0;
-let endedAt = 0;
+/** When the mission ended and when its result showed, in `time`; null before that. */
+let endedAt = null;
+let resultAt = null;
 
-function setPaused(value) {
-  if (state.status !== 'playing') return;
-  paused = value;
-  audio.setPaused(value);
+function skipToResult() {
+  if (endedAt !== null && resultAt === null && time - endedAt >= SKIP_AFTER) resultAt = time;
 }
 
+function setPaused(value) {
+  if (state.status !== 'playing' || paused === value) return;
+  paused = value;
+  audio.setPaused(value);
+  if (debug) present(0);
+}
+
+/** Menu choices that change the game. */
+function act(name) {
+  if (name === 'resume') {
+    setPaused(false);
+    return;
+  }
+  if (paused) {
+    paused = false;
+    audio.setPaused(false);
+  }
+  endedAt = resultAt = null;
+  if (name === 'title') Object.assign(state, createGame());
+  else startGame(state, { difficulty: settings.difficulty, seed: Math.floor(Math.random() * 2 ** 31) });
+  if (debug) present(0);
+}
+
+input.on('gesture', audio.unlock);
+input.on('nav', menu.nav);
+input.on('back', menu.back);
 input.on('confirm', () => {
-  audio.unlock();
-  if (paused) setPaused(false);
-  else if (state.status !== 'playing' && time - endedAt > RESULT_DELAY * (state.status !== 'title')) startGame(state);
+  if (endedAt === null) menu.confirm();
+  else if (resultAt === null) skipToResult();
+  else if (time - resultAt >= RESULT_GUARD) menu.confirm();
 });
-input.on('pause', () => setPaused(!paused));
+input.on('tap', skipToResult);
+input.on('pause', (force) => setPaused(force || !paused));
+input.on('device', showDevice);
+function showDevice() {
+  hud.setDevice(input.device);
+  menu.setDevice(input.device);
+}
+showDevice();
+
+window.addEventListener('blur', () => setPaused(true));
 document.addEventListener('visibilitychange', () => {
   lastTime = null;
   if (document.hidden) setPaused(true);
+  audio.setHidden(document.hidden);
 });
 
+const listeners = [view, hud, menu, audio, input];
 function dispatch() {
   for (const event of drainEvents(state)) {
-    if (event.type === 'over' || event.type === 'clear') endedAt = time;
-    for (const listener of [view, hud, menu, audio]) listener.onEvent(event);
+    if (event.type === 'start') endedAt = resultAt = null;
+    else if (event.type === 'over' || event.type === 'clear') endedAt = time;
+    for (const listener of listeners) listener.onEvent(event, state);
   }
 }
 
-function present(dt) {
-  time += dt;
+function present(dt, draw = true) {
   dispatch();
-  view.render(state, dt, time);
+  if (endedAt !== null && resultAt === null && time - endedAt >= RESULT_AFTER[state.status]) resultAt = time;
+  const status = paused ? 'paused' : state.status;
+  // The menu, and with it the result, stays away until the ending has played.
+  const screen = endedAt !== null && resultAt === null ? 'ending' : status;
+  if (root.dataset.status !== status) root.dataset.status = status;
+  root.classList.toggle('ending', screen === 'ending');
+  root.classList.toggle('calm', settings.reducedMotion);
+  root.classList.toggle('lefty', settings.touchSide === 'right');
+  input.setMode(status === 'playing' ? 'play' : 'menu');
+  if (draw) view.render(state, dt, time);
+  input.setShip(view.project(state.player));
   hud.update(state, dt, view.project);
-  menu.update(state, paused ? 'paused' : state.status);
+  menu.update(state, screen, dt);
   audio.update(state, dt);
-  root.dataset.status = paused ? 'paused' : state.status;
 }
 
 function frame(now) {
   const elapsed = lastTime === null ? 0 : now - lastTime;
   lastTime = now;
-  if (!paused) stepper.advance(elapsed);
-  present(paused ? 0 : Math.min(elapsed / 1000, 0.1));
+  const real = Math.min(elapsed / 1000, 0.1);
+  input.update(real);
+  if (!paused) {
+    stepper.advance(elapsed);
+    time += real;
+    hud.tick(real);
+  }
+  present(paused ? 0 : real);
   requestAnimationFrame(frame);
 }
 
-// `?debug` lets tests and tools drive the game deterministically.
-if (new URLSearchParams(location.search).has('debug')) {
+if (debug) {
+  root.classList.add('instant');
   window.skylance = {
     state,
     start: (options) => startGame(state, options),
-    /** Simulate `seconds` with a fixed input, then draw one frame. */
-    advance(seconds, controls = {}) {
+    /** Simulate `seconds` with a fixed input, then draw one frame (or, without `draw`, only the interface). */
+    advance(seconds, controls = {}, { draw = true } = {}) {
       const held = { ...input.read(), ...controls };
-      for (let t = 0; t < seconds; t += STEP) {
+      let simulated = 0;
+      for (; simulated < seconds; simulated += STEP) {
         step(state, held, STEP);
         time += STEP;
         dispatch();
+        hud.tick(STEP);
       }
-      present(STEP);
+      present(Math.min(simulated, 0.1), draw);
     },
   };
 } else requestAnimationFrame(frame);
