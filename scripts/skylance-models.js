@@ -26,6 +26,22 @@ const VIEWS = {
 
 const lancer = (pose) => `(m) => { const s = m.createModel(); s.setPose(${JSON.stringify(pose)}); s.setLook({}, 0, 0); return s.root; }`;
 
+/** Enemy machines, seen from the front, where the player meets them. */
+const FLEET = 'src/view/enemies/showpiece.js';
+const ENEMY_VIEWS = {
+  front: { azimuth: 0, elevation: 6 },
+  quarter: { azimuth: 38, elevation: 20 },
+  back: { azimuth: 215, elevation: 22 },
+};
+const enemy = (type, options = {}, views = ENEMY_VIEWS) => ({
+  module: FLEET, build: `(m) => m.createShowpiece('${type}', ${JSON.stringify(options)})`, views,
+});
+const OPEN_HEART = Object.fromEntries([
+  ['heart', { move: [0, 0, 2] }],
+  ...[0, 1, 2, 3, 4, 5].map((i) => [`petal${i}`, { move: [0, 3.4, 0], turn: [1.75, 0, 0] }]),
+]);
+const OPEN_LANTERN = Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`shutter${i}`, { move: [0, -4.2, -0.3] }]));
+
 const SUBJECTS = {
   lancer: {
     module: 'src/view/ship/model.js',
@@ -42,6 +58,13 @@ const SUBJECTS = {
   },
   lancerBoost: { module: 'src/view/ship/model.js', build: lancer({ fold: -1.12, nozzle: 1 }), views: { rearRight: VIEWS.rearRight, top: VIEWS.top } },
   lancerBrake: { module: 'src/view/ship/model.js', build: lancer({ fold: 0.16, lift: 0.12, flaps: [0.75, 0.75] }), views: { rear: VIEWS.rear } },
+  ...Object.fromEntries(['dart', 'weaver', 'turret', 'skiff', 'gunship', 'aegis', 'interceptor', 'layer', 'mine', 'hoop'].map((type) => [type, enemy(type)])),
+  gunshipHurt: enemy('gunship', { damage: 0.7 }, { quarter: ENEMY_VIEWS.quarter }),
+  harrow: enemy('harrow'),
+  harrowHurt: enemy('harrow', { damage: 0.6, down: ['podLeft'], pose: { doorLeft: { move: [-2.2, 0, 0] }, doorRight: { move: [2.2, 0, 0] }, core: { move: [0, 0, 1.2] } } }, { front: ENEMY_VIEWS.front }),
+  warden: enemy('warden', {}, { ...ENEMY_VIEWS, eye: { azimuth: 20, elevation: 8, zoom: 2.6, at: [0, 1, 5] }, lamp: { azimuth: 25, elevation: 10, zoom: 2.6, at: [0, 10, 0] } }),
+  wardenLantern: enemy('warden', { damage: 0.2, down: ['batteryLeft', 'batteryRight'], pose: OPEN_LANTERN }, { quarter: ENEMY_VIEWS.quarter }),
+  wardenHeart: enemy('warden', { damage: 0.5, down: ['batteryLeft', 'batteryRight', 'lantern'], pose: OPEN_HEART }, { front: ENEMY_VIEWS.front, eye: { azimuth: 20, elevation: 8, zoom: 2.4, at: [0, 1, 5] } }),
 };
 
 const [out = 'test-results/skylance-models', ...flags] = process.argv.slice(2);
@@ -122,8 +145,13 @@ mkdirSync(out, { recursive: true });
 const site = await serveStatic(root, '/');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width, height } });
-page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
-page.on('console', (message) => message.type() === 'error' && console.error('CONSOLE', message.text()));
+// Broken shaders only show up in the console: report them and fail in the end.
+const report = (kind, text) => {
+  console.error(kind, text);
+  process.exitCode = 1;
+};
+page.on('pageerror', (error) => report('PAGE ERROR', error.message));
+page.on('console', (message) => message.type() === 'error' && report('CONSOLE', message.text()));
 // The game's page provides the import map; its scripts and styles stay out.
 await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
 await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));

@@ -1,6 +1,6 @@
 /**
  * Render SKYLANCE moments to PNG for visual review.
- * Usage: node scripts/skylance-shots.js <outDir> [--size=960x540] [--only=name,name]
+ * Usage: node scripts/skylance-shots.js <outDir> [--size=960x540] [--only=name,name] [--lang=ja] [--touch]
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,9 +42,14 @@ const only = flag('only')?.split(',');
 mkdirSync(out, { recursive: true });
 const site = await serveStatic(fileURLToPath(new URL('..', import.meta.url)), '/');
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
-page.on('console', (message) => message.type() === 'error' && console.error('CONSOLE', message.text()));
+const page = await browser.newPage({ viewport: { width, height }, locale: flag('lang') ?? 'en', hasTouch: flags.includes('--touch') });
+// Broken shaders only show up in the console: report them and fail in the end.
+const report = (kind, text) => {
+  console.error(kind, text);
+  process.exitCode = 1;
+};
+page.on('pageerror', (error) => report('PAGE ERROR', error.message));
+page.on('console', (message) => message.type() === 'error' && report('CONSOLE', message.text()));
 
 for (const { name, distance, seconds, controls, boss } of MOMENTS) {
   if (only && !only.includes(name)) continue;
@@ -64,7 +69,7 @@ for (const { name, distance, seconds, controls, boss } of MOMENTS) {
       // Settle the camera, then act.
       play(0.4);
       if (boss) {
-        play(3.6);
+        play(5.4);
         const warden = state.enemies.find((e) => e.id === state.bossId);
         warden.bossPhase = boss.phase ?? 1;
         warden.parts.forEach((part, i) => { if (i < [0, 0, 2, 3][warden.bossPhase]) part.hp = 0; });
@@ -74,6 +79,10 @@ for (const { name, distance, seconds, controls, boss } of MOMENTS) {
       // Smoke and spray only look right when every step is drawn.
       if (boss) for (let i = 0; i < 50; i++) skylance.advance(1 / 60 - 1e-6, held);
     }, [distance, seconds, controls ?? {}, boss]);
+    if (flags.includes('--touch')) {
+      await page.touchscreen.tap(width / 2, height / 3); // shows the touch controls
+      await page.evaluate(() => window.skylance.advance(0.05));
+    }
   }
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(out, `${name}.png`), timeout: 120_000 });

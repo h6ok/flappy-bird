@@ -30,7 +30,10 @@ export function buildWing(options) {
   kit.panel(wing, [[0.77, 0.2], [0.87, 0.2], [0.87, 0.9], [0.77, 0.9]], 0.02, P.amber, { inset: 0.06 });
   kit.panel(wing, [[0.755, 0.24], [0.762, 0.24], [0.762, 0.84], [0.755, 0.84]], 0.022, P.strip, { inset: 0.02 });
   // Underside: a long service panel and a hard point.
-  kit.panel(wing, [[0.1, 0.25], [0.7, 0.25], [0.7, 0.8], [0.1, 0.8]], 0.016, P.slate, { side: -1 });
+  kit.decalOn(wing, DECAL.NUMBER, [0.3, 0.52], 0.56, () => {
+    kit.panel(wing, [[0.1, 0.25], [0.5, 0.25], [0.5, 0.8], [0.1, 0.8]], 0.016, P.pale, { side: -1, edge: P.slate });
+  }, -1);
+  kit.panel(wing, [[0.77, 0.2], [0.87, 0.2], [0.87, 0.9], [0.77, 0.9]], 0.014, P.amber, { side: -1, inset: 0.06 });
   kit.loft(HEX, [[-1.3, 0.02, 0.02, 1.05, -0.3], [-1.05, 0.06, 0.05, 1.05, -0.28], [-0.55, 0.06, 0.05, 1.05, -0.28], [-0.35, 0.02, 0.02, 1.05, -0.26]], [P.graphite], { smooth: 2 });
 
   // Tip lance: spear, collars and a tail lamp housing.
@@ -41,7 +44,7 @@ export function buildWing(options) {
     { edge: [2.08, -0.4, -1.42], chord: 0.6, thick: 0.02 },
     { edge: [2.2, -0.66, -1.12], chord: 0.3, thick: 0.01 },
   ], (c, s) => (s > 0.65 ? P.amber : P.slate));
-  return kit.build(options);
+  return kit.build({ ...options, welded: true });
 }
 
 /** Trailing-edge flap, relative to its own hinge line. */
@@ -57,5 +60,5 @@ export function buildFlap(options) {
     const [x, y, z] = flap(s, 0.05, -1, 0.02);
     kit.at({ move: [x, y, z], turn: [0, 0, -0.18] }, () => kit.box(0.06, 0.07, 0.3, P.graphite, 0.2));
   }
-  return kit.build(options);
+  return kit.build({ ...options, welded: true });
 }

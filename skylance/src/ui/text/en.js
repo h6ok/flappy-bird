@@ -1,0 +1,101 @@
+/** English texts. `{name}` is filled in by `t`. ja.js has the same keys. */
+export default {
+  tagline: 'Rail assault over the Azure Coast',
+  stage: { coast: 'AZURE COAST' },
+  objective: { coast: 'Break through and silence the Warden' },
+  difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+
+  menu: {
+    label: 'Main menu', start: 'Launch', settings: 'Settings', controls: 'Controls', back: 'Done',
+    paused: 'Paused', resume: 'Resume', restart: 'Restart mission', title: 'Quit to title',
+    best: 'Best run', rank: 'Rank {rank}',
+  },
+  prompt: {
+    keyboard: '<kbd>↑</kbd><kbd>↓</kbd> Choose <kbd>Enter</kbd> Select',
+    mouse: 'Click to select',
+    gamepad: '<kbd>Stick</kbd> Choose <kbd>A</kbd> Select <kbd>B</kbd> Back',
+    touch: 'Tap to select',
+  },
+
+  settings: {
+    sound: 'Sound', music: 'Music', sfx: 'Effects', off: 'Off', percent: '{value} percent',
+    mission: 'Mission', difficulty: 'Difficulty', difficultyNote: 'Applies from the next launch.',
+    handling: 'Handling', language: 'Language',
+    touchSide: 'Touch stick', left: 'Left hand', right: 'Right hand',
+    invertY: 'Invert climb and dive', invertYNote: 'Up dives, down climbs',
+    reducedMotion: 'Reduced motion', reducedMotionNote: 'Less shake, flashes and movement',
+    mouse: 'Mouse steering', mouseNote: 'Click in flight to take over',
+    rumble: 'Vibration', rumbleNote: 'Gamepad and phone',
+  },
+
+  controls: {
+    device: 'Device', keyboard: 'Keyboard', mouse: 'Mouse', gamepad: 'Gamepad', touch: 'Touch',
+    steer: 'Steer', fire: 'Fire', lock: 'Lock on', boost: 'Boost', brake: 'Brake', roll: 'Barrel roll', bomb: 'Smart bomb',
+    pause: 'Pause', takeOver: 'Take over',
+    arrows: 'Arrows', holdSpace: 'Hold Space, release', doubleTapKeys: 'Double-tap ← →',
+    clickInFlight: 'Click in flight', point: 'Point', leftButton: 'Left button', rightButton: 'Right button', holdLeft: 'Hold left, release',
+    leftStick: 'Left stick', dpad: 'D-pad', holdA: 'Hold A, release', menuButton: 'Menu',
+    dragStick: 'Drag on the stick half', fireButton: 'Fire button', holdFire: 'Hold Fire, release', boostButton: 'Boost button',
+    brakeButton: 'Brake button', rollButton: 'Roll button', flick: 'Flick', doubleTap: 'Double-tap', bombButton: 'Bomb button', topRight: 'Top right',
+  },
+
+  results: {
+    clear: 'Mission complete', over: 'Mission failed', score: 'Score', rank: 'Rank',
+    hits: 'Targets hit', accuracy: 'Accuracy', chain: 'Best chain', formations: 'Formations', damage: 'Damage taken', lives: 'Lancers left',
+    record: 'New record', best: 'Best {score}', again: 'Fly again', retry: 'Retry', title: 'Title',
+  },
+
+  /** What the next rank would have taken. */
+  next: {
+    top: 'Top rank', close: 'Almost at the next rank', lost: 'Complete the mission for a better rank',
+    one: '{a} for rank {rank}', two: '{a} and {b} for rank {rank}', goal: 'Next goal: {a}',
+    hits: 'Hits +{value}', accuracy: '{value}% accuracy', chain: '×{value} chain',
+    formations: 'Formations +{value}', damage: '{value} damage or less', lives: '{value} lancers left',
+  },
+
+  hud: {
+    score: 'Score', hits: 'Hits', chain: 'Chain ×{count}', phase: 'Phase {phase}', bossHealth: 'Boss health', pause: 'Pause',
+    lives: '{count} lancers left', shield: 'Shield', low: 'Low', boost: 'Boost', recharging: 'Recharging', boosting: 'Boosting', braking: 'Braking',
+    noBombs: 'No bombs', twin: 'Twin', lock: 'Lock',
+    obstacle: 'Obstacle', behind: 'Behind you', shieldLow: 'Shield low',
+  },
+  pop: { part: 'Weak point down', formation: 'Formation down', gates: 'All rings threaded', bonus: 'Bonus', ring: 'Ring {index}/{count}' },
+  toast: {
+    ring: 'Shield restored', ringValue: '+30', bomb: 'Smart bomb', bombValue: '+1', laser: 'Twin lasers', laserValue: 'Online',
+  },
+  banner: {
+    mission: 'Mission {number}',
+    lost: 'Lancer lost', rebuilt: 'Shield rebuilt', livesOne: '1 lancer left', livesMany: '{count} lancers left',
+    warning: 'Warning', bossRising: 'Colossal machine rising from the sea',
+  },
+  rollHint: { keyboard: 'Roll Q / E', mouse: 'Roll Q / E', gamepad: 'Roll LB / RB', touch: 'Flick to roll' },
+  hint: {
+    steer: 'Steer', fire: 'Fire, hold to lock', boost: 'Boost', brake: 'Brake', roll: 'Roll', bomb: 'Bomb',
+    move: 'Move', left: 'Left', right: 'Right', stick: 'Stick',
+    touchSteer: 'Drag to steer.', touchFire: 'Hold fire to lock on.', touchRoll: 'Flick sideways to roll.',
+  },
+  touch: {
+    fire: 'Fire', boost: 'Boost', brake: 'Brake', bomb: 'Bomb', roll: 'Roll',
+    fireLabel: 'Fire, hold to charge', boostLabel: 'Boost', brakeLabel: 'Brake', bombLabel: 'Smart bomb', rollLabel: 'Barrel roll',
+  },
+
+  boss: {
+    warden: 'WARDEN', wardenTitle: 'Drowned coast fortress',
+    harrow: 'HARROW', harrowTitle: 'Heavy interceptor',
+  },
+  speaker: {
+    mara: 'MARA', maraRole: 'Flight control', tobi: 'TOBI', tobiRole: 'Lancer Two',
+    quill: 'QUILL', quillRole: 'Lancer Three', warden: 'WARDEN', wardenRole: 'Unknown machine',
+  },
+  /** Radio lines the rules send in English, by line. English shows them as they are. */
+  radio: {},
+
+  unsupported: {
+    title: "This browser can't draw the game",
+    reason: "SKYLANCE needs WebGL 2, the browser's 3D graphics, and it could not be started here. To fix it:",
+    acceleration: 'Turn on hardware or graphics acceleration in the browser settings, then restart the browser.',
+    browser: 'Update the browser, or open this page in a current Chrome, Edge, Firefox or Safari.',
+    tabs: 'Close other tabs that use 3D graphics, then try again.',
+    retry: 'Try again',
+  },
+};
