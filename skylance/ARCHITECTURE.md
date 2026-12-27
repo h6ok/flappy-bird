@@ -103,7 +103,13 @@ Look:
   decorative lights are teal.
 - Never toggle lights or `castShadow` at runtime: it recompiles shaders. Anything
   that first appears in flight needs a hidden sample before the start-up compile.
-- The coast changes with distance; its regions are in `view/world/coast.js`.
+- The coast changes with distance. Its regions, landmarks and storm gates are in
+  `view/world/coast.js`, placed as shares of the stage length; a test checks that
+  scenery never hides a fight.
+- Negative values of the `glow` vertex attribute mark materials instead of light:
+  -1 rock, -2 to -3 flag, -4 falling water.
+- The world starts in stages behind the menu, and `world.work(ms)` builds the
+  remaining models between frames. With `?debug` everything is built at once.
 - Scenery, obstacle and item models are registries of factories in
   `view/world/models/`, separate from placement.
 
