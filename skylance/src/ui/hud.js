@@ -6,6 +6,7 @@
  */
 import { MARKERS, PLAYER } from '../config.js';
 import { aimDirection, findEnemy } from '../sim/game.js';
+import { bossLines, isCreature } from './boss-radio.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
 import { ICONS } from './icons.js';
@@ -206,7 +207,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     partDown(e) {
       replay(el.hit, 'down');
       kick('punch');
-      pop('bonus', `${t('pop.part')}<b>+${e.score}</b>`, e, 1.3);
+      pop('bonus', `${t(isCreature(e.enemy) ? 'pop.freed' : 'pop.part')}<b>+${e.score}</b>`, e, 1.3);
     },
     chain(e) {
       text('chain', t('hud.chain', { count: e.count }));
@@ -238,9 +239,9 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     playerDown(e) {
       if (e.lives > 0) banner(el.boss.hidden ? 'alert' : 'alert fight', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
     },
-    boss() {
+    boss(e, { stage }) {
       // Short: the boss takes its time to rise and wants to be seen.
-      banner('warning', `<div class="stripes"></div><h2>${t('banner.warning')}</h2><p>${t('banner.bossRising')}</p><div class="stripes"></div>`, 1.5);
+      banner('warning', `<div class="stripes"></div><h2>${t('banner.warning')}</h2><p>${t(`banner.rising.${stage.id}`)}</p><div class="stripes"></div>`, 1.5);
     },
     bossPhase(e) {
       if (e.phase === 1) return;
@@ -351,7 +352,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
   return {
     onEvent(event, state) {
       if (event.type === 'start') reset(state);
-      else EVENTS[event.type]?.(event);
+      else {
+        EVENTS[event.type]?.(event, state);
+        for (const [speaker, text] of bossLines(state.stage.boss, event)) radio.say(speaker, text);
+      }
     },
     /** The language changed: everything is written again on the next update. */
     translate() {
