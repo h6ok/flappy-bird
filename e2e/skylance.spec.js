@@ -85,7 +85,7 @@ test.describe('SKYLANCE interface', () => {
   test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
   test.afterAll(() => site.close());
   // Cheap graphics: these tests look at the interface, and CI draws in software.
-  const open = (page, query = '?debug&quality=4') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  const open = (page, query = '?debug&quality=4&scale=0.4') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
   const fly = (page) => test.step('fly', () => page.evaluate(() => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
@@ -208,75 +208,110 @@ test.describe('SKYLANCE interface', () => {
     });
   }
 
-  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right']]) {
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null]]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, locale: 'en-US' });
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: Boolean(side), locale: 'en-US' });
       const page = await context.newPage();
-      await page.addInitScript((touchSide) => localStorage.setItem('skylance.settings', JSON.stringify({ touchSide })), side);
+      if (side) await page.addInitScript((touchSide) => localStorage.setItem('skylance.settings', JSON.stringify({ touchSide })), side);
       await open(page);
+      // Only boxes on the page count here. Drawing the world is what takes the time in CI, so these steps only move the camera and the interface.
+      await page.evaluate(() => { window.run = (seconds, controls) => window.skylance.advance(seconds, controls, { draw: false }); });
       // Every system brings its own font: the layout has to hold with a wide one.
       await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
-      await page.getByRole('button', { name: 'Launch' }).tap(); // makes it a touch device
-      const covered = (panels, clear) => page.evaluate(([over, under]) => {
+      const launch = page.getByRole('button', { name: 'Launch' });
+      if (side) await launch.tap(); // makes it a touch device
+      else await launch.click();
+      const covered = (panels, clear, gap = 0) => page.evaluate(([over, under, apart]) => {
         const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
           .map((e) => ({ name: e.getAttribute('class'), box: e.getBoundingClientRect() }));
         const found = [];
         for (const a of boxes(over)) for (const b of boxes(under)) {
-          if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom) found.push(`${a.name} over ${b.name}`);
+          if (a.box.left < b.box.right + apart && b.box.left < a.box.right + apart && a.box.top < b.box.bottom + apart && b.box.top < a.box.bottom + apart) found.push(`${a.name} over ${b.name}`);
         }
         return { shown: boxes(over).length, found };
-      }, [panels, clear]);
+      }, [panels, clear, gap]);
       const aim = '.reticle, .pad';
 
       await page.evaluate(() => {
-        const { start, state, advance: run } = window.skylance;
+        const { start, state } = window.skylance;
         start({ seed: 3 });
-        run(1.2);
+        window.run(1.2);
         state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
-        run(0.3);
+        window.run(0.3);
       });
       await expect(page.locator('.banner.intro.on')).toBeVisible();
       expect(await covered('.banner, .radio', aim)).toEqual({ shown: 2, found: [] });
       expect((await covered('.radio', '.banner, .hud-status, .hud-pause')).found).toEqual([]);
-      await advance(page, 2.6);
+      // The radio waits until the card has faded instead of sliding across it.
+      const handOver = await page.evaluate(() => {
+        const { state } = window.skylance;
+        state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+        const card = document.querySelector('.banner.intro');
+        for (let i = 0; i < 80 && card.classList.contains('on'); i++) window.run(0.05);
+        const [a, b] = [card, document.querySelector('.radio.on')].map((e) => e.getBoundingClientRect());
+        return { fading: !card.classList.contains('on'), apart: b.top >= a.bottom || b.left >= a.right };
+      });
+      expect(handOver).toEqual({ fading: true, apart: true });
+      await page.evaluate(() => window.run(0.6));
       await expect(page.locator('.hints.on')).toBeVisible();
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
 
-      // Low in the middle and out in the corners the craft and the aim come closest to the read-outs.
+      // Low in the middle, out in the corners and straight up the craft and the aim come closest to the read-outs.
+      const flyTo = (x, y) => page.evaluate(([dx, dy]) => {
+        const { state, project } = window.skylance;
+        state.stage = { ...state.stage, script: [] };
+        for (let i = 0; i < 20; i++) {
+          state.player.invulnerable = 9;
+          window.run(0.099, { x: dx, y: dy });
+        }
+        if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+        window.run(0.05, { x: dx, y: dy });
+        // A stand-in as large as the craft on the screen: 3.3 m to each wing tip, and in a bank they reach almost as far up and down.
+        const { x: px, y: py, z } = state.player;
+        const [left, right] = [project({ x: px - 3.3, y: py, z }), project({ x: px + 3.3, y: py, z })];
+        const [top, bottom] = [project({ x: px, y: py + 3.1, z }), project({ x: px, y: py - 3.1, z })];
+        document.querySelector('.craft-box')?.remove();
+        const box = Object.assign(document.createElement('div'), { className: 'craft-box' });
+        box.style.cssText = `position:absolute;left:${left.x}px;top:${top.y}px;width:${right.x - left.x}px;height:${bottom.y - top.y}px`;
+        document.querySelector('#game').append(box);
+      }, [x, y]);
       const covers = [];
-      for (const [x, y] of [[0, -1], [1, -1], [1, 1]]) {
-        await page.evaluate(([dx, dy]) => {
-          const { state, project, advance: run } = window.skylance;
-          state.stage = { ...state.stage, script: [] };
-          for (let i = 0; i < 20; i++) {
-            state.player.invulnerable = 9;
-            run(0.099, { x: dx, y: dy }, { draw: i % 4 === 3 });
-          }
-          if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
-          run(0.05, { x: dx, y: dy });
-          // A stand-in as large as the craft on the screen: 3.3 m to each wing tip, and in a bank they reach almost as far up and down.
-          const { x: px, y: py, z } = state.player;
-          const [left, right] = [project({ x: px - 3.3, y: py, z }), project({ x: px + 3.3, y: py, z })];
-          const [top, bottom] = [project({ x: px, y: py + 3.1, z }), project({ x: px, y: py - 3.1, z })];
-          document.querySelector('.craft-box')?.remove();
-          const box = Object.assign(document.createElement('div'), { className: 'craft-box' });
-          box.style.cssText = `position:absolute;left:${left.x}px;top:${top.y}px;width:${right.x - left.x}px;height:${bottom.y - top.y}px`;
-          document.querySelector('#game').append(box);
-        }, [x, y]);
+      for (const [x, y] of [[0, -1], [0, 1], [1, -1], [1, 1]]) {
+        await flyTo(x, y);
         const { shown, found } = await covered('.radio', `${aim}, .craft-box, .hud-status, .hud-pause, .hud-centre`);
         expect(shown).toBe(1);
         covers.push(...found.map((text) => `${x},${y}: ${text}`));
       }
       expect(covers).toEqual([]);
 
-      // Shots may be in the air when the boss is announced: on a phone the meters stay readable.
-      if (height <= 500) {
-        await page.evaluate(() => {
-          window.skylance.state.events.push({ type: 'boss' });
-          window.skylance.advance(0.05);
-        });
-        expect(await covered('.banner.warning', `${aim}, .hud-status, .hud-lives, .hud-pause`)).toEqual({ shown: 1, found: [] });
+      // Shots may be in the air when the boss is announced or a new craft takes over: the aim, the craft and the meters stay free, also straight up where the aim is highest.
+      // Browsers round differently, so the cards need two pixels to spare.
+      const hidden = [];
+      for (const [x, y] of [[0, 1], [0, -1]]) {
+        await flyTo(x, y);
+        for (const [card, event] of [['.banner.warning', { type: 'boss' }], ['.banner.alert', { type: 'playerDown', lives: 2, x: 0, y: 12, z: 0 }]]) {
+          await page.evaluate(([dx, dy, event]) => {
+            const { state } = window.skylance;
+            Object.assign(state, { score: 1234567, hits: 123 });
+            state.events.push(event);
+            window.run(0.05, { x: dx, y: dy });
+          }, [x, y, event]);
+          const { shown, found } = await covered(card, `${aim}, .craft-box, .hud-score, .hud-status, .hud-lives, .hud-pause, .hud-centre, .radio.on`, 2);
+          expect(shown).toBe(1);
+          hidden.push(...found.map((text) => `${x},${y}: ${text}`));
+          // The words stay inside their band and on the screen.
+          expect(await page.locator(card).evaluate((band) => {
+            const { left, right, top, bottom } = band.getBoundingClientRect();
+            const range = document.createRange();
+            return [...band.querySelectorAll('h2, p')].filter((line) => {
+              range.selectNodeContents(line);
+              const text = range.getBoundingClientRect();
+              return text.left < left || text.right > right || text.top < top - 4 || text.bottom > bottom + 4;
+            }).length;
+          })).toBe(0);
+        }
       }
+      expect(hidden).toEqual([]);
       await context.close();
     });
   }

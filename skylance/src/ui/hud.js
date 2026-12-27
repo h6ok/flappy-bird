@@ -17,6 +17,8 @@ const LOW_SHIELD = 0.3;
 const SCORE_TIME = 0.45; // seconds to count up to a new score
 /** Rail distances after which the mission card and the hints get out of the way. */
 const CARD_UNTIL = 170;
+/** Seconds a card takes to fade, as in hud.css. */
+const BANNER_FADE = 0.35;
 const HINTS_UNTIL = 480;
 const RETICLES = [['near', 26], ['far', 62]]; // metres ahead of the ship
 const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
@@ -104,7 +106,13 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     size.width = entry.contentRect.width;
     size.height = entry.contentRect.height;
     size.inset = scoreBox.offsetLeft;
+    placeRadio();
   }).observe(root);
+  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css). */
+  function placeRadio() {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    root.classList.toggle('up', device === 'touch' || size.width / 2 - size.inset - size.height * 0.41 < 18 * rem);
+  }
 
   const shown = new Map();
   const put = (id, value, write) => {
@@ -168,8 +176,9 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     bannerFor = seconds;
   }
   function hideBanner() {
-    bannerFor = 0;
-    el.banner.classList.remove('on');
+    // What waits for the card (radio, hints, course line) moves in once it has faded, not across it.
+    el.banner.classList.replace('on', 'leaving');
+    bannerFor = BANNER_FADE;
   }
   function hideHints() {
     hintsFor = 0;
@@ -222,7 +231,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       kick('struck');
     },
     playerDown(e) {
-      if (e.lives > 0) banner('alert', `<p class="label">${t('banner.lost')}</p><h2>${t('banner.rebuilt')}</h2><p>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</p>`, 2.2);
+      if (e.lives > 0) banner('alert', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
     },
     boss() {
       // Short: the boss takes its time to rise and wants to be seen.
@@ -347,6 +356,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     },
     setDevice(name) {
       device = name;
+      placeRadio();
       if (hintsFor > 0) showHints(hintsFor);
     },
     tick(dt) {
@@ -361,7 +371,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       rearFor = Math.max(0, rearFor - dt);
       lowFor = Math.max(0, lowFor - dt);
       if (hintsFor > 0 && (hintsFor -= dt) <= 0) hideHints();
-      if (bannerFor > 0 && (bannerFor -= dt) <= 0) hideBanner();
+      if (bannerFor > 0 && (bannerFor -= dt) <= 0) {
+        if (el.banner.classList.contains('on')) hideBanner();
+        else el.banner.classList.remove('leaving');
+      }
     },
     /** @param {(p: {x:number,y:number,z:number}) => {x:number,y:number,visible:boolean}} project */
     update(state, dt, project) {
@@ -402,7 +415,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
         el.marker.style.transform = `translateX(${v * 100}%)`;
       });
       showBoss(state);
-      if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.classList.contains('intro')) hideBanner();
+      if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.matches('.intro.on')) hideBanner();
       if (hintsFor > 0 && state.distance > HINTS_UNTIL) hideHints();
 
       const { width, height } = size;
