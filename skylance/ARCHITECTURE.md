@@ -126,7 +126,7 @@ creature moves the bones. They are loaded by `enemyViews.prepare(stage)`.
 Only `prepare(stageId)` of the enemy views loads creatures; no other stage pays for
 them. `setQuality({ shadows })` of the same views switches giants to a coarser body.
 What a giant shows while it swims below the surface, its shadow and its eyes, is
-`view/creatures/shade.js`, its breath (a beam marked `living`) in `view/creatures/breath.js`.
+`view/creatures/shade.js`, its breath (a beam marked `living`: body, front and drops in one draw call) in `view/creatures/breath.js`.
 
 A long body (`spine`) stops shots; the rules of the boss decide what its touch does.
 A boss that is not killed has `updateBeaten` and stays in `state.enemies` until it is
