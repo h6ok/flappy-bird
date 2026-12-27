@@ -6,6 +6,15 @@
 import * as THREE from 'three';
 import { TILE } from './textures.js';
 
+/** What a vertex record holds: [attribute, offset, size]. */
+const LAYOUT = [
+  ['position', 0, 3],
+  ['color', 3, 3],
+  ['surface', 6, 4], // rough, metal, occlusion, wear
+  ['decal', 10, 4], // u, v, cell, detail
+  ['flare', 14, 1], // how far the vertex moves out when the nozzle opens
+];
+const STRIDE = 15;
 const CREASE = Math.cos(0.55); // flatter joints are shaded smooth
 
 /**
@@ -21,10 +30,14 @@ const subtract = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a) => {
-  const l = Math.hypot(...a) || 1;
+  const l = Math.sqrt(dot(a, a)) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const mean = (points) => [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
+const mean = (points) => {
+  const sum = [0, 0, 0];
+  for (const p of points) for (let k = 0; k < 3; k++) sum[k] += p[k];
+  return [sum[0] / points.length, sum[1] / points.length, sum[2] / points.length];
+};
 
 /** Replace corners of a closed outline by short arcs; the 4th number is edge wear. */
 export function roundCorners(outline, amount, steps) {
@@ -74,38 +87,59 @@ function linear(hex) {
 }
 
 export function createKit() {
-  const position = [];
-  const color = [];
-  const surface = []; // rough, metal, occlusion, wear
-  const decal = []; // u, v, cell, detail
-  const flare = []; // how far the vertex moves out when the nozzle opens
+  let data = new Float32Array(STRIDE * 4096); // one record per vertex, see LAYOUT
+  let count = 0;
   const vector = new THREE.Vector3();
   let matrix = new THREE.Matrix4();
   let mark = null;
 
+  /** Start of `more` new records. */
+  function reserve(more) {
+    const start = count * STRIDE;
+    count += more;
+    if (count * STRIDE > data.length) {
+      const larger = new Float32Array(Math.max(data.length * 2, count * STRIDE));
+      larger.set(data);
+      data = larger;
+    }
+    return start;
+  }
+
   function vertex(p, paint, show, opening) {
+    const at = reserve(1);
     vector.set(p[0], p[1], p[2]).applyMatrix4(matrix);
-    position.push(vector.x, vector.y, vector.z);
-    color.push(...linear(paint.hex));
-    surface.push(paint.rough, paint.metal, 1, p[3] ?? 0);
+    data[at] = vector.x;
+    data[at + 1] = vector.y;
+    data[at + 2] = vector.z;
+    const rgb = linear(paint.hex);
+    data[at + 3] = rgb[0];
+    data[at + 4] = rgb[1];
+    data[at + 5] = rgb[2];
+    data[at + 6] = paint.rough;
+    data[at + 7] = paint.metal;
+    data[at + 8] = 1;
+    data[at + 9] = p[3] ?? 0;
     if (show) {
       const d = subtract(p, mark.origin);
-      decal.push(dot(d, mark.u) / dot(mark.u, mark.u), dot(d, mark.v) / dot(mark.v, mark.v), mark.cell);
-    } else decal.push(0, 0, -1);
-    decal.push(paint.detail ?? 1);
-    flare.push(opening);
+      data[at + 10] = dot(d, mark.u) / dot(mark.u, mark.u);
+      data[at + 11] = dot(d, mark.v) / dot(mark.v, mark.v);
+      data[at + 12] = mark.cell;
+    } else data[at + 12] = -1;
+    data[at + 13] = paint.detail ?? 1;
+    data[at + 14] = opening;
   }
 
   /** Mirrored copy of the vertices from..to; lettering stays readable. */
   function reflect(from, to) {
-    for (let t = from; t < to; t += 3) {
-      for (const v of [t, t + 2, t + 1]) {
-        position.push(-position[v * 3], position[v * 3 + 1], position[v * 3 + 2]);
-        for (let k = 0; k < 3; k++) color.push(color[v * 3 + k]);
-        for (let k = 0; k < 4; k++) surface.push(surface[v * 4 + k]);
-        decal.push(1 - decal[v * 4], decal[v * 4 + 1], decal[v * 4 + 2], decal[v * 4 + 3]);
-        flare.push(flare[v]);
-      }
+    const start = reserve(to - from);
+    for (let v = from; v < to; v++) {
+      // The last two corners change places, so that faces still look outwards.
+      const corner = (v - from) % 3;
+      const source = (v + (corner === 1 ? 1 : corner === 2 ? -1 : 0)) * STRIDE;
+      const at = start + (v - from) * STRIDE;
+      for (let k = 0; k < STRIDE; k++) data[at + k] = data[source + k];
+      data[at] = -data[at];
+      data[at + 10] = 1 - data[at + 10];
     }
   }
 
@@ -143,12 +177,14 @@ export function createKit() {
     /** `inside` is any point behind the face. Paint may differ per corner. */
     tri(a, b, c, paint, inside, opening = null) {
       const normal = cross(subtract(b, a), subtract(c, a));
-      if (Math.hypot(...normal) < 1e-9) return; // collapsed, as at the tip of a cone
+      if (Math.sqrt(dot(normal, normal)) < 1e-9) return; // collapsed, as at the tip of a cone
       const flip = dot(normal, subtract(a, inside)) < 0;
       const show = mark !== null && dot(unit(normal), mark.facing) * (flip ? -1 : 1) > 0.5;
-      const paints = Array.isArray(paint) ? paint : [paint, paint, paint];
-      const open = opening ?? [0, 0, 0];
-      for (const i of flip ? [0, 2, 1] : [0, 1, 2]) vertex([a, b, c][i], paints[i], show, open[i]);
+      const each = Array.isArray(paint);
+      const put = (p, i) => vertex(p, each ? paint[i] : paint, show, opening ? opening[i] : 0);
+      put(a, 0);
+      put(flip ? c : b, flip ? 2 : 1);
+      put(flip ? b : c, flip ? 1 : 2);
     },
     quad(a, b, c, d, paint, inside, opening = null) {
       const p = Array.isArray(paint) ? paint : [paint, paint, paint, paint];
@@ -306,20 +342,29 @@ export function createKit() {
     },
     /** Repeat everything `draw` adds on the other side as well. */
     bothSides(draw) {
-      const first = position.length / 3;
+      const first = count;
       draw();
-      reflect(first, position.length / 3);
+      reflect(first, count);
     },
-    /** @returns {THREE.BufferGeometry} */
-    build({ mirror = false } = {}) {
-      const all = [['position', position, 3], ['color', color, 3], ['surface', surface, 4], ['decal', decal, 4], ['flare', flare, 1]];
-      const start = mirror ? position.length / 3 : 0;
+    /**
+     * @param {{ mirror?: boolean, welded?: boolean }} [options] `mirror` gives the
+     *   left one of a pair; `welded` shares equal vertices through an index
+     * @returns {THREE.BufferGeometry}
+     */
+    build({ mirror = false, welded = false } = {}) {
+      const start = mirror ? count : 0;
       if (mirror) reflect(0, start);
+      const all = new Uint32Array(count - start).map((_, i) => start + i);
+      const points = pick(data, STRIDE, 0, 3, all);
+      const [uv, normal] = [boxProject(points), creasedNormals(points)];
+      const { index, kept } = welded ? weld([[data.subarray(start * STRIDE, count * STRIDE), STRIDE], [uv, 2], [normal, 3]], all.length) : { kept: all };
       const geometry = new THREE.BufferGeometry();
-      for (const [name, list, size] of all) geometry.setAttribute(name, new THREE.Float32BufferAttribute(list.slice(start * size), size));
-      const points = geometry.getAttribute('position').array;
-      geometry.setAttribute('uv', new THREE.BufferAttribute(boxProject(points), 2));
-      geometry.setAttribute('normal', new THREE.BufferAttribute(creasedNormals(points), 3));
+      const add = (name, array, size) => geometry.setAttribute(name, new THREE.BufferAttribute(array, size));
+      if (welded) geometry.setIndex(new THREE.BufferAttribute(index, 1));
+      const own = welded ? kept.map((v) => v + start) : all;
+      for (const [name, offset, size] of LAYOUT) add(name, pick(data, STRIDE, offset, size, own), size);
+      add('uv', welded ? pick(uv, 2, 0, 2, kept) : uv, 2);
+      add('normal', welded ? pick(normal, 3, 0, 3, kept) : normal, 3);
       return geometry;
     },
   };
@@ -349,43 +394,117 @@ export function bladeSurface(stations) {
  * more, but not across edges sharper than CREASE.
  */
 function creasedNormals(p) {
-  const faces = new Float32Array(p.length / 3); // area-weighted, one vector per triangle
-  const lengths = new Float32Array(p.length / 9);
-  const meeting = new Map();
-  const key = (v) => (Math.round((p[v] + 16) * 5000) * 262144 + Math.round((p[v + 1] + 16) * 5000)) * 262144 + Math.round((p[v + 2] + 16) * 5000);
+  const count = p.length / 3;
+  const faces = new Float32Array(count); // area-weighted, one vector per triangle
+  const lengths = new Float32Array(count / 3);
+  // Faces around each point as linked lists in a hash table: `first` holds a
+  // corner per point, `next` the following corner there, `point` the slot of a corner.
+  const slots = 2 ** Math.ceil(Math.log2(count + 1));
+  const keys = new Float64Array(slots);
+  const first = new Int32Array(slots).fill(-1);
+  const next = new Int32Array(count);
+  const point = new Int32Array(count);
+  const grid = (v) => Math.round((v + 16) * 5000);
+  // Last corner first, so every list runs in the order the faces were drawn.
+  for (let c = count - 1; c >= 0; c--) {
+    const [x, y, z] = [grid(p[c * 3]), grid(p[c * 3 + 1]), grid(p[c * 3 + 2])];
+    const key = (x * 262144 + y) * 262144 + z;
+    let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (slots - 1);
+    while (first[slot] >= 0 && keys[slot] !== key) slot = (slot + 1) & (slots - 1);
+    keys[slot] = key;
+    next[c] = first[slot];
+    first[slot] = c;
+    point[c] = slot;
+  }
   for (let t = 0, f = 0; t < p.length; t += 9, f++) {
-    const [ax, ay, az] = [p[t + 3] - p[t], p[t + 4] - p[t + 1], p[t + 5] - p[t + 2]];
-    const [bx, by, bz] = [p[t + 6] - p[t], p[t + 7] - p[t + 1], p[t + 8] - p[t + 2]];
-    faces[f * 3] = ay * bz - az * by;
-    faces[f * 3 + 1] = az * bx - ax * bz;
-    faces[f * 3 + 2] = ax * by - ay * bx;
-    lengths[f] = Math.hypot(faces[f * 3], faces[f * 3 + 1], faces[f * 3 + 2]) || 1e-12;
-    for (let k = 0; k < 9; k += 3) {
-      const at = key(t + k);
-      const list = meeting.get(at);
-      if (list) list.push(f);
-      else meeting.set(at, [f]);
-    }
+    const ax = p[t + 3] - p[t];
+    const ay = p[t + 4] - p[t + 1];
+    const az = p[t + 5] - p[t + 2];
+    const bx = p[t + 6] - p[t];
+    const by = p[t + 7] - p[t + 1];
+    const bz = p[t + 8] - p[t + 2];
+    const x = faces[f * 3] = ay * bz - az * by;
+    const y = faces[f * 3 + 1] = az * bx - ax * bz;
+    const z = faces[f * 3 + 2] = ax * by - ay * bx;
+    lengths[f] = Math.sqrt(x * x + y * y + z * z) || 1e-12;
   }
   const normals = new Float32Array(p.length);
-  for (let v = 0; v < p.length; v += 3) {
-    const own = Math.floor(v / 9);
+  for (let c = 0; c < count; c++) {
+    const own = Math.floor(c / 3);
+    const ox = faces[own * 3];
+    const oy = faces[own * 3 + 1];
+    const oz = faces[own * 3 + 2];
     let x = 0;
     let y = 0;
     let z = 0;
-    for (const f of meeting.get(key(v))) {
-      const d = faces[own * 3] * faces[f * 3] + faces[own * 3 + 1] * faces[f * 3 + 1] + faces[own * 3 + 2] * faces[f * 3 + 2];
-      if (d < CREASE * lengths[own] * lengths[f]) continue;
-      x += faces[f * 3];
-      y += faces[f * 3 + 1];
-      z += faces[f * 3 + 2];
+    for (let other = first[point[c]]; other >= 0; other = next[other]) {
+      const f = Math.floor(other / 3);
+      const fx = faces[f * 3];
+      const fy = faces[f * 3 + 1];
+      const fz = faces[f * 3 + 2];
+      if (ox * fx + oy * fy + oz * fz < CREASE * lengths[own] * lengths[f]) continue;
+      x += fx;
+      y += fy;
+      z += fz;
     }
-    const l = Math.hypot(x, y, z) || 1;
-    normals[v] = x / l;
-    normals[v + 1] = y / l;
-    normals[v + 2] = z / l;
+    const l = Math.sqrt(x * x + y * y + z * z) || 1;
+    normals[c * 3] = x / l;
+    normals[c * 3 + 1] = y / l;
+    normals[c * 3 + 2] = z / l;
   }
   return normals;
+}
+
+/**
+ * Finds vertices that agree in every attribute, so that they are shaded,
+ * uploaded and occluded once.
+ * @param {[Float32Array, number][]} attributes values and their count per vertex
+ * @returns {{ index: Uint16Array | Uint32Array, kept: Uint32Array }} kept lists the vertices to keep
+ */
+function weld(attributes, count) {
+  const bits = attributes.map(([list]) => new Uint32Array(list.buffer, list.byteOffset, list.length));
+  const sizes = attributes.map(([, size]) => size);
+  const hash = new Uint32Array(count);
+  bits.forEach((list, a) => {
+    const size = sizes[a];
+    for (let v = 0; v < count; v++) {
+      let h = hash[v];
+      for (let k = v * size; k < (v + 1) * size; k++) h = Math.imul(h ^ list[k] ^ (h >>> 15), 0x9e3779b1);
+      hash[v] = h;
+    }
+  });
+  const equal = (v, w) => {
+    for (let a = 0; a < bits.length; a++) {
+      const [list, size] = [bits[a], sizes[a]];
+      for (let k = 0; k < size; k++) if (list[v * size + k] !== list[w * size + k]) return false;
+    }
+    return true;
+  };
+  const slots = 2 ** Math.ceil(Math.log2(count * 1.5 + 1));
+  const table = new Int32Array(slots).fill(-1);
+  const kept = new Uint32Array(count);
+  const all = new Uint32Array(count);
+  let used = 0;
+  for (let v = 0; v < count; v++) {
+    let slot = (hash[v] ^ (hash[v] >>> 15)) & (slots - 1);
+    while (table[slot] >= 0 && !(hash[kept[table[slot]]] === hash[v] && equal(kept[table[slot]], v))) slot = (slot + 1) & (slots - 1);
+    if (table[slot] < 0) {
+      table[slot] = used;
+      kept[used++] = v;
+    }
+    all[v] = table[slot];
+  }
+  return { index: used < 65536 ? Uint16Array.from(all) : all, kept: kept.subarray(0, used) };
+}
+
+/** `size` values from `offset` in the records of the given vertices. */
+function pick(list, stride, offset, size, vertices) {
+  const out = new Float32Array(vertices.length * size);
+  for (let v = 0, w = 0; v < vertices.length; v++) {
+    const at = vertices[v] * stride + offset;
+    for (let k = 0; k < size; k++) out[w++] = list[at + k];
+  }
+  return out;
 }
 
 /** Each face takes its texture from the direction it looks in, at one scale everywhere. */

@@ -168,5 +168,5 @@ export function buildAirframe() {
   addTail(kit);
   addVentralFins(kit);
   addBelly(kit);
-  return kit.build();
+  return kit.build({ welded: true });
 }
