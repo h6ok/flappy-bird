@@ -35,7 +35,7 @@ playerDown, item, over, clear`, and for the richer rules:
 | `bossPhase` | `id, phase` | phase 1, 2 or 3 of the boss begins |
 | `bossRam` | | the boss starts its charging pass |
 | `partDown` | `id, enemy, part, radius, score` | a part of a machine was destroyed |
-| `bossBurst` | `radius` | secondary explosions while the beaten boss sinks |
+| `bossBurst` | `radius` | secondary explosions while the boss reels from losing a part, or sinks |
 
 `enemyHit` has `part` and the position of that part for machines with parts;
 `spark` has `armor: true` when closed armour was hit; `over` and `clear` have
@@ -74,7 +74,9 @@ State for the view and UI, besides the basics:
 - `stats`: `{shotsFired, shotsHit, damageTaken, maxChain, itemsCollected,
   formations, enemiesSpawned, gates}`.
 - `startGame(state, { difficulty: 'easy' | 'normal' | 'hard' })`, kept in
-  `state.difficulty`.
+  `state.difficulty`. Its settings are `DIFFICULTY` in `config.js`; besides
+  multipliers, hard adds shots to every salvo, leads its aim, shortens warnings
+  and uses other boss attack orders.
 
 ## World
 
@@ -90,11 +92,16 @@ Every part is `createX(scene)` returning `update(state, dt, time)` and
 `onEvent(event)`. `dt` is 0 while paused. Use `createEntityPool` for anything
 that maps one-to-one to simulated entities.
 
-Enemy models: `view/enemies/models/<type>.js` returns `{ object, parts, weak,
-steady }` (see `models/index.js`). `view/enemies/animate.js` moves the named
-parts, `view/enemies.js` handles hit flash, charge glow and wrecks. A model can
-be replaced without touching either as long as it keeps the names. `kit.js` has
-the shared materials and shape helpers.
+Enemy models: `view/enemies/models/<type>.js` builds one merged geometry whose
+vertices know their joint (`forge.js`, with the paints of `paint.js`). All copies
+of a type are drawn by one instanced call (`fleet/fleet.js`): the matrix and the
+look of every joint (hit flash, damage, lamp power, heat) go to the vertex shader
+in a small texture. `animate.js` moves the joints, `fleet/shaders.js` paints
+panels, stone, rust and burns, `fleet/lights.js` draws orbs, flames, shields and
+wakes. Lights use red and magenta (weak points magenta): amber means a solid
+obstacle, teal a safe place. Joints named like the parts in the rules have to
+stay; `<part>Wreck` replaces a destroyed part. `showpiece.js` poses a model for
+`scripts/skylance-models.js`.
 
 ## Constraints
 
@@ -114,5 +121,6 @@ the shared materials and shape helpers.
 - `npm run test:e2e`: both ways of serving the page
 - `node scripts/skylance-shots.js <dir>`: renders the key moments to PNG. Look
   at them before calling visual work done.
+- `node scripts/skylance-models.js <dir>`: turntables of the craft and enemies.
 - `?debug` exposes `window.skylance` (`state`, `start`, `advance`) and stops the
   real-time loop.
