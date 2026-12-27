@@ -9,6 +9,8 @@ import { createClock, prefersReducedMotion, smoothstep } from './effects/timing.
 import { RELAUNCH, VICTORY, fallOffset, fallTime, victoryOffset } from './ship/flourish.js';
 
 const BOSS_BEAT = 2.8;
+/** Wing tip from the middle of the craft, with a little air, metres. */
+const HALF_SPAN = 3.3;
 
 /** Smooth noise in -1..1, a different lane per `seed`. */
 const wobble = (t, seed) =>
@@ -50,11 +52,29 @@ export function createCameraRig(camera) {
       const bottom = o.y - o.hh - 1.3;
       if (close <= 0 || inset <= 0 || eye.y > top || eye.y < bottom) continue;
       // Follow the ship over or under a bar, and around anything upright.
-      if (o.hw > o.hh) up = (p.y > o.y ? top - eye.y : Math.max(bottom, 0.8) - eye.y) * close;
+      if (o.hw > o.hh) {
+        up = (p.y > o.y ? top - eye.y : Math.max(bottom, 0.8) - eye.y) * close;
+        // That puts the ship before the aim point, so look past its side.
+        across = (eye.x > p.x ? 1 : -1) * Math.min(3, Math.abs(up));
+      }
       else across = (p.x > o.x ? inset : -inset) * close;
     }
     from.x += across;
     from.y += up;
+  }
+
+  /** Turns the camera just enough to keep the whole craft in the picture. */
+  function frame(p) {
+    offset.set(p.x, p.y, p.z);
+    camera.updateMatrixWorld();
+    camera.worldToLocal(offset);
+    const depth = -offset.z;
+    if (depth < 1) return;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const wide = Math.max(0.6, depth * tan * camera.aspect - HALF_SPAN);
+    const low = depth * tan - HALF_SPAN * 0.72;
+    camera.rotateY(Math.atan(clamp(offset.x, -wide, wide) / depth) - Math.atan(offset.x / depth));
+    camera.rotateX(Math.atan(offset.y / depth) - Math.atan(Math.max(offset.y, -low) / depth));
   }
 
   function chase(state, dt, calm) {
@@ -166,6 +186,7 @@ export function createCameraRig(camera) {
         from.z + (calm ? 0 : recoil),
       );
       camera.lookAt(look);
+      if (status === 'playing') frame(state.player);
       camera.rotateZ(lean * (calm ? 0.4 : 1) + wobble(t, 3) * shake * 0.055);
       camera.rotateX(wobble(t, 4) * shake * 0.022);
       camera.rotateY(wobble(t, 5) * shake * 0.022);

@@ -1,4 +1,5 @@
 /** Shots, explosions and other short-lived effects. */
+import { clamp } from '../core/math.js';
 import { createBlastShell } from './effects/blast-shell.js';
 import { BEAM } from './effects/beams.js';
 import { createDebris } from './effects/debris.js';
@@ -22,8 +23,8 @@ export function createEffects(scene) {
     for (const s of state.shots) {
       const charge = s.kind === 'charge';
       const v = Math.hypot(s.vx, s.vy, s.vz) || 1;
-      // Bolts trail behind their position, so they seem to leave the muzzle.
-      const length = charge ? 3.6 : twin ? 4.2 : 5;
+      // Bolts trail behind their position, but never reach back past the muzzle.
+      const length = charge ? 3.6 : clamp(state.player.z - 3.5 - s.z, 1.5, 14);
       const k = length / v;
       if (charge) {
         beams.add(BEAM.CHARGE, s.x, s.y, s.z, 1.5, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, 0.35, COLOR.charge, 1.1);
