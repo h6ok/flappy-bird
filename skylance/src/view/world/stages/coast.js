@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { damp } from '../../../core/math.js';
 import { createLife } from '../life.js';
+import { createSheetLightning } from '../lightning.js';
 import { createOcean } from '../ocean.js';
 import { createReflections } from '../reflections.js';
 import { createScenery } from '../scenery.js';
-import { createSolidMaterial, hash } from '../shaping.js';
+import { createSolidMaterial } from '../shaping.js';
 import { createDome, createSky } from '../sky.js';
 
 /** @type {import('../atmosphere.js').Palette} clear morning, stormy dusk */
@@ -41,15 +42,6 @@ const DAYBREAK = { from: 2.8, to: 5.2, mood: 0.12 };
 /** How many of the scenery's building steps the title screen needs. */
 const TITLE_MODELS = 15;
 
-/** Soft double flash, once in a while and never faster than the eye finds comfortable. */
-function lightning(time) {
-  const beat = Math.floor(time / 2.3);
-  if (hash(beat, 5) < 0.45) return 0;
-  const t = time - beat * 2.3 - hash(beat, 6);
-  if (t < 0) return 0;
-  return Math.max(Math.exp(-t * 5), t > 0.42 ? 0.6 * Math.exp(-(t - 0.42) * 4) : 0) * Math.min(1, t * 14);
-}
-
 /** @type {import('./index.js').CreateStage} */
 export function createStage({ renderer, atmosphere, tile }) {
   const { uniforms } = atmosphere;
@@ -63,6 +55,7 @@ export function createStage({ renderer, atmosphere, tile }) {
   ocean.sample.visible = false;
   root.add(...sky.objects, ocean.object, ocean.sample, scenery.object, ...life.objects);
 
+  const lightning = createSheetLightning();
   let mood = 0;
   let wonFor = 0; // seconds since the boss was beaten
   let stormAtWin = 1;
@@ -102,13 +95,14 @@ export function createStage({ renderer, atmosphere, tile }) {
       underway = state.status === 'playing' ? underway + elapsed : title ? 0 : underway;
       weather(state, elapsed);
       atmosphere.setMood(mood);
-      const strike = calm ? 0 : lightning(time) * THREE.MathUtils.smoothstep(mood, 0.2, 0.6);
+      const strike = lightning.update(time, elapsed, calm ? 0 : THREE.MathUtils.smoothstep(mood, 0.2, 0.6));
       atmosphere.flash(strike * 0.55);
       ocean.update(state);
       if (scenery.update(-z, { time, underway, strike, lookBack: title })) life.followSmoke(scenery.smoke);
       life.update(-z, time, mood < 0.2);
       return mood;
     },
+    onEvent: lightning.onEvent,
     setNarrow: scenery.setNarrow,
     setDetail: ocean.setDetail,
     dispose() {

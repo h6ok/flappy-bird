@@ -196,7 +196,7 @@ export class Sculpture {
 
   /**
    * Turn the field into a mesh (surface nets).
-   * @param {{ paint: (p: { x: number, y: number, z: number, n: number[], zone: number, shade: number, thin: number }) => { color: number[], glow?: number, sway?: number },
+   * @param {{ paint: (p: { x: number, y: number, z: number, n: number[], zone: number, shade: number, thin: number }) => { color: number[], glow?: number, sway?: number, amber?: number },
    *   reach?: number, floor?: number }} options `reach` is how far contact shade looks, `floor` cuts off what lies below
    */
   mesh({ paint, reach = this.cell * 14, floor = -Infinity }) {
@@ -251,7 +251,7 @@ export class Sculpture {
       }
     }
 
-    const mesh = { position: positions, normal: [], thin: [], color: [], shade: [], glow: [], sway: [], index };
+    const mesh = { position: positions, normal: [], thin: [], color: [], shade: [], glow: [], sway: [], amber: [], index };
     const e = cell * 0.9;
     const count = positions.length / 3;
     for (let i = 0; i < count; i += 1) {
@@ -265,13 +265,14 @@ export class Sculpture {
       for (let c = 0; c < 3; c += 1) n[c] /= long;
       const { shade, thin } = this.look(x, y, z, n, reach);
       const zone = this.sample(this.zone, x, y, z);
-      const { color, glow = 0, sway = 0 } = paint({ x, y, z, n, zone, shade, thin });
+      const { color, glow = 0, sway = 0, amber = 0 } = paint({ x, y, z, n, zone, shade, thin });
       mesh.normal.push(...n);
       mesh.thin.push(thin);
       mesh.color.push(...color);
       mesh.shade.push(shade);
       mesh.glow.push(glow);
       mesh.sway.push(sway);
+      mesh.amber.push(amber);
     }
     for (const sheet of this.sheets) this.addSheet(mesh, sheet, reach);
     return mesh;
@@ -322,6 +323,7 @@ export class Sculpture {
         mesh.shade.push(mix(this.look(...at, normal, reach).shade, 1, 0.3));
         mesh.glow.push(glow(i / n));
         mesh.sway.push(sway(i / n));
+        mesh.amber.push(0);
       }
       if (i) {
         const o = from + i * 2;
@@ -333,7 +335,7 @@ export class Sculpture {
 
 /** Put meshes together. */
 export function join(...meshes) {
-  const all = { position: [], normal: [], thin: [], color: [], shade: [], glow: [], sway: [], index: [] };
+  const all = { position: [], normal: [], thin: [], color: [], shade: [], glow: [], sway: [], amber: [], index: [] };
   for (const mesh of meshes) {
     const from = all.position.length / 3;
     for (const key of Object.keys(all)) {

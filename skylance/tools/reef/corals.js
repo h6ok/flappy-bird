@@ -1,5 +1,6 @@
 /** Corals, sponges and kelp of the Sunken Reef. Metres; the water stands at y = 0. */
-import { Sculpture, blend, cells, dice, fbm, mix, noise, smooth, tone } from '../sculpt.js';
+import { Twigs, fork, net, overgrow, scatter } from '../growth.js';
+import { Sculpture, blend, cells, dice, fbm, join, mix, noise, smooth, tone } from '../sculpt.js';
 
 const TAU = Math.PI * 2;
 const LIME = tone(0xb9a88f);
@@ -40,6 +41,9 @@ export function living(hue, { crust = 0.5, glow = 0, bands = 0, second = null } 
     return { color: c, glow: glow * smooth(0.62, 1, zone) };
   };
 }
+
+/** Sides of a branch: enough close by, few for the light version. */
+const sidesFor = (cell) => (cell < 1.6 ? 6 : 3);
 
 const wander = (seed, size = 1) => (p, t) => p.map((v, i) => v + (noise(t * 3 + seed, i * 9, seed * 0.7) - 0.5) * size);
 
@@ -103,14 +107,16 @@ function archway({ half, crown, thick, seed, cell, hue, second, depth = 0.5, glo
     const r = roll(0.45, 1);
     s.limb([x, y - thick * 0.7, z], [x + roll(-0.6, 0.6), y - thick * 1.2 - long, z], r * 1.2, r * 0.5, { k: 1.2, za: 0.45, zb: 0.98 });
   }
+  const twigs = new Twigs(sidesFor(cell));
   for (let i = 0; i < crests; i += 1) {
     const [x, y] = over(roll(0.14, 0.86));
-    fork(s, [x, y + thick * 0.8, roll(-1, 1) * thick * 0.6], [x / half * 0.6, 0.8, roll(-0.4, 0.4)], thick * 0.5, 0.75, 2, roll, { spread: 0.7, lift: 0.35 });
+    fork(twigs, [x, y + thick * 0.55, roll(-1, 1) * thick * 0.6], [x / half * 0.6, 0.8, roll(-0.4, 0.4)], thick * 0.5, 0.75, 2, roll, { spread: 0.7, lift: 0.35 });
   }
   s.swell(rugged(thick * 0.75, 0.22, seed));
   s.swell(rugged(thick * 0.22, 0.62, seed + 4));
   if (cell < 1) s.swell(pitted(0.34, 0.75));
-  return s.mesh({ paint: living(hue, { second, glow, bands: 0.9 }), floor: -7 });
+  const paint = living(hue, { second, glow, bands: 0.9 });
+  return join(s.mesh({ paint, floor: -7 }), twigs.mesh(living(second, { glow, crust: 0 })));
 }
 
 /** Stacked tables on a leaning stem. */
@@ -163,35 +169,20 @@ function organ({ count, height, radius, spread, seed, cell, hue, second }) {
   return s.mesh({ paint: living(hue, { second, glow: 1, bands: 1.4, crust: 0.25 }), floor: -7 });
 }
 
-/** Branches that fork again and again. */
-function fork(s, from, dir, long, r, depth, roll, { spread, lift, flat = 1, shrink = 0.76, total = depth, k = 0.4 }) {
-  const to = from.map((v, i) => v + dir[i] * long);
-  const zone = (d) => 1 - d / (total + 1);
-  s.limb(from, to, r, r * 0.8, { k, za: zone(depth + 1), zb: zone(depth) });
-  if (!depth) return;
-  const n = roll() < 0.35 ? 3 : 2;
-  const turn = roll(0, TAU);
-  for (let i = 0; i < n; i += 1) {
-    const a = turn + (i / n) * TAU;
-    const next = [dir[0] + Math.cos(a) * spread, dir[1] + lift, dir[2] + Math.sin(a) * spread * flat];
-    const l = Math.hypot(...next);
-    fork(s, to, next.map((v) => v / l), long * shrink * roll(0.8, 1.15), r * 0.79, depth - 1, roll, { spread, lift, flat, shrink, total, k });
-  }
-}
-
 function thicket({ height, seed, cell, hue, stems = 6, forks = 4, r = 0.95, spread = 0.75, base = 5 }) {
   const wide = height * 0.95;
   const s = new Sculpture({ min: [-wide, -8, -wide], max: [wide, height * 1.35, wide], cell });
   const roll = dice(seed);
   if (base) foot(s, base, 1.5, seed);
+  const twigs = new Twigs(sidesFor(cell));
   for (let i = 0; i < stems; i += 1) {
     const a = (i / stems) * TAU + roll(0, 0.7);
     const lean = roll(0.25, 0.75);
     const l = Math.hypot(lean, 1);
-    fork(s, [Math.cos(a) * base * 0.4, 0, Math.sin(a) * base * 0.4], [(Math.cos(a) * lean) / l, 1 / l, (Math.sin(a) * lean) / l], height * 0.3 * roll(0.85, 1.2), r, forks, roll, { spread, lift: 0.28 });
+    fork(twigs, [Math.cos(a) * base * 0.4, 0, Math.sin(a) * base * 0.4], [(Math.cos(a) * lean) / l, 1 / l, (Math.sin(a) * lean) / l], height * 0.3 * roll(0.85, 1.2), r, forks, roll, { spread, lift: 0.28 });
   }
-  if (cell < 0.6) s.swell(pitted(0.16, 1.6));
-  return s.mesh({ paint: living(hue, { glow: 0.9, crust: 0.35 }), floor: -7 });
+  const paint = living(hue, { glow: 0.9, crust: 0.35 });
+  return join(s.mesh({ paint, floor: -7 }), twigs.mesh(paint));
 }
 
 /** A sea fan: a net of branches in one plane. */
@@ -199,14 +190,14 @@ function fan({ height, seed, cell, hue, thick = 0.42, base = 2.6 }) {
   const s = new Sculpture({ min: [-height * 0.85, base ? -8 : -1, -3], max: [height * 0.85, height * 1.16, 3], cell });
   const roll = dice(seed);
   if (base) foot(s, base, 1.2, seed, { k: 1 });
-  const twig = (from, angle, long, r, depth) => {
-    const to = [from[0] + Math.sin(angle) * long, from[1] + Math.cos(angle) * long, Math.sin(from[0] * 0.35 + from[1] * 0.2) * height * 0.045];
-    s.limb(from, to, r, r * 0.82, { k: 0.25, za: 1 - (depth + 1) / 8, zb: 1 - depth / 8 });
-    if (!depth || Math.hypot(...to) > height * 1.08) return;
-    for (const side of [-1, 1]) if (depth > 3 || roll() < 0.86) twig(to, angle + side * roll(0.2, 0.5), long * roll(0.78, 0.98), r * 0.8, depth - 1);
-  };
-  for (const a of [-0.62, -0.1, 0.5]) twig([0, -0.6, 0], a, height * 0.2, thick * 1.7, 7);
-  return s.mesh({ paint: living(hue, { glow: 0.8, crust: 0.1 }), floor: -7 });
+  const fine = cell < (base ? 0.7 : 0.3);
+  const twigs = new Twigs(fine ? 4 : 3);
+  net(twigs, [0, -0.6, 0], [0, 1, 0], [1, 0, 0], height, thick * 1.7, base ? (fine ? 7 : 5) : (fine ? 5 : 3), roll);
+  // The net is not quite flat.
+  for (const { at } of twigs.points) at[2] += Math.sin(at[0] * 0.35 + at[1] * 0.2) * height * 0.045;
+  const paint = living(hue, { glow: 0.8, crust: 0.1 });
+  const web = twigs.mesh(paint);
+  return base ? join(s.mesh({ paint, floor: -7 }), web) : web;
 }
 
 /** Winding ridges, as on a brain coral. */
@@ -224,21 +215,22 @@ function brain({ radius, height, seed, cell, hue, second, crownFans = 0, scale =
   }
   const ridge = winding(scale, seed);
   s.swell((x, y, z, zone) => (zone > 0.3 ? ridge(x, y, z) * deep : 0) + rugged(1.6, 0.1, seed)(x, y, z));
+  const twigs = new Twigs(sidesFor(cell));
   for (let i = 0; i < crownFans; i += 1) {
     const a = roll(0, TAU);
     const p = [Math.cos(a) * radius * 0.45, height * 0.86, Math.sin(a) * radius * 0.45];
-    fork(s, p, [0, 1, 0], 2.3, 0.42, 3, roll, { spread: 0.7, lift: 0.4, k: 0.3 });
+    fork(twigs, p, [0, 1, 0], 2.3, 0.42, 3, roll, { spread: 0.7, lift: 0.4, k: 0.3 });
   }
   const skin = living(hue, { second, crust: 0.35 });
   const [low] = HUES[hue];
-  return s.mesh({
+  return join(twigs.mesh(living(second ?? hue, { crust: 0, glow: 0.8 })), s.mesh({
     floor: -7,
     paint: (p) => {
       const { color } = skin(p);
       const valley = p.zone > 0.3 ? 1 - smooth(0.1, 0.6, ridge(p.x, p.y, p.z)) : 0;
       return { color: blend(color, low.map((v) => v * 0.6), valley * 0.85), glow: valley * 0.6 * smooth(-1, 2, p.y) };
     },
-  });
+  }));
 }
 
 /** A long bank of old reef, for the lanes behind. */
@@ -253,13 +245,14 @@ function bank({ long, height, seed, cell, hue, second }) {
     if (roll() < 0.85) shelf(s, x + roll(-3, 3), h * roll(0.4, 0.95), roll(-8, 8), roll(3, 6), { thick: 0.7, k: 1.4 });
     if (roll() < 0.6) s.carve([x, h * 0.35, -20], [x + roll(-5, 5), h * 0.45, 20], roll(1, 2.4), roll(1, 2.4), 1.6);
   }
+  const twigs = new Twigs(sidesFor(cell));
   for (let i = 0; i < 6; i += 1) {
     const x = roll(-0.4, 0.4) * long;
-    fork(s, [x, height * 0.55, roll(-3, 3)], [0, 1, 0], height * 0.17, 0.7, 3, roll, { spread: 0.7, lift: 0.4 });
+    fork(twigs, [x, height * 0.55, roll(-3, 3)], [0, 1, 0], height * 0.17, 0.7, 3, roll, { spread: 0.7, lift: 0.4 });
   }
   s.swell(rugged(3, 0.15, seed));
   if (cell < 1) s.swell(pitted(0.5, 0.55));
-  return s.mesh({ paint: living(hue, { second, glow: 0.5, crust: 0.7 }), floor: -7 });
+  return join(s.mesh({ paint: living(hue, { second, glow: 0.5, crust: 0.7 }), floor: -7 }), twigs.mesh(living(second, { glow: 0.5, crust: 0 })));
 }
 
 /** Stems of kelp wound around each other, held up by their own floats. */
@@ -371,13 +364,13 @@ const small = {
     return s.mesh({ floor: -1, paint: (p) => ({ color: blend(HUES.moss[1], HUES.moss[0], 1 - smooth(0.1, 0.6, ridge(p.x, p.y, p.z))), glow: 0.35 * (1 - smooth(0.1, 0.5, ridge(p.x, p.y, p.z))) }) });
   },
   bush: (cell) => {
-    const s = new Sculpture({ min: [-3.4, -1.5, -3.4], max: [3.4, 4, 3.4], cell });
+    const s = new Twigs(cell < 0.5 ? 5 : 3);
     const roll = dice(12);
     for (let i = 0; i < 6; i += 1) {
       const a = i * 1.05;
-      fork(s, [0, -0.6, 0], [Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6], 1.1, 0.26, 3, roll, { spread: 0.7, lift: 0.3, k: 0.12 });
+      fork(s, [0, -0.6, 0], [Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6], 1.1, 0.26, cell < 0.5 ? 3 : 2, roll, { spread: 0.7, lift: 0.3, k: 0.12 });
     }
-    return s.mesh({ floor: -1, paint: living('azure', { glow: 0.9, crust: 0 }) });
+    return s.mesh(living('azure', { glow: 0.9, crust: 0 }));
   },
   table: (cell) => {
     const s = new Sculpture({ min: [-3.8, -1.5, -3.8], max: [3.8, 3, 3.8], cell });
@@ -409,7 +402,7 @@ export const CORALS = {
   archWide: [(cell) => archway({ half: 23, crown: 27, thick: 4.4, seed: 3, cell, hue: 'shell', second: 'lilac', fringe: 7, crests: 6 }), 0.75, 2.6],
   archTall: [(cell) => archway({ half: 14, crown: 34, thick: 4, seed: 8, cell, hue: 'lilac', second: 'shell', depth: 0.8, crests: 5 }), 0.75, 2.6],
   // Spans the whole channel, far above any flight.
-  nave: [(cell) => archway({ half: 43, crown: 55, thick: 5.6, seed: 14, cell, hue: 'lilac', second: 'azure', depth: 0.95, glow: 1, fringe: 26, crests: 16 }), 1, 2.4],
+  nave: [(cell) => archway({ half: 43, crown: 55, thick: 5.6, seed: 14, cell, hue: 'lilac', second: 'azure', depth: 0.95, glow: 1, fringe: 22, crests: 12 }), 1.3, 2.2],
   tables: [(cell) => tables({ height: 25, radius: 8.6, seed: 4, cell, hue: 'azure', second: 'shell' }), 0.56, 2.8],
   tablesTall: [(cell) => tables({ height: 36, radius: 10, seed: 21, cell, hue: 'violet', second: 'teal' }), 0.62, 2.7],
   organ: [(cell) => organ({ count: 9, height: 23, radius: 2.5, spread: 6, seed: 6, cell, hue: 'teal', second: 'violet' }), 0.55, 2.6],
@@ -418,10 +411,38 @@ export const CORALS = {
   fan: [(cell) => fan({ height: 17, seed: 5, cell, hue: 'violet' }), 0.4, 2.6],
   brain: [(cell) => brain({ radius: 12, height: 13, seed: 7, cell, hue: 'moss', second: 'teal', crownFans: 5 }), 0.62, 2.8],
   brainSmall: [(cell) => brain({ radius: 7, height: 8, seed: 19, cell, hue: 'azure', scale: 0.11, deep: 0.55 }), 0.48, 2.8],
-  bankA: [(cell) => bank({ long: 74, height: 24, seed: 5, cell, hue: 'bone', second: 'rose' }), 1, 2.4],
-  bankB: [(cell) => bank({ long: 86, height: 33, seed: 9, cell, hue: 'indigo', second: 'rose' }), 1.1, 2.4],
+  bankA: [(cell) => bank({ long: 74, height: 24, seed: 5, cell, hue: 'bone', second: 'rose' }), 1, 3],
+  bankB: [(cell) => bank({ long: 86, height: 33, seed: 9, cell, hue: 'indigo', second: 'rose' }), 1.1, 3],
   kelp: [(cell) => kelp({ height: 44, stems: 5, seed: 1, cell, blades: 84 }), 0.34, 2.4],
   kelpHigh: [(cell) => kelp({ height: 62, stems: 7, seed: 5, cell, blades: 120, spread: 3.4 }), 0.38, 2.4],
   mother: [(cell) => mother({ cell }), 1, 2.3],
   ...Object.fromEntries(Object.entries(small).map(([name, build]) => [`${name}Low`, [build, name === 'fan' ? 0.17 : 0.28, 2]])),
 };
+
+/** What grows on the large ones: how much, how large in metres, in which hues. */
+const COVER = {
+  archWide: { count: 63, size: [1, 3], hues: ['lilac', 'teal', 'bone', 'azure'] },
+  archTall: { count: 56, size: [1, 2.8], hues: ['shell', 'azure', 'teal'] },
+  nave: { count: 56, size: [1.4, 4.2], hues: ['azure', 'shell', 'lilac'] },
+  tables: { count: 24, size: [0.8, 1.9], hues: ['shell', 'lilac', 'moss'] },
+  tablesTall: { count: 31, size: [0.9, 2.2], hues: ['teal', 'azure', 'bone'] },
+  organ: { count: 15, size: [0.8, 1.8], high: 9, hues: ['shell', 'violet', 'moss'] },
+  organTall: { count: 21, size: [0.9, 2.2], high: 14, hues: ['azure', 'shell', 'teal'] },
+  brain: { count: 14, size: [0.8, 2], hues: ['azure', 'shell', 'lilac'] },
+  bankA: { count: 49, size: [1.4, 4], hues: ['lilac', 'azure', 'moss'] },
+  bankB: { count: 49, size: [1.6, 4.4], hues: ['teal', 'lilac', 'bone'] },
+  mother: { count: 63, size: [1.4, 4], hues: ['azure', 'lilac', 'teal'] },
+  bow: { count: 32, size: [0.9, 2.4], hues: ['teal', 'lilac', 'shell'] },
+  stern: { count: 32, size: [0.9, 2.4], hues: ['azure', 'shell', 'teal'] },
+  galleon: { count: 24, size: [0.6, 1.6], hues: ['teal', 'shell', 'lilac'] },
+};
+
+/** Cover a model, and its light version at the same places. */
+export function cover(name, near, far) {
+  const wanted = COVER[name];
+  if (!wanted) return { near, far };
+  const { hues, count, size, high } = wanted;
+  const spots = scatter(near, { count, size, high, seed: name.length * 31 + count, gap: size[1] * 0.75 });
+  const paints = hues.map((hue) => living(hue, { crust: 0, glow: 0.85 }));
+  return { near: overgrow(near, spots, paints, true), far: overgrow(far, spots, paints, false) };
+}

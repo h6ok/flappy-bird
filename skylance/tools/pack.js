@@ -3,6 +3,7 @@
  * the numbers. `src/view/world/pack.js` reads it. 18 bytes per vertex.
  */
 import { writeFileSync } from 'node:fs';
+import { fbm } from './sculpt.js';
 
 /** Order vertices as the triangles use them, which is what graphics chips like. */
 function tidy(mesh) {
@@ -15,8 +16,9 @@ function tidy(mesh) {
   return { used, index };
 }
 
-/** @param {string} path @param {Record<string, { mesh: object, [key: string]: unknown }>} models anything besides `mesh` is kept as it is */
-export function writePack(path, models) {
+/** @param {string} path @param {Record<string, { mesh: object, [key: string]: unknown }>} models anything besides `mesh` is kept as it is
+ * @param {Record<string, Uint8Array>} [raw] other data */
+export function writePack(path, models, raw = {}) {
   const chunks = [];
   let size = 0;
   const add = (array) => {
@@ -54,6 +56,10 @@ export function writePack(path, models) {
       tint[o * 4 + 3] = byte(mesh.shade[i]);
       life[o * 4] = byte(mesh.glow[i]);
       life[o * 4 + 1] = byte(mesh.sway[i]);
+      life[o * 4 + 2] = byte(mesh.amber[i]);
+      // Where one species ends and another begins.
+      const [x, y, z] = [mesh.position[i * 3], mesh.position[i * 3 + 1], mesh.position[i * 3 + 2]];
+      life[o * 4 + 3] = byte((fbm(x * 0.085 + 7, y * 0.085, z * 0.085) - 0.5) * 2.2 + 0.5);
     });
     head[name] = {
       ...rest, count, min: min.map((v) => +v.toFixed(3)), span: span.map((v) => +v.toFixed(3)),
@@ -61,6 +67,7 @@ export function writePack(path, models) {
       index: add(count < 65536 ? Uint16Array.from(index) : Uint32Array.from(index)), indices: index.length, wide: count >= 65536,
     };
   }
+  for (const [name, bytes] of Object.entries(raw)) head[name] = { raw: add(bytes), length: bytes.length };
   let text = JSON.stringify(head);
   text += ' '.repeat((4 - ((Buffer.byteLength(text) + 1) % 4)) % 4);
   writeFileSync(path, Buffer.concat([Buffer.from(`${text}\n`), ...chunks]));

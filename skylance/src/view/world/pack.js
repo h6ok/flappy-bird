@@ -13,6 +13,8 @@ export function openPack(buffer) {
   return {
     names: Object.keys(head),
     info: (name) => head[name],
+    /** Data that is no model. @returns {Uint8Array} a copy */
+    raw: (name) => new Uint8Array(buffer.slice(start + head[name].raw, start + head[name].raw + head[name].length)),
     build(name) {
       const { count, min, span, place, shape, tint, life, index, indices, wide } = head[name];
       const packed = new Uint16Array(buffer, start + place, count * 3);

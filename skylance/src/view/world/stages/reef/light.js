@@ -66,17 +66,29 @@ export const REEF_HEAD = /* glsl */ `
   }`;
 export const REEF_TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
-/** For everything that was baked by tools/reef. One material, one program. */
-export function createReefMaterial(uniforms) {
+/**
+ * For everything that was baked by tools/reef.
+ * @param {object} uniforms of the reef
+ * @param {{ cups: THREE.Texture, ridges: THREE.Texture }} skin
+ * @param {{ fade?: [number, number], lite?: boolean }} [options] `fade` is for obstacles: metres over which they appear;
+ *   `lite` leaves the finest detail out
+ */
+export function createReefMaterial(uniforms, skin, { fade, lite } = {}) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms,
+    transparent: Boolean(fade),
+    defines: { ...(fade && { SOLID: '' }), ...(lite && { REEF_LITE: '' }) },
+    uniforms: { ...uniforms, cups: { value: skin.cups }, ridges: { value: skin.ridges } },
     vertexShader: /* glsl */ `
       ${REEF_HEAD}
       attribute vec4 shape, tint, life;
       varying vec3 vWorld, vPlace;
       varying vec4 vShape, vTint;
-      varying float vGlow;
+      varying float vGlow, vField;
+      #ifdef SOLID
+        varying float vAmber;
+        varying vec3 vFogView;
+      #endif
       void main() {
         mat4 place = modelMatrix;
         #ifdef USE_INSTANCING
@@ -102,13 +114,49 @@ export function createReefMaterial(uniforms) {
         vShape = vec4(normalize(mat3(place) * shape.xyz), shape.w);
         vTint = vec4(tint.rgb * tint.rgb, tint.a);
         vGlow = life.x;
+        vField = life.w;
+        #ifdef SOLID
+          vAmber = life.z;
+          vFogView = (viewMatrix * world).xyz;
+        #endif
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
+      #include <common>
       ${REEF_HEAD}
+      uniform sampler2D cups, ridges;
+      #ifdef SOLID
+        varying float vAmber;
+        varying vec3 vFogView;
+      #endif
+      // Textures are laid on from the side a surface faces most, close by from the two it faces most.
+      // Their gradients are worked out once, so that reads may be skipped.
+      vec3 acrossX, acrossY;
+      int major, minor;
+      float share; // of the second side
+      vec2 flatten(vec3 v, int axis) { return axis == 0 ? v.zy : axis == 1 ? v.xz : v.xy; }
+      vec3 raise(vec2 g, int axis) { return axis == 0 ? vec3(0.0, g.y, g.x) : axis == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0); }
+      void unfold(vec3 p, vec3 n, bool two) {
+        acrossX = dFdx(p);
+        acrossY = dFdy(p);
+        vec3 w = abs(n);
+        major = w.x > w.y ? (w.x > w.z ? 0 : 2) : (w.y > w.z ? 1 : 2);
+        int least = w.x < w.y ? (w.x < w.z ? 0 : 2) : (w.y < w.z ? 1 : 2);
+        minor = major == least ? major : 3 - major - least;
+        vec2 most = clamp((vec2(w[major], w[minor]) - 0.5773) / 0.4227, 0.0, 1.0);
+        share = two && minor != major ? most.y / max(most.x + most.y, 0.001) : 0.0;
+      }
+      vec4 lay(sampler2D map, vec3 p, float scale, out vec3 slope) {
+        vec4 a = textureGrad(map, flatten(p, major) * scale, flatten(acrossX, major) * scale, flatten(acrossY, major) * scale);
+        slope = raise(a.rg - 0.5, major);
+        if (share < 0.02) return a;
+        vec4 b = textureGrad(map, flatten(p, minor) * scale, flatten(acrossX, minor) * scale, flatten(acrossY, minor) * scale);
+        slope = mix(slope, raise(b.rg - 0.5, minor), share);
+        return mix(a, b, share);
+      }
       varying vec3 vWorld, vPlace;
       varying vec4 vShape, vTint;
-      varying float vGlow;
+      varying float vGlow, vField;
       void main() {
         vec3 toEye = cameraPosition - vWorld;
         float dist = length(toEye);
@@ -118,17 +166,40 @@ export function createReefMaterial(uniforms) {
         vec3 albedo = vTint.rgb;
         float shade = vTint.a;
 
-        // Polyps and pores: the finest detail comes from the noise texture, close by only.
-        float close = 1.0 - smoothstep(30.0, 150.0, dist);
-        vec3 w = abs(n);
-        w = pow(w, vec3(3.0));
-        w /= w.x + w.y + w.z;
-        vec4 skin = texture2D(tile, vPlace.zy * 0.13) * w.x + texture2D(tile, vPlace.xz * 0.13) * w.y + texture2D(tile, vPlace.xy * 0.13) * w.z;
-        #ifndef REEF_LITE
-          vec4 fine = texture2D(tile, vPlace.zy * 0.47) * w.x + texture2D(tile, vPlace.xz * 0.47) * w.y + texture2D(tile, vPlace.xy * 0.47) * w.z;
-          n = normalize(n + (vec3(skin.r, skin.g, skin.r) - 0.5) * 0.7 * close + (vec3(fine.g, fine.r, fine.g) - 0.5) * 0.9 * close);
-          albedo *= 1.0 - fine.b * 0.45 * close;
+        // Species grow in patches with a raised edge: some built of cups, some of winding ridges.
+        float close = 1.0 - smoothstep(45.0, 160.0, dist);
+        #ifdef REEF_LITE
+          unfold(vPlace, n, false);
+        #else
+          unfold(vPlace, n, dist < 75.0);
         #endif
+        vec3 slope, other;
+        vec4 skin = lay(tile, vPlace, 0.13, other);
+        float field = vField + (skin.a - 0.5) * 0.5;
+        float kind = step(0.5, field);
+        float seam = 1.0 - smoothstep(0.0, 0.045, abs(field - 0.5));
+        vec2 body = vec2(0.42, 0.3);
+        slope = vec3(0.0);
+        if (close > 0.0) body = (kind > 0.5 ? lay(ridges, vPlace, 0.072, slope) : lay(cups, vPlace, 0.085, slope)).ba;
+        float mark = body.y;
+        #ifndef REEF_LITE
+          // The same again much smaller, for what flies past close by.
+          float closer = 1.0 - smoothstep(18.0, 62.0, dist);
+          if (closer > 0.0) {
+            float pore = lay(cups, vPlace + 5.0, 0.31, other).b;
+            slope += other * 0.7 * closer;
+            body.x += (pore - 0.42) * 0.55 * closer;
+          }
+        #endif
+        slope -= n * dot(slope, n);
+        n = normalize(n - slope * 1.9 * close);
+        float relief = mix(0.42, body.x, close);
+        albedo *= mix(0.42 + relief * 1.35, 0.66 + relief * 0.72, kind);
+        // The two do not have the same colour, and the edge between them is pale and new.
+        float grey = dot(albedo, vec3(0.3, 0.5, 0.2));
+        albedo = mix(albedo, mix(albedo * vec3(0.72, 1.0, 1.12), vec3(grey) * vec3(1.18, 1.06, 0.86), kind), 0.55);
+        albedo += (grey * 0.9 + 0.05) * seam * close * 0.7;
+        shade *= mix(1.0, 0.55 + 0.75 * relief, close);
         albedo *= 0.72 + skin.a * 0.56;
         // Nothing lives near the serpent: the corals are bleached stone, dark with slime.
         albedo = mix(albedo, vec3(0.1, 0.12, 0.115) * (0.35 + dot(albedo, vec3(0.7, 0.9, 0.5))), uDread * 0.88);
@@ -141,15 +212,24 @@ export function createReefMaterial(uniforms) {
         light += rim * rimPower * max(dot(n, back), 0.0) * shade;
         float through = pow(max(dot(-view, back), 0.0), 3.0) * vShape.w;
         light += rim * rimPower * through * 1.4;
-        light += rim * rimPower * vShape.w * 0.22;
+        light += rim * rimPower * vShape.w * 0.12;
         vec3 c = albedo * light * 0.3183;
         float edge = pow(1.0 - max(dot(n, view), 0.0), 4.0);
         c += lowSky(horizon, reflect(-view, n)) * edge * 0.24 * shade;
+        // Wet slime: small glints on whatever stands out.
+        vec3 middle = normalize(view + mix(KEY_DIR, MOON_DIR, uNight));
+        c += key * keyPower * pow(max(dot(n, middle), 0.0), 42.0) * relief * shade * 0.16;
 
         // Living light.
         float drift = texture2D(tile, vWorld.xz * 0.011 + 0.4).a;
         vec3 hue = mix(vec3(0.05, 0.95, 0.72), vec3(0.32, 0.36, 1.0), smoothstep(0.38, 0.62, drift));
-        float burn = vGlow * (0.1 + 0.9 * uNight) * (1.0 - 0.6 * uDread);
+        // It burns in the cups, along the furrows and at the tips, not in the stone between.
+        float grain = mix(1.0, 0.28 + 1.5 * mark + 0.6 * seam, close);
+        float burn = min(vGlow * grain, 1.15) * (0.1 + 0.9 * uNight) * (1.0 - 0.6 * uDread);
+        #ifndef SOLID
+          // Even the plain skin has sparks in it at night.
+          burn = max(burn, mark * mark * close * uNight * (1.0 - 0.75 * uDread) * smoothstep(0.42, 0.68, drift) * 0.5);
+        #endif
         if (burn > 0.004) {
           c *= mix(vec3(1.0), hue * 0.45 + 0.1, min(burn * 0.9, 0.85));
           // Below the water it only shimmers, or it would outshine what flies above.
@@ -165,7 +245,20 @@ export function createReefMaterial(uniforms) {
           c *= 1.0 - wet * 0.45;
           c += shallow * (1.0 - smoothstep(0.0, 9.0, vWorld.y)) * max(0.35 - n.y * 0.5, 0.0) * 0.55 * (0.5 + skin.b);
         }
-        gl_FragColor = vec4(inHaze(c, horizon, -view, dist, fogNear, fogFar), 1.0);
+        c = inHaze(c, horizon, -view, dist, fogNear, fogFar);
+        #ifdef SOLID
+          // Amber shines through haze and water alike: here is something hard.
+          float beat = 0.86 + 0.14 * sin(uTime * 2.4 + vWorld.y * 0.35);
+          // It glows in the furrows; what stands out of them has cooled.
+          float off = smoothstep(35.0, 130.0, dist); // from afar it has to warn in time
+          float heat = smoothstep(0.3 - 0.22 * off, 0.8 - 0.42 * off, vAmber * 1.25 - (relief - 0.35) * 0.8 * (1.0 - off));
+          vec3 ember = mix(vec3(0.75, 0.12, 0.01), vec3(1.2, 0.42, 0.05), heat * heat * heat) * beat * (1.0 + 1.1 * off);
+          c = mix(c, ember, heat * (1.0 - 0.45 * smoothstep(90.0, 230.0, dist)) * (vWorld.y < 0.0 ? 0.45 : 1.0));
+          gl_FragColor = vec4(c, 1.0 - smoothstep(${(fade?.[0] ?? 0).toFixed(1)}, ${(fade?.[1] ?? 1).toFixed(1)}, dist));
+          #include <fog_fragment>
+        #else
+          gl_FragColor = vec4(c, 1.0);
+        #endif
         ${REEF_TAIL}
       }`,
   });
