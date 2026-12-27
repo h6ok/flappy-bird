@@ -171,7 +171,7 @@ test.describe('SKYLANCE interface', () => {
 
   for (const [name, viewport] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
     test(`every action is reachable by touch in ${name}`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+      const context = await browser.newContext({ viewport, hasTouch: true }); // isMobile is Chromium and WebKit only
       const page = await context.newPage();
       await open(page);
       await page.getByRole('button', { name: 'Launch' }).tap();
@@ -184,20 +184,25 @@ test.describe('SKYLANCE interface', () => {
       }
 
       // One thumb steers while the other boosts.
-      const cdp = await context.newCDPSession(page);
-      const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+      const touch = (type, id, clientX, clientY) => page.evaluate(([name, init]) => {
+        const target = document.elementFromPoint(init.clientX, init.clientY);
+        target.dispatchEvent(new PointerEvent(name, { ...init, pointerType: 'touch', bubbles: true, cancelable: true }));
+      }, [type, { pointerId: id, clientX, clientY }]);
       const boost = await page.getByRole('button', { name: 'Boost' }).boundingBox();
-      const thumb = [2, boost.x + boost.width / 2, boost.y + boost.height / 2];
+      const thumb = [boost.x + boost.width / 2, boost.y + boost.height / 2];
       const y = viewport.height - 100;
       const before = await advance(page, 0.02);
-      await touch('touchStart', [1, 60, y]);
-      await touch('touchMove', [1, 110, y]);
-      await touch('touchStart', [1, 110, y], thumb);
+      await touch('pointerdown', 101, 60, y);
+      await touch('pointermove', 101, 110, y);
+      await touch('pointerdown', 102, ...thumb);
       const during = await advance(page, 0.4);
       expect(during.x).toBeGreaterThan(before.x + 1);
       expect(during.boosting).toBe(true);
-      await touch('touchEnd'); // CDP lifts all fingers at once
-      expect((await advance(page, 0.1)).boosting).toBe(false);
+      await touch('pointerup', 102, ...thumb);
+      const after = await advance(page, 0.1);
+      expect(after.boosting).toBe(false);
+      expect(after.x).toBeGreaterThan(during.x); // the other thumb still steers
+      await touch('pointerup', 101, 110, y);
 
       await page.getByRole('button', { name: 'Barrel roll' }).tap();
       expect((await advance(page, 0.05)).rolling).toBe(true);
@@ -208,6 +213,16 @@ test.describe('SKYLANCE interface', () => {
       await context.close();
     });
   }
+
+  test('without WebGL a message says what to do', async ({ page }) => {
+    await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await open(page, '');
+    await expect(page.locator('#menu h1')).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('hardware or graphics acceleration');
+    await expect(page.getByRole('alert')).toContainText('Firefox');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath('unsupported.png') });
+  });
 
   test('a gamepad runs the menu and flies', async ({ page }) => {
     await page.addInitScript(() => {

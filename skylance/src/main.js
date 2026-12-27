@@ -6,6 +6,7 @@ import { createGame, drainEvents, startGame, step } from './sim/game.js';
 import { createHud } from './ui/hud.js';
 import { createMenu } from './ui/menu.js';
 import { settings } from './ui/settings.js';
+import { showUnsupported } from './ui/unsupported.js';
 import { createRenderer } from './view/renderer.js';
 
 /** Seconds the fly-off and the crash play before the result screen covers them. */
@@ -19,10 +20,21 @@ const RESULT_GUARD = 0.8;
 const debug = new URLSearchParams(location.search).has('debug');
 
 const root = document.querySelector('#game');
+
+function openView() {
+  try {
+    return createRenderer(document.querySelector('#view'));
+  } catch (error) {
+    showUnsupported(root, document.querySelector('#menu'));
+    // Nothing below can run without a view: stop here, with the cause in the console.
+    throw error;
+  }
+}
+const view = openView();
+
 const state = createGame();
 const audio = createAudio({ settings });
 const input = createInput(root, settings);
-const view = createRenderer(document.querySelector('#view'));
 const hud = createHud(document.querySelector('#hud'), {
   instant: debug,
   onPause: () => setPaused(true),
