@@ -53,7 +53,7 @@ describe('translations', () => {
 
   it('the crew has words for every moment with a creature, and none for a machine', () => {
     for (const event of [{ type: 'boss' }, { type: 'bossPhase', phase: 1 }, { type: 'bossPhase', phase: 2 }, { type: 'bossPhase', phase: 3 }, { type: 'clear' }]) {
-      expect(bossLines('undertow', event).length).toBeGreaterThan(0);
+      for (const creature of ['undertow', 'velvet']) expect(bossLines(creature, event).length).toBeGreaterThan(0);
       expect(bossLines('warden', event)).toEqual([]);
     }
   });
