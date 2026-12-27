@@ -1,36 +1,171 @@
-/** Synthesised sound effects. The context starts on the first user gesture. */
-export function createAudio() {
+/**
+ * Sound of the game: turns events into effects, follows the flight with the
+ * engine loops and picks the music. Fully synthesised. The context starts on
+ * the first user gesture, as browsers require.
+ */
+import { clamp, damp } from './core/math.js';
+import { PLAYER } from './config.js';
+import { createGraph } from './audio/graph.js';
+import { createMusic } from './audio/music.js';
+import { createSfx } from './audio/sfx.js';
+
+const LOOKAHEAD = 0.3; // seconds of music scheduled ahead of the clock
+/** Bus levels at full volume, balanced by measuring offline renders. */
+const MUSIC_GAIN = 0.42;
+const SFX_GAIN = 1.25;
+const UI_GAIN = 1.4;
+const LOW_SHIELD = 0.3;
+const MUSIC = { title: 'title', playing: 'stage', paused: 'stage', over: 'over', clear: 'clear' };
+
+/** Sliders feel even when loudness follows a curve. */
+const loudness = (volume) => volume ** 1.7;
+
+const at = (sound, level = 1, extra) => (event) => [sound, { level, x: event.x, z: event.z, ...extra?.(event) }];
+
+/** Events that map straight to one sound. */
+const EVENT_SOUNDS = {
+  start: at('start'),
+  laser: at('laser', 0.9, (e) => ({ power: e.level })),
+  charged: at('charged', 0.8),
+  lock: at('lock', 0.9),
+  chargeShot: at('chargeShot', 0.85),
+  chargeBlast: at('chargeBlast', 0.9),
+  bomb: at('bomb'),
+  spark: at('spark', 0.6),
+  enemyHit: at('enemyHit', 0.95),
+  enemyDown: at('explosion', 0.85, (e) => ({ size: e.radius })),
+  partDown: at('explosion', 1, () => ({ size: 5 })),
+  enemyFire: at('enemyFire', 0.7),
+  deflect: at('deflect', 0.8),
+  playerHit: at('playerHit', 1.1),
+  playerDown: at('playerDown', 1),
+  item: at('item', 0.95, (e) => ({ item: e.item })),
+  boost: at('boost', 0.8),
+  roll: at('roll', 0.85),
+  boss: at('siren', 0.55),
+  bossPhase: at('bossPhase', 0.9),
+  formation: at('formation', 0.9),
+  chain: at('chain', 0.8, (e) => ({ count: e.count })),
+};
+/** These push the music down for a moment. */
+const DUCKS = { bomb: 1.4, playerHit: 0.35, playerDown: 1.3, boss: 2, chargeBlast: 0.25, bossPhase: 0.8 };
+
+/** @param {{ settings: { music: number, sfx: number } }} options volumes from 0 to 1 */
+export function createAudio({ settings }) {
   let context;
-  const beep = (from, to, duration, type = 'square', gain = 0.05) => {
-    if (!context) return;
+  let graph;
+  let music;
+  let sfx;
+  let loops;
+  let paused = false;
+  let status = 'title';
+  let alarmIn = 0;
+  let action = 0;
+  let ship = { x: 0, z: 0 };
+  let volumes = '';
+
+  function applyVolumes() {
+    const next = `${settings.music}/${settings.sfx}`;
+    if (next === volumes) return;
+    volumes = next;
     const now = context.currentTime;
-    const oscillator = context.createOscillator();
-    const volume = context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(from, now);
-    oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
-    volume.gain.setValueAtTime(gain, now);
-    volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    oscillator.connect(volume).connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration);
-  };
-  const SOUNDS = {
-    laser: () => beep(1400, 300, 0.1),
-    enemyDown: () => beep(260, 40, 0.35, 'sawtooth', 0.08),
-    playerHit: () => beep(180, 50, 0.3, 'sawtooth', 0.12),
-    item: () => beep(600, 1500, 0.2, 'sine', 0.08),
-    charged: () => beep(500, 900, 0.12, 'triangle', 0.07),
-    lock: () => beep(1200, 1300, 0.08, 'square', 0.05),
-    bomb: () => beep(120, 25, 1, 'sawtooth', 0.15),
-  };
+    graph.music.gain.setTargetAtTime(loudness(settings.music) * MUSIC_GAIN, now, 0.04);
+    graph.sfx.gain.setTargetAtTime(loudness(settings.sfx) * SFX_GAIN, now, 0.04);
+    graph.ui.gain.setTargetAtTime(loudness(settings.sfx) * UI_GAIN, now, 0.04);
+  }
+
+  function pump() {
+    if (context.state === 'running') music.advance(context.currentTime + LOOKAHEAD);
+  }
+
+  function play(name, { x, z, ...options } = {}) {
+    const placed = Number.isFinite(x);
+    const distance = placed && Number.isFinite(z) ? Math.abs(z - ship.z) : 0;
+    sfx.play(name, {
+      ...options,
+      pan: placed ? (x - ship.x) / 24 : 0,
+      level: (options.level ?? 1) / (1 + distance / 130),
+    });
+  }
+
   return {
+    /** Call from a user gesture; safe to call again. */
     unlock() {
-      context ??= new AudioContext();
-      context.resume();
+      if (!context) {
+        const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+        if (!Context) return;
+        try {
+          context = new Context({ latencyHint: 'interactive' });
+        } catch {
+          return; // no audio device: play on in silence
+        }
+        graph = createGraph(context);
+        music = createMusic(graph);
+        sfx = createSfx(graph);
+        loops = sfx.createLoops();
+        applyVolumes();
+        music.play(MUSIC[status]);
+        // A timer rather than animation frames, so slow frames never stall it.
+        setInterval(pump, 60);
+      }
+      if (!document.hidden) context.resume();
     },
-    onEvent: (event) => SOUNDS[event.type]?.(event),
-    update(_state, _dt) {},
-    setPaused(_paused) {},
+    onEvent(event) {
+      if (!context) return;
+      const sound = EVENT_SOUNDS[event.type]?.(event);
+      if (sound) play(...sound);
+      if (event.type === 'boss') music.play('boss', { fade: 1.2, gap: 1.6 });
+      if (event.type === 'enemyDown' || event.type === 'enemyFire') action = Math.min(1, action + 0.12);
+      const hold = DUCKS[event.type];
+      if (hold) {
+        const { gain } = graph.duck;
+        const now = context.currentTime;
+        gain.cancelScheduledValues(now);
+        gain.setTargetAtTime(0.35, now, 0.02);
+        gain.setTargetAtTime(1, now + hold * 0.6, hold * 0.35);
+      }
+    },
+    /** @param {'move' | 'confirm' | 'back' | 'tick' | 'rank' | 'danger'} name */
+    ui(name) {
+      if (context) sfx.play(name, { bus: graph.ui });
+    },
+    /** Radio babble while a message types out. */
+    voice(speaker, seconds) {
+      if (context) sfx.play('voice', { bus: graph.ui, speaker, seconds, level: 1 });
+    },
+    update(state, dt) {
+      if (!context) return;
+      applyVolumes();
+      ship = state.player;
+      if (state.status !== status) {
+        status = state.status;
+        action = 0;
+        music.play(MUSIC[status], status === 'playing' ? { fade: 0.5, gap: 0.45 } : { fade: status === 'title' ? 0.8 : 1.2, gap: status === 'title' ? 0.4 : 0.9 });
+      } else if (status === 'playing' && state.bossId === null && music.current === 'boss') music.play('stage'); // restarted during the boss
+      const flying = status === 'playing' && !paused;
+      loops.update({ on: flying, speed: state.speed, boosting: state.player.boosting, charge: state.player.charge });
+      if (!flying) return;
+
+      action = damp(action, 0, 0.35, dt);
+      const boss = state.bossId !== null ? 0.5 : 0;
+      music.setIntensity(clamp(boss + action + state.enemies.length * 0.06 + (state.player.boosting ? 0.2 : 0), 0, 1));
+      alarmIn = Math.max(0, alarmIn - dt);
+      if (state.player.shield / PLAYER.maxShield <= LOW_SHIELD && alarmIn === 0) {
+        alarmIn = 1.1;
+        play('alarm', { level: 0.5 });
+      }
+    },
+    setPaused(value) {
+      paused = value;
+      if (!context) return;
+      const now = context.currentTime;
+      graph.muffle.gain.setTargetAtTime(value ? 0 : 1, now, 0.03);
+      graph.musicTone.frequency.setTargetAtTime(value ? 520 : 18000, now, 0.12);
+    },
+    setHidden(hidden) {
+      if (!context) return;
+      if (hidden) context.suspend();
+      else context.resume();
+    },
   };
 }
