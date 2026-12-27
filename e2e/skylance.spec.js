@@ -208,7 +208,7 @@ test.describe('SKYLANCE interface', () => {
     });
   }
 
-  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null]]) {
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null]]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: Boolean(side), locale: 'en-US' });
       const page = await context.newPage();
@@ -254,7 +254,7 @@ test.describe('SKYLANCE interface', () => {
       await expect(page.locator('.hints.on')).toBeVisible();
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
 
-      // Low in the middle and out in the corners the craft and the aim come closest to the read-outs.
+      // Low in the middle, out in the corners and straight up the craft and the aim come closest to the read-outs.
       const flyTo = (x, y) => page.evaluate(([dx, dy]) => {
         const { state, project, advance: run } = window.skylance;
         state.stage = { ...state.stage, script: [] };
@@ -274,7 +274,7 @@ test.describe('SKYLANCE interface', () => {
         document.querySelector('#game').append(box);
       }, [x, y]);
       const covers = [];
-      for (const [x, y] of [[0, -1], [1, -1], [1, 1]]) {
+      for (const [x, y] of [[0, -1], [0, 1], [1, -1], [1, 1]]) {
         await flyTo(x, y);
         const { shown, found } = await covered('.radio', `${aim}, .craft-box, .hud-status, .hud-pause, .hud-centre`);
         expect(shown).toBe(1);
@@ -282,29 +282,32 @@ test.describe('SKYLANCE interface', () => {
       }
       expect(covers).toEqual([]);
 
-      // Shots may be in the air when the boss is announced: the aim, the craft and the meters stay free, also straight up where the aim is highest.
+      // Shots may be in the air when the boss is announced or a new craft takes over: the aim, the craft and the meters stay free, also straight up where the aim is highest.
+      // Browsers round differently, so the cards need two pixels to spare.
       const hidden = [];
       for (const [x, y] of [[0, 1], [0, -1]]) {
         await flyTo(x, y);
-        await page.evaluate(([dx, dy]) => {
-          const { state, advance: run } = window.skylance;
-          Object.assign(state, { score: 1234567, hits: 123 });
-          state.events.push({ type: 'boss' });
-          run(0.05, { x: dx, y: dy });
-        }, [x, y]);
-        const { shown, found } = await covered('.banner.warning', `${aim}, .craft-box, .hud-score, .hud-status, .hud-lives, .hud-pause, .hud-centre, .radio.on`, 2);
-        expect(shown).toBe(1);
-        hidden.push(...found.map((text) => `${x},${y}: ${text}`));
-        // The words stay inside their band and on the screen.
-        expect(await page.locator('.banner.warning').evaluate((band) => {
-          const { left, right, top, bottom } = band.getBoundingClientRect();
-          const range = document.createRange();
-          return [...band.querySelectorAll('h2, p')].filter((line) => {
-            range.selectNodeContents(line);
-            const text = range.getBoundingClientRect();
-            return text.left < left || text.right > right || text.top < top - 4 || text.bottom > bottom + 4;
-          }).length;
-        })).toBe(0);
+        for (const [card, event] of [['.banner.warning', { type: 'boss' }], ['.banner.alert', { type: 'playerDown', lives: 2, x: 0, y: 12, z: 0 }]]) {
+          await page.evaluate(([dx, dy, event]) => {
+            const { state, advance: run } = window.skylance;
+            Object.assign(state, { score: 1234567, hits: 123 });
+            state.events.push(event);
+            run(0.05, { x: dx, y: dy });
+          }, [x, y, event]);
+          const { shown, found } = await covered(card, `${aim}, .craft-box, .hud-score, .hud-status, .hud-lives, .hud-pause, .hud-centre, .radio.on`, 2);
+          expect(shown).toBe(1);
+          hidden.push(...found.map((text) => `${x},${y}: ${text}`));
+          // The words stay inside their band and on the screen.
+          expect(await page.locator(card).evaluate((band) => {
+            const { left, right, top, bottom } = band.getBoundingClientRect();
+            const range = document.createRange();
+            return [...band.querySelectorAll('h2, p')].filter((line) => {
+              range.selectNodeContents(line);
+              const text = range.getBoundingClientRect();
+              return text.left < left || text.right > right || text.top < top - 4 || text.bottom > bottom + 4;
+            }).length;
+          })).toBe(0);
+        }
       }
       expect(hidden).toEqual([]);
       await context.close();
