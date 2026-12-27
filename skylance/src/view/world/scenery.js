@@ -15,7 +15,7 @@ const BEHIND = 45;
 /** Nothing decorative comes closer to the rail than this. */
 const CORRIDOR = 24;
 /** Copies further away than this use the light version. */
-const NEAR = 130;
+const NEAR = 108;
 /** A missing model closer than this is built at once; further out it can wait. */
 const URGENT = 330;
 /** Distance from the rail for wide and for narrow screens, and between slots, for the lanes of every biome. */
@@ -34,6 +34,8 @@ const CAPACITY = 24;
 /** Chimneys that can smoke at the same time. */
 export const SMOKERS = 8;
 const DIRECTIONS = 32;
+/** The nearest lane stays free this far around the start: the title's craft and logo stand there. */
+const STAGE_CLEAR = 85;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const modulo = (a, b) => ((a % b) + b) % b;
@@ -173,7 +175,7 @@ export function createScenery(material) {
       eachSlot(distance, lane.spacing, index * 40 + 11, (k, side, along, roll) => {
         // Neighbouring biomes mingle at the border.
         const { models, scale, gap } = biomeAt(along + (roll(6) - 0.5) * 80).lanes[index];
-        if (roll(0) < gap || taken(along, side, index)) return;
+        if (roll(0) < gap || taken(along, side, index) || (index === 0 && Math.abs(along) < STAGE_CLEAR)) return;
         // Walk the list so neighbours differ, with the other side out of step.
         const kind = kinds[models[modulo(k + (side > 0 ? 2 : 0), models.length)]];
         const size = scale[0] + roll(2) * (scale[1] - scale[0]);
