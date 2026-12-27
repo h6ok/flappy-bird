@@ -16,6 +16,8 @@ import { createTile } from './world/tile.js';
 
 /** Entities spawn 230 m ahead; they fade in over these distances from the camera. */
 const APPEAR = [196, 238];
+/** Seconds after the victory in which the storm gives way, and how much of it remains. */
+const DAYBREAK = { from: 2.8, to: 5.2, mood: 0.12 };
 /** How many of the scenery's building steps the title screen needs. */
 const TITLE_MODELS = 15;
 
@@ -117,6 +119,8 @@ export function createWorld(scene, renderer) {
   const look = { mood: 0, blur: 0 };
   let lastTime = null;
   let mood = 0;
+  let wonFor = 0; // seconds since the boss was beaten
+  let stormAtWin = 1;
   let rush = 0;
   let underway = 0; // seconds since the mission began
   // What the title can do without, in the order the journey needs it.
@@ -153,9 +157,17 @@ export function createWorld(scene, renderer) {
       if (title) mood = 0;
       // The weather turns while the gate comes into view, then the storm breaks.
       const ahead = state.status === 'playing' ? THREE.MathUtils.smoothstep(state.distance, state.stage.length - 330, state.stage.length - 20) * 0.46 : 0;
-      const goal = storm ? 1 : state.status === 'clear' ? 0.3 : ahead;
-      mood = damp(mood, goal, 0.9, elapsed);
-      if (Math.abs(mood - goal) < 0.002) mood = goal;
+      if (state.status === 'clear') {
+        // The dusk stays while the boss goes down, then the light breaks through.
+        wonFor += elapsed;
+        mood = THREE.MathUtils.lerp(stormAtWin, DAYBREAK.mood, THREE.MathUtils.smoothstep(wonFor, DAYBREAK.from, DAYBREAK.to));
+      } else {
+        const goal = storm ? 1 : ahead;
+        mood = damp(mood, goal, 0.9, elapsed);
+        if (Math.abs(mood - goal) < 0.002) mood = goal;
+        wonFor = 0;
+        stormAtWin = mood;
+      }
       rush = damp(rush, state.status === 'playing' && state.player.boosting ? 1 : 0, 5, elapsed);
 
       uniforms.uTime.value = time;
