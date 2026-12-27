@@ -34,6 +34,21 @@ export function updateRadio(state, dt) {
   emit(state, 'message', { speaker, text });
 }
 
+/** Seconds between two cries of pain of one creature. */
+const HURT_GAP = 1;
+
+/**
+ * Let a creature be heard.
+ * @param {'call'|'threat'|'hurt'|'sink'} kind it appears or changes phase, begins an attack, is in pain, or goes
+ */
+export function cry(state, e, kind) {
+  if (kind === 'hurt') {
+    if (state.time < (e.hurtAgain ?? 0)) return;
+    e.hurtAgain = state.time + HURT_GAP;
+  }
+  emit(state, 'cry', { id: e.id, enemy: e.type, kind, ...at(e) });
+}
+
 const shotSpeed = (state) => WEAPON.enemyShotSpeed * state.tuning.shotSpeed;
 
 const MOST_LEAD = 5; // metres

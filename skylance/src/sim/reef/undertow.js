@@ -4,7 +4,7 @@
  * itself around the course. The fight builds on that.
  */
 import { clamp, damp, lerp, smoothstep } from '../../core/math.js';
-import { emit } from '../core.js';
+import { cry, emit } from '../core.js';
 import { bodyKeys, coast, createSpine, createTrack, keyAt, layTrack, threadBody } from './serpent.js';
 
 const part = (name, x, y, z, radius, hp) => ({ name, x, y, z, radius, hp, maxHp: hp, open: false, hitFlash: 0, charge: 0 });
@@ -199,6 +199,11 @@ export const UNDERTOW = {
     if (!e.mode) {
       setMode(e, 'leap');
       MODES.leap.enter(e, state);
+    }
+    // It roars with its jaws open: in the middle of its first leap.
+    if (!e.called && e.mode === 'leap' && e.modeT > 1.2) {
+      e.called = true;
+      cry(state, e, 'call');
     }
     e.modeT += dt;
     const before = e.y;

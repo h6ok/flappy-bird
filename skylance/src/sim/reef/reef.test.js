@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../../config.js';
 import { damageEnemy } from '../combat.js';
+import { cry } from '../core.js';
 import { spawnEnemy } from '../enemies.js';
 import { createGame, drainEvents, noInput, startGame, step } from '../game.js';
 import { shoal } from './finling.js';
@@ -64,6 +65,7 @@ describe('a shoal of finlings', () => {
     run(state, 4.2);
     const calm = span(state);
     damageEnemy(state, state.enemies[0], 5);
+    expect(drainEvents(state).filter((e) => e.type === 'cry')).toMatchObject([{ kind: 'sink', enemy: 'finling' }]);
     run(state, 0.5);
     expect(span(state)).toBeGreaterThan(calm * 1.2);
   });
@@ -133,6 +135,18 @@ describe('undertow', () => {
     expect(shortest).toBeGreaterThan(0.6);
     expect(longest).toBeLessThan(21 / 18 + 0.02); // turning the oval of the coils stretches it a little
     for (const type of ['breach', 'dive', 'coil']) expect(events.some((event) => event.type === type && event.radius >= 5)).toBe(true);
+  });
+
+  it('calls once as it appears, cries when an organ is lost, and not too often', () => {
+    const state = swim();
+    const [e] = state.enemies;
+    const cries = (events) => events.filter((event) => event.type === 'cry').map((event) => event.kind);
+    expect(cries(run(state, 45))).toEqual(['call']);
+    damageEnemy(state, e, 1e3, 'laser', e.parts[0]);
+    cry(state, e, 'hurt');
+    expect(cries(drainEvents(state))).toEqual(['hurt']);
+    for (const part of e.parts) damageEnemy(state, e, 1e3, 'laser', part);
+    expect(cries(drainEvents(state))).toEqual(['sink']);
   });
 
   it('is the same every time', () => {

@@ -34,6 +34,7 @@ playerDown, item, over, clear`, and for the richer rules:
 | `beam` | | a light blade starts to sweep |
 | `bossPhase` | `id, phase` | phase 1, 2 or 3 of the boss begins |
 | `bossRam` | | the boss starts its charging pass |
+| `cry` | `id, enemy, kind` | voice of a creature: `call`, `threat`, `hurt` or `sink` |
 | `partDown` | `id, enemy, part, radius, score` | a part of a machine was destroyed |
 | `bossBurst` | `radius` | secondary explosions while the boss reels from losing a part, or sinks |
 
