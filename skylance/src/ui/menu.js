@@ -3,6 +3,7 @@
  * button or slider; `nav`, `confirm` and `back` drive the same items from the
  * keyboard arrows and the gamepad.
  */
+import { announcedAfter } from './places.js';
 import { rankOf } from '../sim/results.js';
 import { STAGES } from '../sim/stage.js';
 import { briefingScreen, chartScreen, showLoading, showPlace } from './campaign.js';
@@ -267,7 +268,7 @@ export function createMenu(root, { onAction, onLoad, onSpeak, onMusic, onSound, 
     const { cleared, stage } = ranking;
     const scenes = cleared ? unseen(stage, 'after') : [];
     arrival = () => {
-      const next = () => openChart(cleared ? undefined : stage);
+      const next = () => openChart(cleared ? announcedAfter(stage) : stage);
       if (scenes.length) tell(scenes, next);
       else next();
     };
