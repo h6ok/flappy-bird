@@ -1,6 +1,8 @@
 /** Turns the camera so that the craft sits where it should in the picture. */
 import * as THREE from 'three';
+import { MARKERS } from '../../config.js';
 import { clamp, lerp } from '../../core/math.js';
+import { aimDirection } from '../../sim/game.js';
 
 /** Wing tip from the middle of the craft, with a little air, metres. */
 export const HALF_SPAN = 3.3;
@@ -17,6 +19,8 @@ const TITLE_TAIL = 0.4;
 const MENU_EDGE = 272;
 
 const local = new THREE.Vector3();
+const marker = new THREE.Vector3();
+const shown = [];
 
 /** 0 for wide screens, 1 for upright phones. */
 export const tallness = (aspect) => clamp((1.25 - aspect) / 0.75, 0, 1);
@@ -54,6 +58,46 @@ export function frame(camera, craft) {
   const side = Math.max(LEAST_PLAY, height * camera.aspect - HALF_SPAN);
   const low = height - HALF_DROP;
   turnTo(camera, clamp(local.x, -side, side) / depth, Math.max(local.y, -low) / depth);
+}
+
+/** Staging may always move a marker this far to the side, in half pictures. */
+const SIDE_PLAY = 0.12;
+
+/**
+ * Where the aim markers show.
+ * @param {number[]} out receives x, y of each in half pictures from the centre; x is NaN for one beside the lens
+ */
+export function placeMarkers(camera, player, out) {
+  const { x, y, z } = aimDirection(player);
+  const height = halfHeight(camera);
+  MARKERS.forEach((range, i) => {
+    const depth = locate(camera, marker.set(player.x + x * range, player.y + y * range, player.z + z * range));
+    out[i * 2] = depth > 1 ? local.x / depth / height / camera.aspect : NaN;
+    out[i * 2 + 1] = local.y / depth / height;
+  });
+  return out;
+}
+
+/**
+ * Turns the camera until no aim marker shows higher or further out than in
+ * `usual`, the places `placeMarkers` gave for the chase view. The read-outs are
+ * laid out around that view.
+ */
+export function holdMarkers(camera, player, usual) {
+  const height = halfHeight(camera);
+  const width = height * camera.aspect;
+  placeMarkers(camera, player, shown);
+  let up = 0;
+  let across = 0;
+  for (let i = 0; i < shown.length; i += 2) {
+    if (Number.isNaN(shown[i]) || Number.isNaN(usual[i])) continue;
+    up = Math.max(up, Math.atan(shown[i + 1] * height) - Math.atan(usual[i + 1] * height));
+    const side = Math.max(SIDE_PLAY, Math.abs(usual[i]));
+    const out = Math.atan(shown[i] * width) - Math.atan(clamp(shown[i], -side, side) * width);
+    if (Math.abs(out) > Math.abs(across)) across = out;
+  }
+  camera.rotateY(-across);
+  camera.rotateX(up);
 }
 
 /**

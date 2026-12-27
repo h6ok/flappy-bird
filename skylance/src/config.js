@@ -63,5 +63,8 @@ export const DIFFICULTY = {
   hard: { damage: 1.05, fireRate: 1.6, shotSpeed: 1.25, spread: 0.6, bossHp: 1.15, lead: 0.7, volley: 1, warning: 0.8, fury: true },
 };
 
+/** Metres ahead of the ship at which the interface draws its two aim markers. The camera keeps them in the picture. */
+export const MARKERS = [26, 62];
+
 export const SPAWN_AHEAD = 230;
 export const DESPAWN_BEHIND = 14;

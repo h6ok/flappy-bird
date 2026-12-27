@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOUNDS, PLAYER, STEP, WEAPON } from '../config.js';
 import { createPilot, idlePilot } from './bot.js';
+import { damageEnemy } from './combat.js';
 import { createEnemy, launchMine, spawnEnemy } from './enemies.js';
 import { createGame, drainEvents, noInput, startGame, step } from './game.js';
 
@@ -172,6 +173,22 @@ describe('enemy rules', () => {
     for (const ahead of [60, 66, 72]) addEnemy(state, 'mine', ahead, { baseY: 7 });
     const events = [...run(state, STEP, { fire: true }), ...run(state, 0.5)];
     expect(events.filter((e) => e === 'mineBlast')).toHaveLength(3);
+  });
+
+  it('mines caught in a bomb all make small fireballs, as the bomb has its own', () => {
+    const state = playing();
+    const mines = [60, 66].map((ahead) => addEnemy(state, 'mine', ahead, { baseY: 7 }));
+    for (const mine of mines) damageEnemy(state, mine, 1, 'bomb');
+    const sizes = drainEvents(state).filter((e) => e.type === 'enemyDown').map((e) => e.radius);
+    expect(sizes).toEqual(mines.map((mine) => mine.radius / 2));
+  });
+
+  it('only the first mine of a chain makes a full fireball', () => {
+    const state = playing();
+    const [first] = [60, 66, 72].map((ahead) => addEnemy(state, 'mine', ahead, { baseY: 7 }));
+    damageEnemy(state, first, 1);
+    const sizes = drainEvents(state).filter((e) => e.type === 'enemyDown').map((e) => e.radius);
+    expect(sizes).toEqual([first.radius, first.radius / 2, first.radius / 2]);
   });
 
   it('a thrown mine lands where it was aimed at and then waits', () => {
