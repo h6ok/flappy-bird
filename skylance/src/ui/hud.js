@@ -106,7 +106,13 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     size.width = entry.contentRect.width;
     size.height = entry.contentRect.height;
     size.inset = scoreBox.offsetLeft;
+    placeRadio();
   }).observe(root);
+  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css). */
+  function placeRadio() {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    root.classList.toggle('up', device === 'touch' || size.width / 2 - size.inset - size.height * 0.41 < 18 * rem);
+  }
 
   const shown = new Map();
   const put = (id, value, write) => {
@@ -225,7 +231,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       kick('struck');
     },
     playerDown(e) {
-      if (e.lives > 0) banner('alert', `<p class="label">${t('banner.lost')}</p><h2>${t('banner.rebuilt')}</h2><p>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</p>`, 2.2);
+      if (e.lives > 0) banner('alert', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
     },
     boss() {
       // Short: the boss takes its time to rise and wants to be seen.
@@ -350,6 +356,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     },
     setDevice(name) {
       device = name;
+      placeRadio();
       if (hintsFor > 0) showHints(hintsFor);
     },
     tick(dt) {
