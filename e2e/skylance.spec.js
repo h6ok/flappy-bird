@@ -22,7 +22,7 @@ const countColours = (page, png) => page.evaluate(async (base64) => {
   return seen.size;
 }, png.toString('base64'));
 
-test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1, locale: 'en-US' });
 
 for (const { name, root } of targets) {
   test(`SKYLANCE flies from the ${name}`, async ({ page }, testInfo) => {
@@ -119,6 +119,94 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.getByRole('switch', { name: /Invert/ })).toBeChecked();
   });
 
+  test('the interface follows the browser language, and the player can change it', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 960, height: 540 }, locale: 'ja-JP' });
+    const page = await context.newPage();
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('button', { name: '出撃' })).toBeFocused();
+    await page.evaluate(() => {
+      window.skylance.start({ seed: 3 });
+      window.skylance.advance(4);
+    });
+    await expect(page.locator('.radio-text')).toContainText('ランサー1');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.getByRole('button', { name: '設定' }).click();
+    await page.getByRole('button', { name: '言語: 日本語' }).click();
+    await expect(page.getByRole('button', { name: 'Language: English' })).toBeFocused();
+    await expect(page.locator('#menu h1')).toHaveText('Settings');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.hud-score')).toContainText('Score');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Launch' })).toBeVisible();
+    await context.close();
+  });
+
+  for (const language of ['en', 'ja']) {
+    test(`nothing overflows at any size in ${language}`, async ({ page }) => {
+      test.slow();
+      await page.addInitScript((value) => localStorage.setItem('skylance.settings', JSON.stringify({ language: value })), language);
+      await open(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      const problems = [];
+      const inspect = async (name) => {
+        const found = await page.evaluate(async () => {
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // let the animations end
+          const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
+          const scrolls = (e) => e.closest('.scroll');
+          return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
+            const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+            if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e)) return false;
+            const box = e.getBoundingClientRect();
+            if (box.left < -1 || box.right > innerWidth + 1) return true;
+            if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
+            return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
+          }).map((e) => `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 30)}`);
+        });
+        problems.push(...found.map((text) => `${name} ${text}`));
+      };
+      for (const [width, height] of [[390, 844], [844, 390], [960, 540], [1920, 1080]]) {
+        const at = `${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        for (const screen of ['settings', 'controls']) {
+          await page.locator(`[data-act="${screen}"]`).click();
+          for (const tab of screen === 'controls' ? await page.locator('.tab').all() : [null]) {
+            await tab?.click();
+            await inspect(`${at} ${screen}`);
+          }
+          await page.keyboard.press('Escape');
+        }
+        await inspect(`${at} title`);
+        await page.evaluate(() => {
+          const { state, start, advance: run } = window.skylance;
+          start({ seed: 3 });
+          run(0.3);
+          state.player.shield = 20;
+          state.player.laserLevel = 2;
+          state.distance = state.stage.length;
+          run(5);
+          for (const item of ['ring', 'laser', 'bomb']) state.events.push({ type: 'item', item });
+          state.events.push({ type: 'chain', count: 5, bonus: 2500, x: 0, y: 9, z: state.player.z - 50 });
+          run(0.02);
+        });
+        await inspect(`${at} flight`);
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await inspect(`${at} paused`);
+        await page.locator('[data-act="resume"]').click();
+        await page.evaluate(() => {
+          const { state, advance: run } = window.skylance;
+          Object.assign(state, { score: 1234567, status: 'clear' });
+          state.events.push({ type: 'clear' });
+          run(4.6);
+        });
+        await expect(page.locator('.results')).toBeVisible();
+        await inspect(`${at} results`);
+        await page.locator('[data-act="title"]').click();
+      }
+      expect(problems).toEqual([]);
+    });
+  }
+
   test('losing focus pauses, and the pause menu resumes or quits', async ({ page }) => {
     const game = page.locator('#game');
     await open(page);
@@ -185,7 +273,7 @@ test.describe('SKYLANCE interface', () => {
 
   for (const [name, viewport] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
     test(`every action is reachable by touch in ${name}`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport, hasTouch: true }); // isMobile is Chromium and WebKit only
+      const context = await browser.newContext({ viewport, hasTouch: true, locale: 'en-US' }); // isMobile is Chromium and WebKit only
       const page = await context.newPage();
       await open(page);
       await page.getByRole('button', { name: 'Launch' }).tap();
