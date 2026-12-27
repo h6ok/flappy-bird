@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:watch": "vitest",
+    "vendor": "node scripts/vendor-three.js",
     "test:e2e": "npm run build && playwright test"
   },
   "repository": {
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "jsdom": "^29.1.1",
+    "three": "^0.188.0",
     "vite": "^8.4.6",
     "vitest": "^4.1.12"
   }
