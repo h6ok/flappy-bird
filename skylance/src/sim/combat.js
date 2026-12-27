@@ -46,7 +46,8 @@ function countFormation(state, e) {
 
 /**
  * A mine set off by another blast adds a smaller fireball to it: several full
- * ones at once would hide whatever is behind them.
+ * ones at once would hide whatever is behind them. That counts for every mine
+ * a bomb reaches too, as the bomb has a large blast of its own.
  */
 const CHAINED_SIZE = 0.5;
 

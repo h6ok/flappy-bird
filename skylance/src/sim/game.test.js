@@ -175,6 +175,14 @@ describe('enemy rules', () => {
     expect(events.filter((e) => e === 'mineBlast')).toHaveLength(3);
   });
 
+  it('mines caught in a bomb all make small fireballs, as the bomb has its own', () => {
+    const state = playing();
+    const mines = [60, 66].map((ahead) => addEnemy(state, 'mine', ahead, { baseY: 7 }));
+    for (const mine of mines) damageEnemy(state, mine, 1, 'bomb');
+    const sizes = drainEvents(state).filter((e) => e.type === 'enemyDown').map((e) => e.radius);
+    expect(sizes).toEqual(mines.map((mine) => mine.radius / 2));
+  });
+
   it('only the first mine of a chain makes a full fireball', () => {
     const state = playing();
     const [first] = [60, 66, 72].map((ahead) => addEnemy(state, 'mine', ahead, { baseY: 7 }));
