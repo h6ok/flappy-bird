@@ -214,6 +214,8 @@ test.describe('SKYLANCE interface', () => {
       const page = await context.newPage();
       await page.addInitScript((touchSide) => localStorage.setItem('skylance.settings', JSON.stringify({ touchSide })), side);
       await open(page);
+      // Every system brings its own font: the layout has to hold with a wide one.
+      await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
       await page.getByRole('button', { name: 'Launch' }).tap(); // makes it a touch device
       const covered = (panels, clear) => page.evaluate(([over, under]) => {
         const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))

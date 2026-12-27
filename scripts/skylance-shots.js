@@ -43,8 +43,13 @@ mkdirSync(out, { recursive: true });
 const site = await serveStatic(fileURLToPath(new URL('..', import.meta.url)), '/');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width, height }, locale: flag('lang') ?? 'en', hasTouch: flags.includes('--touch') });
-page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
-page.on('console', (message) => message.type() === 'error' && console.error('CONSOLE', message.text()));
+// Broken shaders only show up in the console: report them and fail in the end.
+const report = (kind, text) => {
+  console.error(kind, text);
+  process.exitCode = 1;
+};
+page.on('pageerror', (error) => report('PAGE ERROR', error.message));
+page.on('console', (message) => message.type() === 'error' && report('CONSOLE', message.text()));
 
 for (const { name, distance, seconds, controls, boss } of MOMENTS) {
   if (only && !only.includes(name)) continue;
