@@ -1,10 +1,12 @@
 /** Procedural textures of the hull: panel detail, its normal map and the decal sheet. */
 import * as THREE from 'three';
 import { createRng } from '../../../core/math.js';
+import { inPortions } from '../steps.js';
 
 /** Metres covered by one repeat of the panel texture. */
 export const TILE = 2.2;
 const SIZE = 512;
+const ROWS = 64; // of pixels made between two yields
 
 /** Cells of the decal sheet, numbered row by row. */
 export const DECAL = { NUMBER: 0, INSIGNIA: 1, HAZARD: 2, NO_STEP: 3, RESCUE: 4, STENCIL: 5, CHEVRON: 6, NAME: 7 };
@@ -38,7 +40,7 @@ function split(x, y, w, h, rng, out) {
 }
 
 /** Adds tileable value noise, 0..1, to `out`. Tables for one row serve all of them. */
-function addNoise(out, rng, cells, amount) {
+function* addNoise(out, rng, cells, amount) {
   const lattice = Float32Array.from({ length: cells * cells }, rng);
   const cell = new Uint16Array(SIZE);
   const blend = new Float64Array(SIZE);
@@ -47,29 +49,34 @@ function addNoise(out, rng, cells, amount) {
     cell[x] = u;
     blend[x] = (u - cell[x]) ** 2 * (3 - 2 * (u - cell[x]));
   }
-  for (let y = 0; y < SIZE; y++) {
-    const above = cell[y] * cells;
-    const below = ((cell[y] + 1) % cells) * cells;
-    const t = blend[y];
-    for (let x = 0; x < SIZE; x++) {
-      const i = cell[x];
-      const j = i + 1 === cells ? 0 : i + 1;
-      const s = blend[x];
-      out[y * SIZE + x] += amount * ((lattice[above + i] * (1 - s) + lattice[above + j] * s) * (1 - t) + (lattice[below + i] * (1 - s) + lattice[below + j] * s) * t);
+  yield* inPortions(SIZE, ROWS, (from, to) => {
+    for (let y = from; y < to; y++) {
+      const above = cell[y] * cells;
+      const below = ((cell[y] + 1) % cells) * cells;
+      const t = blend[y];
+      for (let x = 0; x < SIZE; x++) {
+        const i = cell[x];
+        const j = i + 1 === cells ? 0 : i + 1;
+        const s = blend[x];
+        out[y * SIZE + x] += amount * ((lattice[above + i] * (1 - s) + lattice[above + j] * s) * (1 - t) + (lattice[below + i] * (1 - s) + lattice[below + j] * s) * t);
+      }
     }
-  }
+  });
 }
 
 /**
- * @returns {{ detail: THREE.Texture, normal: THREE.Texture }} detail holds the
- *   panel tone in R, seams and fasteners in G and wear noise in B
+ * @returns {Generator<void, { detail: THREE.Texture, normal: THREE.Texture }>} detail
+ *   holds the panel tone in R, seams and fasteners in G and wear noise in B
  */
-export function createPanelTextures() {
+export function* createPanelTextures() {
   const rng = createRng(33);
   const seams = canvas(SIZE, SIZE); // white on black: cut into the skin
+  yield;
   const tones = canvas(SIZE, SIZE);
+  yield;
   seams.fillStyle = '#000';
   seams.fillRect(0, 0, SIZE, SIZE);
+  yield;
   const panels = [];
   split(0, 0, SIZE, SIZE, rng, panels);
   for (const [x, y, w, h] of panels) {
@@ -95,34 +102,39 @@ export function createPanelTextures() {
       for (let j = 0; j < 4; j++) seams.fillRect(x + w * 0.24, y + h * 0.3 + j * 7, w * 0.5, 3);
     }
   }
+  yield;
   const cut = seams.getImageData(0, 0, SIZE, SIZE).data;
+  yield;
   const tone = tones.getImageData(0, 0, SIZE, SIZE).data;
   const wear = new Float64Array(SIZE * SIZE);
-  for (const [cells, amount] of [[8, 0.35], [21, 0.3], [55, 0.22], [128, 0.13]]) addNoise(wear, rng, cells, amount);
+  for (const [cells, amount] of [[8, 0.35], [21, 0.3], [55, 0.22], [128, 0.13]]) yield* addNoise(wear, rng, cells, amount);
   const detail = new Uint8Array(SIZE * SIZE * 4);
   const bump = new Uint8Array(SIZE * SIZE * 4);
   const height = new Float64Array(SIZE * SIZE);
+  yield;
   for (let k = 0; k < height.length; k++) height[k] = tone[k * 4] * 0.12 - cut[k * 4];
   const wrap = SIZE - 1; // SIZE is a power of two
-  for (let y = 0; y < SIZE; y++) {
-    const row = y * SIZE;
-    const above = ((y - 1) & wrap) * SIZE;
-    const below = ((y + 1) & wrap) * SIZE;
-    for (let x = 0; x < SIZE; x++) {
-      const k = (row + x) * 4;
-      detail[k] = tone[k];
-      detail[k + 1] = cut[k];
-      detail[k + 2] = 255 * wear[row + x];
-      detail[k + 3] = 255;
-      const dx = (height[row + ((x - 1) & wrap)] - height[row + ((x + 1) & wrap)]) / 255;
-      const dy = (height[above + x] - height[below + x]) / 255;
-      const l = Math.sqrt(dx * dx + dy * dy + 1);
-      bump[k] = (dx / l) * 127 + 128;
-      bump[k + 1] = (dy / l) * 127 + 128;
-      bump[k + 2] = (1 / l) * 127 + 128;
-      bump[k + 3] = 255;
+  yield* inPortions(SIZE, ROWS, (from, to) => {
+    for (let y = from; y < to; y++) {
+      const row = y * SIZE;
+      const above = ((y - 1) & wrap) * SIZE;
+      const below = ((y + 1) & wrap) * SIZE;
+      for (let x = 0; x < SIZE; x++) {
+        const k = (row + x) * 4;
+        detail[k] = tone[k];
+        detail[k + 1] = cut[k];
+        detail[k + 2] = 255 * wear[row + x];
+        detail[k + 3] = 255;
+        const dx = (height[row + ((x - 1) & wrap)] - height[row + ((x + 1) & wrap)]) / 255;
+        const dy = (height[above + x] - height[below + x]) / 255;
+        const l = Math.sqrt(dx * dx + dy * dy + 1);
+        bump[k] = (dx / l) * 127 + 128;
+        bump[k + 1] = (dy / l) * 127 + 128;
+        bump[k + 2] = (1 / l) * 127 + 128;
+        bump[k + 3] = 255;
+      }
     }
-  }
+  });
   const [a, b] = [detail, bump].map((data) => {
     const texture = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -219,7 +231,8 @@ const DRAW = {
   },
 };
 
-export function createDecalTexture() {
+/** @returns {Generator<void, THREE.Texture>} */
+export function* createDecalTexture() {
   const c = canvas(DECAL_COLUMNS * 256, DECAL_ROWS * 256);
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -228,6 +241,7 @@ export function createDecalTexture() {
     c.translate((cell % DECAL_COLUMNS) * 256, Math.floor(cell / DECAL_COLUMNS) * 256);
     draw(c);
     c.restore();
+    yield;
   }
   const texture = new THREE.CanvasTexture(c.canvas);
   texture.flipY = false;

@@ -4,13 +4,18 @@
  * looks around in a few directions.
  */
 import * as THREE from 'three';
+import { inPortions } from '../steps.js';
 
 const CELL = 0.05;
 const REACH = [0.09, 0.17, 0.3, 0.48];
 const RAYS = 26;
+const PORTION = 512; // triangles or vertices handled between two yields
 
-/** @param {THREE.Mesh[]} meshes with up-to-date world matrices */
-export function bakeOcclusion(meshes) {
+/**
+ * @param {THREE.Mesh[]} meshes with up-to-date world matrices
+ * @yields wherever it may be interrupted
+ */
+export function* bakeOcclusion(meshes) {
   const box = new THREE.Box3();
   const points = meshes.map((mesh) => {
     const p = mesh.geometry.getAttribute('position').clone().applyMatrix4(mesh.matrixWorld);
@@ -23,30 +28,32 @@ export function bakeOcclusion(meshes) {
   const index = (x, y, z) =>
     (Math.floor((z - box.min.z) / CELL) * size.y + Math.floor((y - box.min.y) / CELL)) * size.x + Math.floor((x - box.min.x) / CELL);
 
-  meshes.forEach((mesh, m) => {
+  for (const [m, mesh] of meshes.entries()) {
     const p = points[m];
     const corners = mesh.geometry.index.array;
-    for (let t = 0; t < corners.length; t += 3) {
-      const [a, b, c] = [corners[t] * 3, corners[t + 1] * 3, corners[t + 2] * 3];
-      const longest = Math.max(
-        Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]),
-        Math.hypot(p[a] - p[c], p[a + 1] - p[c + 1], p[a + 2] - p[c + 2]),
-      );
-      const steps = Math.ceil(longest / CELL) + 1;
-      for (let i = 0; i <= steps; i++) {
-        for (let j = 0; j <= steps - i; j++) {
-          const u = i / steps;
-          const v = j / steps;
-          const w = 1 - u - v;
-          solid[index(
-            p[a] * w + p[b] * u + p[c] * v,
-            p[a + 1] * w + p[b + 1] * u + p[c + 1] * v,
-            p[a + 2] * w + p[b + 2] * u + p[c + 2] * v,
-          )] = 1;
+    yield* inPortions(corners.length / 3, PORTION, (from, to) => {
+      for (let t = from * 3; t < to * 3; t += 3) {
+        const [a, b, c] = [corners[t] * 3, corners[t + 1] * 3, corners[t + 2] * 3];
+        const longest = Math.max(
+          Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]),
+          Math.hypot(p[a] - p[c], p[a + 1] - p[c + 1], p[a + 2] - p[c + 2]),
+        );
+        const steps = Math.ceil(longest / CELL) + 1;
+        for (let i = 0; i <= steps; i++) {
+          for (let j = 0; j <= steps - i; j++) {
+            const u = i / steps;
+            const v = j / steps;
+            const w = 1 - u - v;
+            solid[index(
+              p[a] * w + p[b] * u + p[c] * v,
+              p[a + 1] * w + p[b + 1] * u + p[c + 1] * v,
+              p[a + 2] * w + p[b + 2] * u + p[c + 2] * v,
+            )] = 1;
+          }
         }
       }
-    }
-  });
+    });
+  }
 
   // Fibonacci sphere; each vertex uses the half it faces.
   const directions = new Float64Array(RAYS * 3);
@@ -74,15 +81,17 @@ export function bakeOcclusion(meshes) {
   };
   const rotation = new THREE.Matrix3();
   const normal = new THREE.Vector3();
-  meshes.forEach((mesh, m) => {
+  for (const [m, mesh] of meshes.entries()) {
     const p = points[m];
     const normals = mesh.geometry.getAttribute('normal').array;
     const surface = mesh.geometry.getAttribute('surface').array;
     rotation.getNormalMatrix(mesh.matrixWorld);
-    for (let i = 0; i < p.length; i += 3) {
-      normal.fromArray(normals, i).applyMatrix3(rotation).normalize();
-      const off = CELL * 1.1; // so it does not shade itself
-      surface[(i / 3) * 4 + 2] = look(p[i] + normal.x * off, p[i + 1] + normal.y * off, p[i + 2] + normal.z * off, normal.x, normal.y, normal.z);
-    }
-  });
+    yield* inPortions(p.length / 3, PORTION, (from, to) => {
+      for (let i = from * 3; i < to * 3; i += 3) {
+        normal.fromArray(normals, i).applyMatrix3(rotation).normalize();
+        const off = CELL * 1.1; // so it does not shade itself
+        surface[(i / 3) * 4 + 2] = look(p[i] + normal.x * off, p[i + 1] + normal.y * off, p[i + 2] + normal.z * off, normal.x, normal.y, normal.z);
+      }
+    });
+  }
 }

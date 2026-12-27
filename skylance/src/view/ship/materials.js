@@ -11,9 +11,12 @@ export function limitGlints(shader) {
 /** Insert GLSL after a three.js shader chunk. */
 const after = (source, chunk, code) => source.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
 
-/** Reads the vertex attributes written by `model/kit.js`. */
-export function createHullMaterial() {
-  const { detail, normal } = createPanelTextures();
+/** Reads the vertex attributes written by `model/kit.js`. Yields wherever it may be interrupted. */
+export function* createHullMaterial() {
+  const { detail, normal } = yield* createPanelTextures();
+  yield;
+  const decals = yield* createDecalTexture();
+  yield;
   const uniforms = {
     uShipZ: { value: 0 },
     uTime: { value: 0 },
@@ -25,7 +28,7 @@ export function createHullMaterial() {
     uWet: { value: 0 },
     uBelow: { value: new THREE.Color(0, 0, 0) },
     uDetail: { value: detail },
-    uDecals: { value: createDecalTexture() },
+    uDecals: { value: decals },
   };
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
