@@ -176,6 +176,8 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     el.banner.className = `banner ${className} on`;
     el.banner.innerHTML = html;
     bannerFor = seconds;
+    // Nobody speaks over the mission card: both together would reach down to the aim.
+    radio.silence(className === 'intro');
   }
   function hideBanner() {
     // What waits for the card (radio, hints, course line) moves in once it has faded, not across it.
@@ -375,7 +377,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (hintsFor > 0 && (hintsFor -= dt) <= 0) hideHints();
       if (bannerFor > 0 && (bannerFor -= dt) <= 0) {
         if (el.banner.classList.contains('on')) hideBanner();
-        else el.banner.classList.remove('leaving');
+        else {
+          el.banner.classList.remove('leaving');
+          radio.silence(false);
+        }
       }
     },
     /** @param {(p: {x:number,y:number,z:number}) => {x:number,y:number,visible:boolean}} project */
