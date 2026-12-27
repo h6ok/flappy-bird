@@ -74,6 +74,7 @@ export function createPilot({ reaction = 0.28, error = 1.7, attention = 0.8, dod
     for (const w of state.warnings) {
       if (!notices(w)) continue;
       if (w.kind === 'gap') return { x: w.x, y: w.y };
+      if (w.follows) continue; // it still comes along, wherever one goes
       if (w.kind === 'lane') return { x: w.x > 0 ? -9 : 9, y: p.y };
       if (w.kind === 'dash' && Math.hypot(w.x - p.x, w.y - p.y) < 5) return { x: p.x + (p.x > 0 ? -7 : 7), y: p.y };
       if (w.kind === 'beam') return w.hh > w.hw ? { x: w.x > 0 ? -11 : 11, y: p.y } : { x: p.x, y: w.y > 9 ? 4 : 13 };
@@ -105,9 +106,32 @@ export function createPilot({ reaction = 0.28, error = 1.7, attention = 0.8, dod
     return null;
   }
 
+  /** Lightning is about to strike where the ship is: lead it to what no shot gets through. */
+  function pickLead(state) {
+    if (attention < 0.6 || !state.warnings.some((w) => w.follows)) return null;
+    const p = state.player;
+    let best = null;
+    const consider = (x, range) => {
+      if (range > 10 && range < 95 && Math.abs(x) < 14 && (best === null || Math.abs(x - p.x) < Math.abs(best - p.x))) best = x;
+    };
+    for (const e of state.enemies) {
+      if (e.hp <= 0) continue;
+      if (e.type === 'eel' && e.mode !== 'limp') consider(e.x, p.z - e.z);
+      else if (e.type === 'lantern') consider(e.x, p.z - e.z);
+      else if (e.type === 'mantle' || e.type === 'nimbus') {
+        const next = e.parts.filter((part) => part.hp > 0);
+        const kind = next[0]?.name.replace(/Left|Right|\d/, '');
+        for (const part of next) if (part.name.startsWith(kind)) consider(e.x + part.x, 50);
+      }
+    }
+    return best;
+  }
+
   function think(state) {
     const seen = pickTarget(state);
     const escape = dodge ? pickEscape(state) : null;
+    const lead = escape ? null : pickLead(state);
+    if (lead !== null) return { goal: { x: lead, y: state.player.y, urgent: true }, target: seen };
     if (escape) return { goal: { ...escape, urgent: true }, target: seen };
     if (seen) return { goal: { x: seen.x, y: seen.y, urgent: false }, target: seen };
     const ring = state.items.find((i) => i.z < state.player.z - 8 && i.z > state.player.z - 120);

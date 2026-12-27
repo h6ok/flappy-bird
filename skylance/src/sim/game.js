@@ -5,6 +5,8 @@
 import { BOUNDS, DESPAWN_BEHIND, DIFFICULTY, IMPACT, PLAYER, SPAWN_AHEAD, WEAPON } from '../config.js';
 import { clamp, createRng, damp, lerp, retain, segmentDistanceSq, sphereHitsBox } from '../core/math.js';
 import { chargeBlast, damageArea, damageEnemy, damagePlayer, dropItem, partPosition } from './combat.js';
+import { updateLightning, updateStorm } from './canopy/lightning.js';
+import { gust, updateWind } from './canopy/wind.js';
 import { at, emit, findEnemy, fireShot, say, updateRadio } from './core.js';
 import { ENEMIES, spawnEnemy } from './enemies.js';
 import { stageById } from './stage.js';
@@ -59,6 +61,9 @@ export function createGame({ stage, seed = 1, difficulty = 'normal' } = {}) {
     gates: [], // optional hoops {id, x, y, z, r, index, count, course, state: 'open'|'passed'|'missed'}
     warnings: [], // telegraphs {id, kind, x, y, z, hw, hh, t, duration}
     beams: [], // live light blades {id, kind, x, y, z, hw, hh, hd, t, from}
+    bolts: [], // strikes on their way, see canopy/lightning.js
+    storm: null, // lightning along the course {left, every, next}
+    wind: { x: 0, y: 0, toX: 0, toY: 0, left: 0 }, // m/s that push the ship
     bossId: null,
     stats: {
       shotsFired: 0, shotsHit: 0, damageTaken: 0, maxChain: 0, itemsCollected: 0, formations: 0, enemiesSpawned: 0, gates: 0,
@@ -89,9 +94,16 @@ export function drainEvents(state) {
   return events;
 }
 
+/** Script entries that are neither things nor words: what the sky does. */
+const WEATHER = {
+  weather: (state, { rain, ceiling, seconds }) => emit(state, 'weather', { rain, ceiling, seconds }),
+  gust: (state, { x, y, seconds }) => gust(state, x, y, seconds),
+  storm: (state, { count, every }) => { state.storm = { left: count, every, next: 0 }; },
+};
+
 /** Whether an entry starts when the ship reaches it, instead of waiting ahead on the rail. */
 const startsAtShip = (entry) =>
-  entry.kind === 'message' || Boolean(entry.path) || entry.type === 'interceptor' || entry.type === 'harrow';
+  entry.kind === 'message' || entry.kind in WEATHER || Boolean(entry.path) || entry.type === 'interceptor' || entry.type === 'harrow';
 
 function spawnEntry(state, entry) {
   const z = -entry.at;
@@ -101,7 +113,8 @@ function spawnEntry(state, entry) {
   else if (entry.kind === 'gate') {
     const { x, y, r, index, count, course } = entry;
     state.gates.push({ id: state.nextId++, x, y, z, r, index, count, course, state: 'open' });
-  } else say(state, entry.speaker, entry.text, { ttl: 5 });
+  } else if (entry.kind in WEATHER) WEATHER[entry.kind](state, entry);
+  else say(state, entry.speaker, entry.text, { ttl: 5 });
 }
 
 function spawn(state) {
@@ -116,6 +129,7 @@ function spawn(state) {
   while (state.pending.length && state.pending[0].at <= state.distance) spawnEntry(state, state.pending.shift());
   if (state.bossId === null && state.distance >= state.stage.length) {
     state.pending.length = 0;
+    state.storm = null;
     const boss = spawnEnemy(state, { type: state.stage.boss, x: 0, y: 9 }, state.player.z - 66);
     state.bossId = boss.id;
     emit(state, 'boss', { id: boss.id, ...at(boss) });
@@ -153,8 +167,8 @@ function movePlayer(state, input, dt) {
   const scale = steer > 1 ? 1 / steer : 1;
   p.vx = damp(p.vx, input.x * scale * PLAYER.steerX, PLAYER.steerResponse, dt);
   p.vy = damp(p.vy, input.y * scale * PLAYER.steerY, PLAYER.steerResponse, dt);
-  p.x = clamp(p.x + p.vx * dt, -BOUNDS.x, BOUNDS.x);
-  p.y = clamp(p.y + p.vy * dt, BOUNDS.yMin, BOUNDS.yMax);
+  p.x = clamp(p.x + (p.vx + state.wind.x) * dt, -BOUNDS.x, BOUNDS.x);
+  p.y = clamp(p.y + (p.vy + state.wind.y) * dt, BOUNDS.yMin, BOUNDS.yMax);
   p.z = -state.distance;
   p.yaw = damp(p.yaw, input.x * scale * PLAYER.aimYaw, 9, dt);
   p.pitch = damp(p.pitch, input.y * scale * PLAYER.aimPitch, 9, dt);
@@ -552,9 +566,12 @@ function sinkBoss(state, dt) {
 export function step(state, input, dt) {
   if (state.status === 'playing') {
     state.time += dt;
+    updateWind(state, dt);
     movePlayer(state, input, dt);
     spawn(state);
+    updateStorm(state, dt);
     moveEnemies(state, dt);
+    updateLightning(state, dt);
     fireWeapons(state, input, dt);
     moveShots(state, dt);
     passGates(state);

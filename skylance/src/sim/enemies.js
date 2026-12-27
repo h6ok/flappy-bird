@@ -1,4 +1,10 @@
 import { clamp, damp, lerp, smoothstep } from '../core/math.js';
+import { EEL } from './canopy/eel.js';
+import { LANTERN } from './canopy/lantern.js';
+import { MANTLE } from './canopy/mantle.js';
+import { NIMBUS } from './canopy/nimbus.js';
+import { RAY } from './canopy/ray.js';
+import { SHRIKE } from './canopy/shrike.js';
 import { emit, fireFan, fireShot, say, warn } from './core.js';
 import { HARROW } from './harrow.js';
 import { pathDuration, samplePath } from './paths.js';
@@ -76,8 +82,10 @@ function interceptor(e, state, dt) {
  * `enemyDown` if that is not its own. A `ghost` can neither be aimed at nor hit; what is `touchy`
  * better stays unhit, so lasers do not bend towards it. Downing a `bystander` helps the rank, letting
  * it be does not harm it: `true`, or the name of the path on which it is one. `fire` defaults to one aimed shot.
+ * `struck` replaces the harm lightning does (canopy/lightning.js), `rod` is how far beside its lane it still hits.
  * @typedef {{ hp: number, radius: number, score: number, fireEvery?: number, telegraph?: number, shield?: number,
  *   beaten?: { speaker: string, text: string }, lastBlast?: number, ghost?: boolean, touchy?: boolean, bystander?: boolean | string,
+ *   struck?: (state: object, enemy: object, bolt: object | null) => void, rod?: number,
  *   updateBeaten?: (enemy: object, state: object, dt: number) => void,
  *   update?: (enemy: object, state: object, dt: number) => void,
  *   fire?: (enemy: object, state: object) => void }} EnemyType
@@ -221,6 +229,13 @@ export const ENEMIES = {
   spinner: SPINNER,
   stag: STAG,
   velvet: VELVET,
+  // Creatures of the storm. `struck` is what lightning does to them.
+  shrike: SHRIKE,
+  lantern: LANTERN,
+  ray: RAY,
+  eel: EEL,
+  mantle: MANTLE,
+  nimbus: NIMBUS,
 };
 
 for (const type of Object.values(ENEMIES)) type.update ??= (e, state) => e.path && followPath(e, state);

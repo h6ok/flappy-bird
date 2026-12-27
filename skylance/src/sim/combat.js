@@ -43,7 +43,8 @@ function countFormation(state, e) {
   if (state.stats.formations === 1) say(state, 'tobi', 'Whole flight down! Show-off.');
   else if (state.stats.formations === 6) {
     const { living } = ENEMIES[e.type];
-    if (living === 'insect') say(state, 'quill', 'Six swarms. The valley will whisper about you.');
+    if (living === 'storm') say(state, 'quill', 'Six flocks. The clouds will keep their distance.');
+    else if (living === 'insect') say(state, 'quill', 'Six swarms. The valley will whisper about you.');
     else if (living) say(state, 'quill', 'Six shoals. Even the fish will talk about you.');
     else say(state, 'quill', 'Six flights. They will write reports about you.');
   }
@@ -84,6 +85,7 @@ function clearStage(state, boss) {
   state.enemyShots.length = 0;
   state.warnings.length = 0;
   state.beams.length = 0;
+  state.bolts.length = 0;
   state.player.lockId = null;
   boss.mode = 'dying';
   boss.modeT = 0;
@@ -121,7 +123,7 @@ function damagePart(state, e, part, amount) {
 }
 
 /**
- * @param {'laser'|'charge'|'bomb'|'mine'|'ram'} source shields only yield to heavy hits
+ * @param {'laser'|'charge'|'bomb'|'mine'|'ram'|'strike'} source shields only yield to heavy hits
  * @param {object} [part] the part that was hit, for machines with parts
  */
 export function damageEnemy(state, e, amount, source = 'laser', part = null) {
@@ -223,6 +225,7 @@ function respawn(state) {
   state.enemyShots.length = 0;
   state.beams.length = 0;
   state.warnings.length = 0;
+  state.bolts.length = 0;
   for (const e of state.enemies) {
     if (e.type === 'mine' && p.z - e.z < 160) e.hp = 0;
     e.fireIn = Math.max(e.fireIn, PLAYER.respawnShield);
