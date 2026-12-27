@@ -5,7 +5,7 @@
  * are first needed, or earlier by running `steps`.
  */
 import * as THREE from 'three';
-import { BIOMES, GATES, LANDMARKS, biomeAt } from './coast.js';
+import { COAST } from './coast.js';
 import { HUB } from './models/landmarks.js';
 import { SCENERY } from './models/scenery.js';
 import { hash } from './shaping.js';
@@ -50,6 +50,8 @@ function footprint({ attributes: { position } }) {
   }
   return reach;
 }
+
+const { biomes: BIOMES, landmarks: LANDMARKS, gates: GATES, biomeAt } = COAST;
 
 /** Names of everything a journey needs, in the order it comes into view. */
 function itinerary() {
