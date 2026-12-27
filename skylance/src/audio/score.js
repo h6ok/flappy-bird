@@ -65,7 +65,7 @@ export const TRACKS = {
   title: {
     bpm: 96,
     loopFrom: 0,
-    mix: { drums: 0.5, bass: 0.7, pad: 1.15, arp: 0.9, lead: 0.7 },
+    mix: { drums: 0.8, bass: 1.1, pad: 1.82, arp: 1.42, lead: 1.1 },
     sections: [
       { chords: ['F', 'C', 'Dm', 'Bb'], arp: '0.1.2.3.4.3.2.1.', bass: 'r.......r.....5.' },
       {
