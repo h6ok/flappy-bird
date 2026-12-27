@@ -14,8 +14,8 @@ export function sparks(e, state, from, n = 3) {
   const wait = later(state, 0.8);
   e.telegraph = clamp(e.modeT / wait, 0, 1);
   if (e.fired < n && e.modeT > wait + e.fired * 0.48) {
-    const count = 2 + (e.fired % 2) + state.tuning.volley;
-    for (let i = 0; i < count; i++) fireShot(state, from, { offsetX: (i - (count - 1) / 2) * 5.4, spread: 0.8, heavy: true, kind: 'spark' });
+    const count = 2 + (e.fired % 2) + 2 * state.tuning.volley;
+    for (let i = 0; i < count; i++) fireShot(state, from, { offsetX: (i - (count - 1) / 2) * (state.tuning.volley ? 4.4 : 5.4), spread: 0.8, heavy: true, kind: 'spark' });
     emit(state, 'enemyFire', { enemy: e.type, ...from });
     e.fired += 1;
   }

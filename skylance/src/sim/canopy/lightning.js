@@ -24,12 +24,12 @@ const HARM = 0.62 * IMPACT.beam;
 
 /**
  * Let the storm take aim.
- * @param {{ aim?: number, x?: number }} [options] `x`: this lane, locked from the start
+ * @param {{ aim?: number, x?: number, harm?: number }} [options] `x`: this lane, locked from the start
  */
-export function callBolt(state, { aim = AIM, x } = {}) {
-  const lock = LOCK * state.tuning.warning;
+export function callBolt(state, { aim = AIM, x, harm = 1 } = {}) {
+  const lock = LOCK * state.tuning.warning * (state.tuning.fury ? 0.65 : 1);
   const time = x === undefined ? aim * Math.max(0.85, state.tuning.warning) : 0;
-  const bolt = { id: state.nextId++, x: clamp(x ?? state.player.x, -13, 13), t: 0, aim: time, lock: x === undefined ? lock : lock + 0.5, foot: 0, locked: false, downed: 0 };
+  const bolt = { id: state.nextId++, x: clamp(x ?? state.player.x, -13, 13), t: 0, aim: time, lock: x === undefined ? lock : lock + 0.5, harm, foot: 0, locked: false, downed: 0 };
   bolt.warning = warn(state, 'lane', { x: bolt.x, y: 8, hw: HALF, hh: 8, ahead: 40, t: bolt.aim + bolt.lock });
   bolt.warning.follows = x === undefined; // until it locks
   state.bolts.push(bolt);
@@ -87,7 +87,7 @@ export function updateLightning(state, dt) {
       if (state.status !== 'playing') return;
       bolt.foot += 1;
       if (bolt.foot < FEET.length) continue;
-      if (Math.abs(player.x - bolt.x) < HALF + PLAYER.radius * 0.6) damagePlayer(state, HARM, 'beam');
+      if (Math.abs(player.x - bolt.x) < HALF + PLAYER.radius * 0.6) damagePlayer(state, HARM * bolt.harm, 'beam');
       if (!state.bolts.length) return; // losing a life clears the sky
       if (bolt.downed >= 3) {
         const bonus = 100 * bolt.downed * bolt.downed;

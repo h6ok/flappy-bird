@@ -30,7 +30,10 @@ const NEED = 45;
 const SATED = 1.3;
 
 const ACTS = { 1: ['sparks', 'brood', 'lash', 'sparks'], 2: ['breath', 'sparks', 'rim', 'sparks'], 3: ['sparks', 'breath', 'lash', 'brood', 'rim'] };
-const FURIOUS = { 1: ['sparks', 'lash', 'sparks', 'brood', 'rim'], 2: ['breath', 'sparks', 'rim', 'breath', 'lash'], 3: ['sparks', 'twin', 'breath', 'lash', 'sparks', 'rim', 'twin'] };
+const FURIOUS = { 1: ['sparks', 'lash', 'sparks', 'brood', 'rim'], 2: ['breath', 'sparks', 'rim', 'breath', 'lash'], 3: ['twin', 'sparks', 'breath', 'twin', 'lash', 'sparks', 'rim'] };
+
+/** On hard it hardly rests any more once it shows its face. */
+const pace = (e, state) => (state.tuning.fury ? [1, 2.4, 1, 0][e.bossPhase] : 1);
 
 const part = (name, x, y, z, radius, hp) => ({ name, x, y, z, radius, hp, maxHp: hp, open: false, openFor: 0, hitFlash: 0, charge: 0 });
 const mouth = (e) => ({ x: e.x, y: Math.max(9, e.y - 8), z: e.z + 8 });
@@ -38,7 +41,7 @@ const KINDS = { 1: 'knot', 2: 'lamp', 3: 'heart' };
 const current = (e) => e.parts.filter((p) => p.hp > 0 && p.name.startsWith(KINDS[e.bossPhase]));
 
 const ATTACKS = {
-  sparks: (e, state) => sparks(e, state, mouth(e), e.bossPhase === 1 ? 2 : 3),
+  sparks: (e, state) => sparks(e, state, mouth(e), state.tuning.fury ? 1 + e.bossPhase : Math.min(3, 1 + e.bossPhase)),
   /** An arm comes down where the ship is. */
   lash: (e, state) => blade(e, state, mouth(e), true),
   /** The rim of the bell draws shut. */
@@ -63,8 +66,9 @@ const ATTACKS = {
     if (!e.fired) {
       e.fired = 1;
       const { x } = state.player;
-      callBolt(state, { x });
-      callBolt(state, { x: x + (x > 0 ? -7 : 7) });
+      const harm = 1.4;
+      callBolt(state, { x, harm });
+      callBolt(state, { x: x + (x > 0 ? -7 : 7), harm });
     }
     return e.modeT > 2;
   },
@@ -147,7 +151,7 @@ export const NIMBUS = {
         if (e.modeT > PAIN) setMode(e, 'rest');
       } else if (e.mode === 'rest') {
         e.telegraph = 0;
-        if (e.modeT > REST[e.bossPhase] / state.tuning.fireRate + (open ? 1 : 0) + SATED * e.taken) {
+        if (e.modeT > (REST[e.bossPhase] / state.tuning.fireRate) * pace(e, state) + (open ? pace(e, state) : 0) + SATED * e.taken * pace(e, state)) {
           const list = (state.tuning.fury ? FURIOUS : ACTS)[e.bossPhase];
           setMode(e, list[e.cycle++ % list.length]);
           cry(state, e, 'threat');
@@ -155,10 +159,10 @@ export const NIMBUS = {
       } else if (ATTACKS[e.mode](e, state)) setMode(e, 'rest');
       if (!open && !state.bolts.length && e.mode !== 'pain') e.boltIn -= dt;
       if (e.boltIn <= 0 && (e.mode === 'rest' || e.mode === 'sparks' || e.mode === 'brood')) {
-        e.boltIn = BOLTS[e.bossPhase] / Math.sqrt(state.tuning.fireRate);
+        e.boltIn = (BOLTS[e.bossPhase] / Math.sqrt(state.tuning.fireRate)) * Math.max(0.4, pace(e, state));
         // If nobody shows it the way, its charge runs down one of its own limbs.
         const [next] = current(e);
-        callBolt(state, e.missed >= (state.tuning.fury ? 2 : 1) && next ? { x: e.x + next.x } : {});
+        callBolt(state, { harm: state.tuning.fury && e.bossPhase === 3 ? 1.8 : 1, ...(e.missed >= 1 && next ? { x: e.x + next.x } : {}) });
       }
     }
     healParts(e, dt);
@@ -168,7 +172,7 @@ export const NIMBUS = {
   },
   onPartDown(state, e) {
     e.boltIn = 0.5;
-    if (state.player.shield < NEED) dropItem(state, 'ring', { x: e.x, y: 8, z: e.z });
+    if (state.player.shield < (state.tuning.fury ? NEED / 2 : NEED)) dropItem(state, 'ring', { x: e.x, y: 8, z: e.z });
     if (!current(e).length) enterPhase(state, e, Math.min(3, e.bossPhase + 1));
   },
   onPlayerDown(_state, e) {

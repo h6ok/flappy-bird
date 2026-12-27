@@ -97,7 +97,7 @@ export const MANTLE = {
         e.boltIn = BOLTS;
         // Its own charge finds the way at last, if nobody shows it.
         const next = e.parts.find((p) => p.hp > 0);
-        callBolt(state, e.missed >= (state.tuning.fury ? 2 : 1) ? { x: e.x + next.x } : {});
+        callBolt(state, e.missed >= 1 ? { x: e.x + next.x } : {});
         say(state, 'mara', 'Stand under a wing, then get out of the lane!', { once: 'lead', urgent: true });
       }
     }

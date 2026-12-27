@@ -97,6 +97,8 @@ const fragmentShader = /* glsl */ `
     vec2 ab = vSegment.zw - vSegment.xy;
     float along = clamp(dot(vPoint - vSegment.xy, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
     float d = length(vPoint - vSegment.xy - ab * along) / max(mix(vRadii.x, vRadii.y, along), 1e-5);
+    // Seen end-on the narrow tail lies in front of the round head and would cut it off along a line.
+    if ((vStyle.x > 1.5 && vStyle.x < 2.5) || vStyle.x > 4.5) d = min(d, length(vPoint - vSegment.xy) / max(vRadii.x, 1e-5));
     if (d >= 1.0) discard;
     float strength = vColor.a;
     float soft = (1.0 - d) * (1.0 - d);
