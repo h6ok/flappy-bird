@@ -74,7 +74,7 @@ function podArmour(kit) {
 function wreck(kit) {
   const rng = createRng(21);
   kit.at({ turn: [Math.PI / 2, 0, 0] }, () => crag(kit, [[-1.9, 0.4], [-1.2, 0.72], [-0.4, 0.8], [-0.1, 0.5], [-0.5, 0]], P.iron, rng, { segments: 9, rough: 0.3, flat: 0.5 }));
-  kit.at({ move: [0, 0, -0.5] }, () => kit.lathe([[0, 0.52, P.iron], [-0.1, 0.36, P.cinder], [-0.22, 0.14, P.slit], [-0.12, 0, P.cinder]], { segments: 9 }));
+  kit.at({ move: [0, 0, -0.5] }, () => kit.lathe([[0, 0.52, P.iron], [-0.1, 0.36, P.cinder], [-0.22, 0.14, P.cinder], [-0.12, 0, P.cinder]], { segments: 9 }));
   for (let i = 0; i < 7; i++) {
     const a = rng() * 6.3;
     kit.rod([Math.cos(a) * 0.4, Math.sin(a) * 0.4, -0.6], [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2 + rng() * 0.5], 0.05, P.iron, 0.03, 5);
