@@ -44,9 +44,13 @@ describe('fetchFile', () => {
     expect(shares.at(-1)).toBe(1);
   });
 
-  it('copes with a server that announces the compressed size', async () => {
-    vi.stubGlobal('fetch', async () => answer([1, 2, 3, 4], 2));
-    expect((await fetchFile(url)).byteLength).toBe(4);
+  it('asks only once when the server announces the compressed size', async () => {
+    const fetch = vi.fn(async () => new Response(new Uint8Array([1, 2, 3, 4]), { headers: { 'content-length': '2', 'content-encoding': 'gzip' } }));
+    vi.stubGlobal('fetch', fetch);
+    const shares = [];
+    expect([...new Uint8Array(await fetchFile(url, (share) => shares.push(share), 5))]).toEqual([1, 2, 3, 4]);
+    expect(shares).toEqual([0.8]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an error and a file that breaks off', async () => {

@@ -38,7 +38,7 @@ export const LOOKS = {
   coast: async () => FIRST,
   async reef(onProgress) {
     // The code is part of the game: some browsers never ask again for a module that failed once.
-    const scenery = await fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress);
+    const scenery = await fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress, 9.8e6);
     return { createStage: createReef, assets: { scenery, length: lengthOf('reef') } };
   },
 };

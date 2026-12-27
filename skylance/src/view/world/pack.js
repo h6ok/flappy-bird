@@ -33,27 +33,32 @@ export function openPack(buffer) {
   };
 }
 
-/** Fetch a file and report how much has arrived. @param {URL} url @param {(share: number) => void} onProgress */
-export async function fetchFile(url, onProgress = () => {}) {
+/**
+ * Fetch a file once and report how much has arrived.
+ * @param {URL} url @param {(share: number) => void} onProgress
+ * @param {number} [about] its rough size in bytes, for the progress when a server announces only the compressed size
+ */
+export async function fetchFile(url, onProgress = () => {}, about = 0) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url.pathname}: ${response.status}`);
-  const total = Number(response.headers.get('content-length'));
-  if (!response.body || !total) return response.arrayBuffer();
-  const bytes = new Uint8Array(total);
+  // GitHub Pages compresses: then the announced size is not that of the bytes that arrive here.
+  const whole = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length'));
+  const total = whole || about;
+  if (!response.body) return response.arrayBuffer();
+  const parts = [];
   let at = 0;
   const reader = response.body.getReader();
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    // A compressing server announces fewer bytes than arrive: start over without the bar.
-    if (at + part.value.length > total) {
-      await reader.cancel();
-      const again = await fetch(url);
-      if (!again.ok) throw new Error(`${url.pathname}: ${again.status}`);
-      return again.arrayBuffer();
-    }
-    bytes.set(part.value, at);
+    parts.push(part.value);
     at += part.value.length;
-    onProgress(at / total);
+    if (total) onProgress(Math.min(1, at / total));
   }
-  if (at < total) throw new Error(`${url.pathname}: ${at} of ${total} bytes`);
+  if (at < whole) throw new Error(`${url.pathname}: ${at} of ${whole} bytes`);
+  const bytes = new Uint8Array(at);
+  let to = 0;
+  for (const part of parts) {
+    bytes.set(part, to);
+    to += part.length;
+  }
   return bytes.buffer;
 }
