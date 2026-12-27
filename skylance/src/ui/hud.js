@@ -346,7 +346,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       flag('lure', 'hot', hot);
       put('lureLevel', Math.round(level * 20) / 20, (v) => { el.lureLevel.style.transform = `scaleX(${v})`; });
     }
-    if (!lureTold && hintsFor === 0 && state.status === 'playing' && lurable(state)) {
+    if (!lureTold && hintsFor === 0 && state.status === 'playing' && el.boss.hidden && lurable(state)) {
       lureTold = lureHint = true;
       showHints(LURE_HINT);
     } else if (lureHint && kind === 'angry') hideHints(); // learned
