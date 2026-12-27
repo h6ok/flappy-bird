@@ -38,6 +38,8 @@ const vertexShader = /* glsl */ `
     vSegment = vec4(0.0);
     vRadii = vec2(1.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    // Hostile fire that has passed the craft fades before it fills the screen.
+    if (aStyle.x == 2.0) vColor.a *= smoothstep(2.0, 8.0, a.w);
     if (a.w < NEAR && b.w < NEAR) return;
     // Clip the end that is behind the lens, so passing shots slide out of view.
     if (a.w < NEAR) {
@@ -109,6 +111,10 @@ const fragmentShader = /* glsl */ `
       cover = max(max(core, rim * 0.97), min(0.6, halo + tail));
       light = mix(vColor.rgb, vec3(4.2, 2.6, 3.0), 1.0 - smoothstep(0.06, 0.26, h)) * core;
       light += vec3(0.05, 0.0, 0.03) * rim + vColor.rgb * (halo + tail * 0.8);
+      // Heavy fire, with a seed of 1 or more, wears a second, burning ring.
+      float ring = step(1.0, vStyle.y) * smoothstep(0.72, 0.8, h) * (1.0 - smoothstep(0.88, 0.97, h));
+      light += vec3(4.5, 1.1, 0.05) * ring * pulse;
+      cover = max(cover, ring * 0.9) * strength;
       light *= strength;
     } else if (vStyle.x < 3.5) {
       // Exhaust: a hot throat, shock diamonds, then a thin tongue.
