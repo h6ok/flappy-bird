@@ -1,0 +1,80 @@
+/** Helpers shared by the rule modules: events, radio, enemy fire, telegraphs. */
+import { WEAPON } from '../config.js';
+import { retain } from '../core/math.js';
+
+export const emit = (state, type, data) => state.events.push({ type, ...data });
+export const at = ({ x, y, z }) => ({ x, y, z });
+export const findEnemy = (state, id) => state.enemies.find((e) => e.id === id && e.hp > 0);
+
+const RADIO_GAP = 3.1;
+
+/**
+ * Queue a radio line, so that lines never talk over each other. A line that
+ * could not be sent within `ttl` seconds is dropped as stale.
+ * @param {{ once?: string, urgent?: boolean, ttl?: number }} [options]
+ */
+export function say(state, speaker, text, { once, urgent = false, ttl = 3 } = {}) {
+  if (once) {
+    if (state.said[once]) return;
+    state.said[once] = true;
+  }
+  const line = { speaker, text, until: state.time + ttl };
+  if (urgent) {
+    state.radio.unshift(line);
+    state.radioIn = Math.min(state.radioIn, 0.8);
+  } else state.radio.push(line);
+}
+
+export function updateRadio(state, dt) {
+  state.radioIn = Math.max(0, state.radioIn - dt);
+  retain(state.radio, (line) => line.until >= state.time);
+  if (state.radioIn > 0 || !state.radio.length) return;
+  const { speaker, text } = state.radio.shift();
+  state.radioIn = RADIO_GAP;
+  emit(state, 'message', { speaker, text });
+}
+
+const shotSpeed = (state) => WEAPON.enemyShotSpeed * state.tuning.shotSpeed;
+
+/** Velocity of a shot that meets the ship if it keeps flying straight along the rail. */
+export function aimAtPlayer(from, state, offsetX = 0, offsetY = 0) {
+  const { player, speed } = state;
+  const v = shotSpeed(state);
+  const eta = Math.hypot(player.x - from.x, player.y - from.y, player.z - from.z) / (v + speed);
+  const dx = player.x + offsetX - from.x;
+  const dy = player.y + offsetY - from.y;
+  const dz = player.z - speed * eta - from.z;
+  const k = v / (Math.hypot(dx, dy, dz) || 1);
+  return { vx: dx * k, vy: dy * k, vz: dz * k };
+}
+
+/** One shot that arrives `offsetX`/`offsetY` metres beside the ship. `heavy` marks boss fire. */
+export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, heavy = false } = {}) {
+  const jitter = () => (state.rng() - 0.5) * 2 * spread * state.tuning.spread;
+  state.enemyShots.push({
+    id: state.nextId++,
+    ...at(from),
+    ...aimAtPlayer(from, state, offsetX + jitter(), offsetY + jitter()),
+    life: 5,
+    heavy,
+  });
+}
+
+/** `count` shots that arrive side by side, `gap` metres apart. */
+export function fireFan(state, from, count, gap, options = {}) {
+  for (let i = 0; i < count; i++) {
+    fireShot(state, from, { ...options, offsetX: (i - (count - 1) / 2) * gap + (options.offsetX ?? 0) });
+  }
+  emit(state, 'enemyFire', at(from));
+}
+
+/**
+ * Announce an attack. The box is where it will hit, `ahead` metres in front of
+ * the ship; it disappears when the attack starts after `t` seconds.
+ */
+export function warn(state, kind, { x, y, hw, hh, ahead = 30, t }) {
+  const warning = { id: state.nextId++, kind, x, y, z: state.player.z - ahead, hw, hh, ahead, t, duration: t };
+  state.warnings.push(warning);
+  emit(state, 'warning', { kind, ...at(warning) });
+  return warning;
+}

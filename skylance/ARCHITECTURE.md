@@ -20,13 +20,68 @@ rules if none fits. Events carry `type` and usually `x, y, z`.
 
 Events: `start, message, boss, boost, roll, laser, charged, lock, chargeShot,
 chargeBlast, bomb, spark, enemyHit, enemyDown, enemyFire, deflect, playerHit,
-playerDown, item, over, clear`.
+playerDown, item, over, clear`, and for the richer rules:
+
+| Event | Extra fields | When |
+| --- | --- | --- |
+| `formation` | `bonus, count` | a whole flight was shot down |
+| `chain` | `count, bonus` | one charge blast destroyed several enemies |
+| `gate`, `gateMiss` | `index, count` (`passed, bonus`) | an optional hoop was threaded or missed |
+| `bonus` | `kind: 'gates', count, bonus` | every hoop of a course was threaded |
+| `shieldHit`, `shieldDown` | `id, enemy` | a front shield swallowed a laser, or broke |
+| `mineLaunch`, `mineBlast` | (`id, radius`) | a mine was thrown, or went off |
+| `warning` | `kind` | a telegraph appeared, see `state.warnings` |
+| `beam` | | a light blade starts to sweep |
+| `bossPhase` | `id, phase` | phase 1, 2 or 3 of the boss begins |
+| `bossRam` | | the boss starts its charging pass |
+| `partDown` | `id, enemy, part, radius, score` | a part of a machine was destroyed |
+| `bossBurst` | `radius` | secondary explosions while the beaten boss sinks |
+
+`enemyHit` has `part` and the position of that part for machines with parts;
+`spark` has `armor: true` when closed armour was hit; `over` and `clear` have
+`stats` and `rank`.
+
+## Rules
+
+| File | Content |
+| --- | --- |
+| `sim/game.js` | step order, flying, guns, shots, hoops, hazards |
+| `sim/combat.js` | damage, kills, bonuses, drops, losing a life |
+| `sim/enemies.js` | enemy types; `sim/harrow.js` (mid-boss), `sim/warden.js` (boss) |
+| `sim/paths.js`, `sim/stage.js` | flight paths, stage script |
+| `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
+| `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
+| `sim/bot.js` | test pilots for balancing |
+
+State for the view and UI, besides the basics:
+
+- `player.lockPoint`: `{x, y, z}` or null. Draw the lock marker here: on large
+  machines it is the locked part, not the centre of the enemy.
+- `enemies[].telegraph`: 0..1 during the last moments before a shot or dash;
+  `shield`, `maxShield`, `shieldFlash`; `vx, vy, vz`.
+- `enemies[].parts` (harrow, warden): `[{name, x, y, z, radius, hp, maxHp, open,
+  hitFlash, charge}]`, positions relative to the enemy. Only `open` parts can be
+  hurt. The enemy's `hp` is the sum of its parts, so a boss bar can use it.
+- `enemies[].bossPhase` (1..3) and `mode` of the warden: `rise, rest, fan, wall,
+  bladeV, bladeH, mines, ram, return, overheated, stagger, dying`.
+- `warnings`: `[{id, kind, x, y, z, hw, hh, t, duration}]`, `t` counts down.
+  Kinds: `beam`, `lane`, `dash` mark danger, `gap` marks the safe spot, `rear`
+  announces craft from behind the camera.
+- `beams`: live light blades `[{id, kind: 'vertical'|'horizontal', x, y, z, hw,
+  hh, hd, t, from}]`.
+- `gates`: optional hoops `[{id, x, y, z, r, index, count, state: 'open'|'passed'|'missed'}]`.
+- `enemyShots[].heavy`: fired by a large machine.
+- `stats`: `{shotsFired, shotsHit, damageTaken, maxChain, itemsCollected,
+  formations, enemiesSpawned, gates}`.
+- `startGame(state, { difficulty: 'easy' | 'normal' | 'hard' })`, kept in
+  `state.difficulty`.
 
 ## World
 
 Units are metres. The ship flies towards -Z with `player.z = -distance`; +X is
 right, +Y is up, and the ground is `y = 0`. The ship stays inside `BOUNDS`.
-Stage entries spawn `SPAWN_AHEAD` metres ahead. The scene moves past the
+Fixed stage entries spawn `SPAWN_AHEAD` metres ahead; enemies on a path and radio
+lines start when the ship reaches their `at`. The scene moves past the
 camera, so scenery has to be recycled relative to `player.z`.
 
 ## View parts
@@ -49,6 +104,12 @@ Look:
 - The coast changes with distance; its regions are in `view/world/coast.js`.
 - Scenery, obstacle and item models are registries of factories in
   `view/world/models/`, separate from placement.
+
+Enemy models: `view/enemies/models/<type>.js` returns `{ object, parts, weak,
+steady }` (see `models/index.js`). `view/enemies/animate.js` moves the named
+parts, `view/enemies.js` handles hit flash, charge glow and wrecks. A model can
+be replaced without touching either as long as it keeps the names. `kit.js` has
+the shared materials and shape helpers.
 
 ## Constraints
 
