@@ -1,6 +1,6 @@
 /**
  * Render SKYLANCE moments to PNG for visual review.
- * Usage: node scripts/skylance-shots.js <outDir> [--size=960x540] [--only=name,name]
+ * Usage: node scripts/skylance-shots.js <outDir> [--size=960x540] [--only=name,name] [--lang=ja] [--touch]
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +42,7 @@ const only = flag('only')?.split(',');
 mkdirSync(out, { recursive: true });
 const site = await serveStatic(fileURLToPath(new URL('..', import.meta.url)), '/');
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width, height } });
+const page = await browser.newPage({ viewport: { width, height }, locale: flag('lang') ?? 'en', hasTouch: flags.includes('--touch') });
 page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
 page.on('console', (message) => message.type() === 'error' && console.error('CONSOLE', message.text()));
 
@@ -74,6 +74,10 @@ for (const { name, distance, seconds, controls, boss } of MOMENTS) {
       // Smoke and spray only look right when every step is drawn.
       if (boss) for (let i = 0; i < 50; i++) skylance.advance(1 / 60 - 1e-6, held);
     }, [distance, seconds, controls ?? {}, boss]);
+    if (flags.includes('--touch')) {
+      await page.touchscreen.tap(width / 2, height / 3); // shows the touch controls
+      await page.evaluate(() => window.skylance.advance(0.05));
+    }
   }
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(out, `${name}.png`), timeout: 120_000 });

@@ -78,12 +78,12 @@ export function createShip(scene) {
   function drawEngines(time, scale) {
     const flicker = 0.92 + 0.08 * Math.sin(time * 71) * Math.sin(time * 43);
     const length = (0.9 + throttle * 0.9 + boost * 3.4 - brake * 0.9) * flicker;
-    const width = 0.36 + boost * 0.12 - brake * 0.08;
+    const width = 0.27 + boost * 0.18 - brake * 0.08;
     const colour = boost > 0.5 ? BOOST_FLAME : FLAME;
     for (const side of SIDES) {
       const { x, y, z } = locate(anchors.engine, side);
       beams.add(BEAM.FLAME, x, y, z, width, x + back.x * length, y + back.y * length, z + back.z * length, width * 0.12, colour, scale * (0.9 + boost * 0.35), side * 0.37);
-      beams.glow(x, y, z + 0.05, 0.8 + boost * 0.45, colour, scale * (0.26 + boost * 0.2) * flicker);
+      beams.glow(x, y, z + 0.05, 0.6 + boost * 0.6, colour, scale * (0.14 + boost * 0.3) * flicker);
     }
   }
 
@@ -93,8 +93,8 @@ export function createShip(scene) {
     const strobe = beat < 0.05 || (beat > 0.14 && beat < 0.19) ? 1.1 : 0;
     for (let i = 0; i < 2; i++) {
       const { x, y, z } = tips[i];
-      beams.glow(x, y, z, 0.17 * size, NAV[i], 0.75 * scale);
-      beams.glow(x, y, z, 0.36 * size, NAV[i], strobe * scale);
+      beams.glow(x, y, z, 0.11 * size, NAV[i], 0.42 * scale);
+      beams.glow(x, y, z, 0.26 * size, NAV[i], strobe * 0.7 * scale);
     }
   }
 
@@ -162,7 +162,7 @@ export function createShip(scene) {
   function pose(state, dt, time) {
     const p = state.player;
     // Hover: a slow drift that never quite repeats, calmer at speed.
-    const drift = (state.status === 'title' ? 1.6 : 1) * (1 - boost * 0.6) * (prefersReducedMotion() ? 0.4 : 1);
+    const drift = (state.status === 'title' ? 1.4 : 1) * (1 - boost * 0.6) * (prefersReducedMotion() ? 0.4 : 1);
     const hoverY = (Math.sin(time * 1.7) * 0.1 + Math.sin(time * 2.9 + 1) * 0.04) * drift;
     const hoverRoll = (Math.sin(time * 1.15) * 0.035 + Math.sin(time * 2.3) * 0.014) * drift;
 
@@ -174,9 +174,12 @@ export function createShip(scene) {
       bank.velocity -= Math.sign(roll) * 3.4;
       roll = 0;
     }
-    const yawNow = yaw.update(p.yaw * 0.85, dt);
-    const pitchNow = pitch.update(p.pitch * 0.9 + p.vy * 0.007, dt);
-    const bankNow = bank.update(-p.yaw * 1.75 - p.vx * 0.006, dt);
+    // On the title it banks towards the camera, which then sees its face
+    // while the coast ahead, in the better light, stays in the background.
+    const posing = state.status === 'title';
+    const yawNow = yaw.update(posing ? 1.1 : p.yaw * 0.85, dt);
+    const pitchNow = pitch.update(posing ? 0.05 : p.pitch * 0.9 + p.vy * 0.007, dt);
+    const bankNow = bank.update(posing ? -0.3 : -p.yaw * 1.75 - p.vx * 0.006, dt);
     ship.position.set(p.x, p.y + hoverY, p.z);
     ship.rotation.set(pitchNow - boost * 0.03 + brake * 0.12, -yawNow, bankNow + hoverRoll - roll, 'YXZ');
 

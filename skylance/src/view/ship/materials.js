@@ -96,15 +96,16 @@ export function createHullMaterial() {
       float glancing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.5);
       totalEmissiveRadiance += vec3(0.45, 0.72, 1.0) * glancing * 0.1 * occlusion;
       float sweep = pow(0.5 + 0.5 * sin(vAlong * 1.7 - uTime * 9.0), 8.0);
-      totalEmissiveRadiance += vec3(0.03, 0.9, 1.8) * uShimmer * (glancing * 0.8 + sweep * 0.9 + 0.04);
-      totalEmissiveRadiance += vec3(1.5, 0.12, 0.04) * uFlash;
+      totalEmissiveRadiance += vec3(0.03, 0.9, 1.8) * uShimmer * (glancing * 0.45 + sweep * 0.4);
+      totalEmissiveRadiance += vec3(0.9, 0.08, 0.03) * uFlash;
       if (uReveal < 1.0) totalEmissiveRadiance += vec3(0.2, 1.8, 4.5) * (1.0 - smoothstep(0.0, 1.1, seam));`);
     shader.fragmentShader = after(fragment, 'aomap_fragment', /* glsl */ `
       float ambient = mix(0.22, 1.0, occlusion);
       reflectedLight.indirectDiffuse *= ambient;
       reflectedLight.indirectSpecular *= ambient * ambient;
       reflectedLight.directDiffuse *= mix(0.6, 1.0, occlusion);
-      reflectedLight.directSpecular *= mix(0.4, 1.0, occlusion);`);
+      // The sun must not set whole panels ablaze.
+      reflectedLight.directSpecular = min(reflectedLight.directSpecular * mix(0.4, 1.0, occlusion), vec3(0.32));`);
   };
   return { material, uniforms };
 }

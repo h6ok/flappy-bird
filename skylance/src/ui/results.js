@@ -14,18 +14,18 @@ export function estimateRank({ status, stats, hits, lives }) {
 }
 
 /**
- * @returns {{ label: string, value: number, format: (value: number) => string }[]} rows to count up;
+ * @returns {{ key: string, value: number, format: (value: number) => string }[]} rows to count up;
  *   figures the rules do not track are left out
  */
 export function resultRows({ hits, lives, stats = {}, status }) {
   const plain = (v) => Math.round(v).toLocaleString('en');
   const rows = [
-    { label: 'Targets hit', value: hits, format: stats.enemiesSpawned ? (v) => `${plain(v)} / ${stats.enemiesSpawned}` : plain },
-    { label: 'Accuracy', value: stats.shotsFired ? Math.min(1, stats.shotsHit / stats.shotsFired) * 100 : stats.shotsFired, format: (v) => `${Math.round(v)}%` },
-    { label: 'Best chain', value: stats.maxChain, format: (v) => `×${Math.round(v)}` },
-    { label: 'Formations', value: stats.formations, format: plain },
-    { label: 'Damage taken', value: stats.damageTaken, format: plain },
+    { key: 'hits', value: hits, format: stats.enemiesSpawned ? (v) => `${plain(v)} / ${stats.enemiesSpawned}` : plain },
+    { key: 'accuracy', value: stats.shotsFired ? Math.min(1, stats.shotsHit / stats.shotsFired) * 100 : stats.shotsFired, format: (v) => `${Math.round(v)}%` },
+    { key: 'chain', value: stats.maxChain, format: (v) => `×${Math.round(v)}` },
+    { key: 'formations', value: stats.formations, format: plain },
+    { key: 'damage', value: stats.damageTaken, format: plain },
   ];
-  if (status === 'clear') rows.push({ label: 'Lancers left', value: lives, format: plain });
+  if (status === 'clear') rows.push({ key: 'lives', value: lives, format: plain });
   return rows.filter(({ value }) => Number.isFinite(value));
 }

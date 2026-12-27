@@ -4,7 +4,9 @@ import { assemble, box, column, part } from '../shaping.js';
 
 const GOLD = 0xff9408;
 const CRIMSON = 0xf01808;
-const EMERALD = 0x00c97c;
+const EMERALD = 0x00b46a;
+/** Deep, because light and glow wash it out. */
+const CRYSTAL = 0x009a4e;
 const STEEL = 0xaab6cc;
 const GRAPHITE = 0x36435a;
 
@@ -46,9 +48,9 @@ function laserModel() {
   const parts = [];
   for (const x of [-0.8, 0.8]) {
     parts.push(
-      part(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 6).translate(x, 0.1, 0), EMERALD, { glow: 0.8, vary: 0.16 }),
-      part(new THREE.ConeGeometry(0.42, 1.15, 6).translate(x, 1.52, 0), EMERALD, { glow: 1.1, vary: 0.2 }),
-      part(new THREE.ConeGeometry(0.42, 0.7, 6).rotateX(Math.PI).translate(x, -1.1, 0), EMERALD, { glow: 0.6, vary: 0.2 }),
+      part(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 6).translate(x, 0.1, 0), CRYSTAL, { glow: 0.55, vary: 0.35 }),
+      part(new THREE.ConeGeometry(0.42, 1.15, 6).translate(x, 1.52, 0), CRYSTAL, { glow: 0.95, vary: 0.35 }),
+      part(new THREE.ConeGeometry(0.42, 0.7, 6).rotateX(Math.PI).translate(x, -1.1, 0), CRYSTAL, { glow: 0.4, vary: 0.3 }),
       part(new THREE.CylinderGeometry(0.56, 0.62, 0.5, 6).translate(x, -0.55, 0), GRAPHITE), part(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 6).translate(x, -0.24, 0), STEEL),
       part(box(0.16, 1.5, 0.3, x * 1.72, 0.1, 0).rotateZ(x * -0.08), STEEL),
     );

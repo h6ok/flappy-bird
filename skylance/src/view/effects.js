@@ -1,13 +1,14 @@
 /** Shots, explosions and other short-lived effects. */
-import { clamp } from '../core/math.js';
 import { createBlastShell } from './effects/blast-shell.js';
 import { BEAM } from './effects/beams.js';
+import { boltLength } from './effects/bolts.js';
 import { createDebris } from './effects/debris.js';
 import { createExplosions } from './effects/explosions.js';
 import { sharedPools } from './effects/shared.js';
 import { COLOR, LOOK } from './effects/styles.js';
 import { createClock, prefersReducedMotion, random } from './effects/timing.js';
 
+const SHIELD_GLASS = 0x7fe6ff;
 const BIG = 5; // enemies at least this large break up in stages
 
 export function createEffects(scene) {
@@ -23,8 +24,7 @@ export function createEffects(scene) {
     for (const s of state.shots) {
       const charge = s.kind === 'charge';
       const v = Math.hypot(s.vx, s.vy, s.vz) || 1;
-      // Bolts trail behind their position, but never reach back past the muzzle.
-      const length = charge ? 3.6 : clamp(state.player.z - 3.5 - s.z, 1.5, 14);
+      const length = charge ? 3.6 : boltLength(state.player.z, s.z);
       const k = length / v;
       if (charge) {
         beams.add(BEAM.CHARGE, s.x, s.y, s.z, 1.5, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, 0.35, COLOR.charge, 1.1);
@@ -47,8 +47,8 @@ export function createEffects(scene) {
         continue;
       }
       const k = 4.5 / v;
-      const radius = (s.heavy ? 1.4 : 1.04);
-      beams.add(BEAM.HOSTILE, s.x, s.y, s.z, radius, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7);
+      const radius = s.heavy ? 1.7 : 1.04;
+      beams.add(BEAM.HOSTILE, s.x, s.y, s.z, radius, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7 + (s.heavy ? 1 : 0));
     }
   }
 
@@ -96,22 +96,33 @@ export function createEffects(scene) {
     enemyDown(e) {
       const radius = e.radius;
       if (radius >= BIG) explosions.collapse(e.x, e.y, e.z, radius, -speed);
-      else explosions.blast(e.x, e.y, e.z, radius * 1.25, radius > 2.5 ? -speed * 0.55 : 0, 5 + Math.round(radius * 3));
+      // Mines go off in clusters around the aim point, so each stays smaller.
+      else explosions.blast(e.x, e.y, e.z, radius * (e.enemy === 'mine' ? 0.85 : 1.25), radius > 2.5 ? -speed * 0.55 : 0, 5 + Math.round(radius * 3));
     },
-    partDown: ({ x, y, z, radius }) => explosions.blast(x, y, z, Math.min(3, radius * 1.2), -speed, 9),
+    partDown({ x, y, z, radius }) {
+      const size = Math.min(3, radius * 1.2);
+      explosions.blast(x, y, z, size, -speed, 14);
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, size * 3.6, 1.5, COLOR.bomb);
+      explosions.sparks(LOOK.ember, 14, 26, x, y, z, -speed, 1.8);
+    },
     bossBurst: ({ x, y, z, radius }) => explosions.blast(x, y, z, radius * 0.55, -speed, 2),
     mineBlast({ x, y, z, radius }) {
-      explosions.blast(x, y, z, Math.min(3, radius * 0.35), 0, 4);
-      particles.spawn(LOOK.shock, x, y, z, 0, 0, 0, radius, 1.3, COLOR.hostile);
+      // The fireball comes with `enemyDown`; this shows how far the blast reaches.
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, 0, radius * 0.5, 1.4, COLOR.hostile);
+      explosions.sparks(LOOK.spark, 24, radius * 5, x, y, z, 0, 1.8, COLOR.hostile);
     },
     shieldHit({ x, y, z }) {
-      explosions.sparks(LOOK.arc, 8, 16, x, y, z + 3, -speed * 0.5, 1.5);
-      particles.spawn(LOOK.shock, x, y, z + 3, 0, 0, -speed * 0.5, 1.4, 0.6, COLOR.plasma);
+      // Large and cool, unlike the green sparks of a hit that counts.
+      explosions.sparks(LOOK.arc, 14, 24, x, y, z + 3, -speed, 3);
+      particles.spawn(LOOK.shock, x, y, z + 3, 0, 0, -speed, 2.8, 0.7, COLOR.plasma);
+      particles.spawn(LOOK.glow, x, y, z + 3, 0, 0, -speed, 4, 0.4, COLOR.plasma);
     },
     shieldDown({ x, y, z }) {
-      explosions.sparks(LOOK.arc, 30, 30, x, y, z, -speed * 0.5, 3);
-      particles.spawn(LOOK.flash, x, y, z, 0, 0, -speed * 0.5, 7, 1, COLOR.plasma);
-      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed * 0.5, 5, 1.2, COLOR.plasma);
+      explosions.sparks(LOOK.arc, 40, 36, x, y, z, -speed, 5, COLOR.plasma);
+      particles.spawn(LOOK.flash, x, y, z, 0, 0, -speed, 9, 1.2, COLOR.plasma);
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, 9, 1.5, COLOR.plasma);
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed, 5, 2, COLOR.bombRing);
+      explosions.shatter(x, y, z + 2, 16, 12, -speed, SHIELD_GLASS);
     },
     enemyHit({ x, y, z }) {
       explosions.sparks(LOOK.hit, 7, 15, x, y, z + 1.5, 0);
@@ -146,8 +157,9 @@ export function createEffects(scene) {
       for (let i = 0; i < 4; i++) particles.spawn(LOOK.damage, x, y, z, random(-4, 4), random(-2, 5), -speed * 0.8, 1.2);
     },
     playerDown({ x, y, z }) {
-      explosions.blast(x, y, z, 1.9, -speed * 0.8, 18);
-      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed * 0.8, 10, 1.4, COLOR.plasma);
+      // Kept low: the next craft needs a clear view of the reticle.
+      explosions.blast(x, y - 0.6, z, 1.15, -speed * 0.8, 18);
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed * 0.8, 7, 1.2, COLOR.plasma);
     },
   };
 
