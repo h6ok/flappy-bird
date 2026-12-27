@@ -10,6 +10,12 @@ function run(duration, count = 2000) {
 }
 
 describe('createQuality', () => {
+  it('starts at a given level, within the known ones', () => {
+    const startAt = (start) => createQuality({ onChange() {}, start }).level;
+    expect([startAt(undefined), startAt(4), startAt(99), startAt(-1), startAt(Number.NaN)])
+      .toEqual([0, 4, LEVELS.length - 1, 0, 0]);
+  });
+
   it('keeps full quality at 60 fps', () => {
     expect(run(() => 1 / 60).changes).toEqual([]);
   });

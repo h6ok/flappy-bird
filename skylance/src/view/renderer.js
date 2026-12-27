@@ -27,8 +27,10 @@ export function createRenderer(canvas) {
   const post = createPost(renderer, scene, camera);
 
   // Tools and tests need the same picture every time.
-  const debug = new URLSearchParams(location.search).has('debug');
-  const quality = createQuality({ onChange: resize });
+  const query = new URLSearchParams(location.search);
+  const debug = query.has('debug');
+  // `?debug&quality=4` starts at a cheaper level, for tests that only look at the interface.
+  const quality = createQuality({ onChange: resize, start: debug ? Number(query.get('quality')) : 0 });
   const gl = renderer.getContext();
   const pixel = new Uint8Array(4);
   let lastFrame = null;

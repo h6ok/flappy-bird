@@ -6,6 +6,9 @@ const browserName = process.env.E2E_BROWSER ?? 'chromium';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // CI machines draw in software and differ twofold in speed; these tests check behaviour, not speed.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   // Steps with their times show in the CI log where a slow test spent them.
   reporter: [['list', { printSteps: Boolean(process.env.CI) }]],
