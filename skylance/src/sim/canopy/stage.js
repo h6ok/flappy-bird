@@ -9,7 +9,7 @@ import { eel, exodus, glide, lanterns, storm, weather, wheel, wind } from './gro
 export const CANOPY = {
   id: 'canopy',
   name: 'STORM CANOPY',
-  length: 5400,
+  length: 5850,
   boss: 'nimbus',
   flights: 9, // formations downed for full marks
   script: [
@@ -50,30 +50,31 @@ export const CANOPY = {
     pillar(2580, -12, 26), pillar(2660, 12, 28), pillar(2740, -12, 24), pillar(2820, 13, 30),
     ...glide(2690, 3, { side: 1, reward: 'bomb' }),
     ...wheel(2900, 10, { turn: -1 }),
-    item(3090, 'ring', 0, 8), item(4560, 'ring', -5, 8),
+    item(3090, 'ring', 0, 8),
 
     // The lid.
     message(3030, 'mara', 'The light is going. Something is above us. All of it.'),
     enemy(3160, 'mantle', 0, 0, { path: 'none' }),
-    item(4010, 'ring', 0, 8),
+    item(4460, 'ring', 0, 8),
 
     // The whole sky is on the move.
-    ...exodus(4060, 14),
-    message(4070, 'mara', 'They all climb. What are they climbing away from?'),
-    ...wheel(4150, 12, { turn: 1, reward: 'laser' }),
-    storm(4260, 6, 3.4),
-    eel(4280, 1), eel(4420, -1, 6),
-    ...lanterns(4400, [[0, -8, 7], [14, -3, 10], [28, 3, 7], [42, 8, 10]]),
-    ...lanterns(4620, [[0, 8, 5], [14, 4, 9], [28, -1, 6], [42, -6, 9]]),
-    message(4330, 'quill', 'From the one below. I felt it turn in its sleep.'),
-    ...glide(4580, 3, { side: -1 }),
-    pillar(4700, 12, 28), pillar(4770, -12, 28),
-    ...wheel(4800, 12, { turn: -1, reward: 'bomb' }),
+    ...exodus(4510, 14),
+    message(4520, 'mara', 'They all climb. What are they climbing away from?'),
+    ...wheel(4600, 12, { turn: 1, reward: 'laser' }),
+    storm(4710, 6, 3.4),
+    eel(4730, 1), eel(4870, -1, 6),
+    ...lanterns(4850, [[0, -8, 7], [14, -3, 10], [28, 3, 7], [42, 8, 10]]),
+    ...lanterns(5070, [[0, 8, 5], [14, 4, 9], [28, -1, 6], [42, -6, 9]]),
+    message(4780, 'quill', 'From the one below. I felt it turn in its sleep.'),
+    ...glide(5030, 3, { side: -1 }),
+    item(5000, 'ring', -5, 8),
+    pillar(5150, 12, 28), pillar(5220, -12, 28),
+    ...wheel(5250, 12, { turn: -1, reward: 'bomb' }),
 
     // The eye of the storm.
-    weather(5010, 0, 4, 4),
-    message(5060, 'tobi', 'It stopped. I can see stars. Why did it stop?'),
-    item(5130, 'laser', -3, 8), item(5160, 'ring', 3, 8), item(5190, 'bomb', 0, 6),
-    message(5230, 'quill', 'Because the storm is alive, boy. And it is looking at us.'),
+    weather(5460, 0, 4, 4),
+    message(5510, 'tobi', 'It stopped. I can see stars. Why did it stop?'),
+    item(5580, 'laser', -3, 8), item(5610, 'ring', 3, 8), item(5640, 'bomb', 0, 6),
+    message(5680, 'quill', 'Because the storm is alive, boy. And it is looking at us.'),
   ].sort((a, b) => a.at - b.at),
 };

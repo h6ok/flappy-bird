@@ -36,6 +36,10 @@ playerDown, item, over, clear`, and for the richer rules:
 | `bossRam` | | the boss starts its charging pass |
 | `cry` | `id, enemy, kind` | voice of a creature: `call`, `threat`, `hurt` or `sink` |
 | `partDown` | `id, enemy, part, radius, score` | a part of a machine was destroyed |
+| `leader`, `strike` | `id, x, y, z` (`seconds`; `radius`) | lightning has chosen its lane; one of its three feet comes down (0.16 s apart) |
+| `weather` | `rain, ceiling, seconds` | the rain changes within `seconds` |
+| `gust` | `x, y, seconds` | the wind pushes the ship that way |
+| `loom` | `id, radius, seconds` | something huge is above: look up |
 | `bossBurst` | `radius` | secondary explosions while the boss reels from losing a part, or sinks |
 
 `enemyDown` has the `radius` of the fireball; it is halved for a mine set off by
@@ -54,6 +58,7 @@ another blast, so that a chain of them does not hide the target.
 | `sim/paths.js`, `sim/stage.js`, `sim/script.js` | flight paths, the stages, the words their scripts are written in |
 | `sim/reef/` | creatures of the reef: `finling.js` (shoal), `anemone.js`, `jelly.js`, `crab.js`, `needle.js`, `wrecker.js` (mid-boss), `omen.js` (the boss passing below, a `ghost`: cannot be hit), `groups.js` (curtains, shoals and stitches for scripts), `stage.js` (the script), `undertow.js` (boss), `serpent.js` (its body as points on a track) |
 | `sim/valley/` | creatures of Spore Valley, which come to the light of a full charge: `moth.js`, `borer.js`, `pod.js`, `spinner.js`, `stag.js` (mid-boss), `velvet.js` (boss), `groups.js` (flocks, roosts, burrows, webs), `stage.js`. A stage in `DRAFTS` of `sim/stage.js` starts by its id, but is not in the list of stages yet |
+| `sim/canopy/` | the storm: `lightning.js` (strikes that follow the ship, then lock), `wind.js`, `shrike.js`, `lantern.js`, `ray.js`, `eel.js`, `mantle.js` (mid-boss), `nimbus.js` (boss), `attacks.js` (what both have in common), `groups.js`, `stage.js`. A draft too |
 | `sim/core.js` | `emit`, radio queue (`say`), enemy fire, `warn` |
 | `sim/results.js` | `rankOf(state)`: S, A, B, C or D |
 | `sim/bot.js` | test pilots for balancing |
@@ -71,7 +76,10 @@ State for the view and UI, besides the basics:
   bladeV, bladeH, mines, ram, return, overheated, stagger, dying`.
 - `warnings`: `[{id, kind, x, y, z, hw, hh, t, duration}]`, `t` counts down.
   Kinds: `beam`, `lane`, `dash` mark danger, `gap` marks the safe spot, `rear`
-  announces craft from behind the camera.
+  announces craft from behind the camera. A `lane` of lightning has `follows`: `true`
+  while it keeps to the ship (lead it), `false` once it is locked (leave it).
+- `bolts`: strikes on their way; `storm`: the thunderhead of the script that sends them;
+  `wind`: what pushes the ship now.
 - `beams`: live light blades `[{id, kind: 'vertical'|'horizontal', x, y, z, hw,
   hh, hd, t, from}]`. `living`: a breath; `dust` too: a wall of dust from wings.
 - `gates`: optional hoops `[{id, x, y, z, r, index, count, state: 'open'|'passed'|'missed'}]`.
@@ -132,9 +140,10 @@ Dust clapped out of wings (`dust`) is `dust.js`. A body with `gone` below 0 is h
 mist: grain by grain it goes, until at -1 only the slits of its eyes burn. The creatures of
 two stages are kept, the one on show and the one prepared last.
 
-Flags of a type in `ENEMIES`: `living` (`true`, `'insect'`, `'plant'`), `touchy` (the aim
+Flags of a type in `ENEMIES`: `living` (`true`, `'insect'`, `'plant'`, `'storm'`, `'jelly'`), `touchy` (the aim
 assist of the lasers leaves it alone), `bystander` (`true`, or the name of the path on which
 it is one: downing it helps the rank, letting it pass costs nothing). `onDown(state, e, source)` learns what killed it.
+`struck(state, e, bolt)` replaces the harm that lightning does, `rod` is how far beside its lane it still finds the creature.
 
 A long body (`spine`) stops shots; the rules of the boss decide what its touch does.
 A boss that is not killed has `updateBeaten` and stays in `state.enemies` until it is

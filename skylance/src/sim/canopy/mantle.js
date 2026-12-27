@@ -11,10 +11,10 @@ import { HALF, callBolt } from './lightning.js';
 
 const ARRIVE = 4.2;
 const HOLD = { ahead: 60, y: 14 };
-const STAY = 58;
+const STAY = 33;
 const OPEN = 5.6;
 const REST = 0.9;
-const BOLTS = 4.4;
+const BOLTS = 2.2;
 const ACTS = ['sparks', 'beat', 'sparks', 'tail'];
 
 const part = (name, x, y, z, radius, hp) => ({ name, x, y, z, radius, hp, maxHp: hp, open: false, openFor: 0, hitFlash: 0, charge: 0 });
@@ -28,14 +28,14 @@ const ATTACKS = {
 };
 
 export const MANTLE = {
-  hp: 50,
+  hp: 36,
   radius: 5.5,
   rod: 13,
   score: 4000,
   living: 'storm',
   keep: true,
   create(e) {
-    e.parts = [part('ventLeft', -9, -1.6, 3, 2.7, 12), part('ventRight', 9, -1.6, 3, 2.7, 12), part('maw', 0, -2.6, 6.5, 2.9, 26)];
+    e.parts = [part('ventLeft', -9, -1.6, 3, 2.7, 9), part('ventRight', 9, -1.6, 3, 2.7, 9), part('maw', 0, -2.6, 6.5, 2.9, 18)];
     Object.assign(e, { ahead: -46, y: 24, cycle: 0, boltIn: 2, missed: 0, tilt: 0, flap: 0, bank: 0 });
     setMode(e, 'arrive');
   },
@@ -78,7 +78,7 @@ export const MANTLE = {
       e.ahead += 24 * dt;
       if (e.modeT > 4.5) e.done = true;
     } else {
-      e.x = damp(e.x, Math.sin(e.t * 0.42) * 4, 1.2, dt);
+      if (!state.bolts.length) e.x = damp(e.x, Math.sin(e.t * 0.42) * 4, 1.2, dt); // else it lies still and waits for the strike
       e.y = damp(e.y, HOLD.y + Math.sin(e.t * 0.8) * 0.9, 1.6, dt);
       e.ahead = damp(e.ahead, HOLD.ahead, 1.6, dt);
       const open = e.parts.some((p) => p.open);

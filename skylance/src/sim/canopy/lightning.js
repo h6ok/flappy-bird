@@ -20,7 +20,7 @@ const REACH = 17;
 const STRIDE = 0.16;
 const DAMAGE = 12;
 /** To the ship: it comes often, so it hurts less than a blade. */
-const HARM = 0.5 * IMPACT.beam;
+const HARM = 0.62 * IMPACT.beam;
 
 /**
  * Let the storm take aim.

@@ -83,7 +83,7 @@ function enterPhase(state, e, phase) {
 }
 
 export const NIMBUS = {
-  hp: 119,
+  hp: 148,
   radius: 9,
   rod: 20,
   score: 17000,
@@ -92,15 +92,16 @@ export const NIMBUS = {
   lastBlast: 10,
   create(e) {
     e.parts = [
-      ...[-12, -4.2, 4.2, 12].map((x, i) => part(`knot${i}`, x, i % 3 ? -18 : -16, i % 3 ? 7 : 5, 2.6, 8)),
-      ...[-8.5, 0, 8.5].map((x, i) => part(`lamp${i}`, x, i === 1 ? -9.5 : -11.5, 3, 2.7, 11)),
-      part('heart', 0, -6.5, 9, 3.3, 54),
+      ...[-12, -4.2, 4.2, 12].map((x, i) => part(`knot${i}`, x, i % 3 ? -18 : -16, i % 3 ? 7 : 5, 2.6, 10)),
+      ...[-8.5, 0, 8.5].map((x, i) => part(`lamp${i}`, x, i === 1 ? -9.5 : -11.5, 3, 2.7, 14)),
+      part('heart', 0, -6.5, 9, 3.3, 66),
     ];
-    Object.assign(e, { bossPhase: 1, cycle: 0, missed: 0, broods: 0, taken: 0, boltIn: 1.2, damageTaken: 1, ahead: 150, y: 62, shut: 0, pulse: 0, calm: 0, lit: 0 });
+    Object.assign(e, { bossPhase: 1, cycle: 0, missed: 0, broods: 0, taken: 0, boltIn: 1.2, damageTaken: 1, ahead: 150, y: 62, shut: 0, pulse: 0, calm: 0, lit: 0, litAt: -1 });
     setMode(e, 'arrive');
   },
   struck(state, e, bolt) {
-    e.lit = 1;
+    // A strike has three feet, but the cloud lights up once: never more than two flares a second.
+    if (e.t - e.litAt > 0.5) Object.assign(e, { lit: 1, litAt: e.t });
     if (['arrive', 'pain', 'dying'].includes(e.mode)) return;
     const x = (bolt?.x ?? e.x) - e.x;
     const reach = HALF + (e.bossPhase === 3 ? 3 : -0.2);
@@ -137,7 +138,7 @@ export const NIMBUS = {
         setMode(e, 'rest');
       }
     } else {
-      e.x = damp(e.x, e.bossPhase === 2 ? Math.sin(e.t * 0.5) * 1.5 : Math.sin(e.t * 0.37) * 3, 1, dt);
+      if (!state.bolts.length) e.x = damp(e.x, e.bossPhase === 2 ? Math.sin(e.t * 0.5) * 1.5 : Math.sin(e.t * 0.37) * 3, 1, dt);
       e.y = damp(e.y, hover.y + Math.sin(e.t * 0.9) * 0.8, e.mode === 'pain' ? 1.4 : 1.8, dt);
       e.ahead = damp(e.ahead, hover.ahead, 1.3, dt);
       const open = current(e).some((p) => p.open);
