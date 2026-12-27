@@ -1,7 +1,7 @@
 /** 日本語テキスト。キーは en.js と同じ。 */
 export default {
   tagline: '紺碧の海岸を駆けるレールシューター',
-  stage: { coast: '紺碧の海岸' },
+  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁' },
   campaign: {
     title: '海岸の海図', places: '行き先', stage: 'ステージ{number}', fly: '出撃する', story: 'ストーリー', back: 'タイトルへ', noRank: '未出撃',
     unknown: '未知の海域', locked: '「{stage}」をクリアすると進めます。', uncharted: 'この先は、まだ誰も海図にしていない。',
@@ -16,9 +16,14 @@ export default {
       ['敵影', 'ダート、ガンシップ、機雷。海岸の中ほどを、ハロウが守っている。'],
       ['目標', 'ウォーデン。両腕に砲台、鉄の扉の奥に心臓がある。'],
     ],
+    reef: [
+      ['進路', '珊瑚のアーチと海藻の塔を抜け、船の墓場へ。途中で日が沈む。'],
+      ['生き物', '魚の群れ、唾を吐くイソギンチャク、鎧ガニ、漂うクラゲ。'],
+      ['目標', 'アンダートウ。体に並ぶ腫れた光と、開いた喉を狙え。'],
+    ],
   },
   story: { label: 'ストーリー', skip: 'スキップ', log: 'ログ', logTitle: 'これまでの会話', close: '閉じる' },
-  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ' },
+  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ' },
   difficulty: { easy: 'イージー', normal: 'ノーマル', hard: 'ハード' },
 
   menu: {
@@ -74,14 +79,14 @@ export default {
     noBombs: 'ボムなし', twin: 'ツイン', lock: 'ロック',
     obstacle: '障害物', behind: '後方注意', shieldLow: 'シールド低下',
   },
-  pop: { part: '部位破壊', formation: '編隊撃破', gates: 'リング全通過', bonus: 'ボーナス', ring: 'リング {index}/{count}' },
+  pop: { part: '部位破壊', freed: '光を解放', formation: '編隊撃破', gates: 'リング全通過', bonus: 'ボーナス', ring: 'リング {index}/{count}' },
   toast: {
     ring: 'シールド回復', ringValue: '+30', bomb: 'スマートボム', bombValue: '+1', laser: 'ツインレーザー', laserValue: '装備',
   },
   banner: {
     mission: 'ミッション{number}',
     lost: 'ランサー大破', rebuilt: '予備機で復帰', livesOne: '残り1機', livesMany: '残り{count}機',
-    warning: '警告', bossRising: '巨大兵器、海中より浮上',
+    warning: '警告', rising: { coast: '巨大兵器、海中より浮上', reef: '巨大な生き物、礁の下より浮上' },
   },
   rollHint: { keyboard: 'Q / E でロール', mouse: 'Q / E でロール', gamepad: 'LB / RB でロール', touch: 'フリックでロール' },
   hint: {
@@ -96,6 +101,7 @@ export default {
 
   boss: {
     warden: 'ウォーデン', wardenTitle: '海に沈んだ灯台要塞',
+    undertow: 'アンダートウ', undertowTitle: '珊瑚礁の大海蛇',
     harrow: 'ハロウ', harrowTitle: '重迎撃機',
   },
   speaker: {
@@ -143,6 +149,16 @@ export default {
     'It is going to ram! Cross to the other side!': '体当たりが来る！反対側へ逃げて！',
     'It is cooking itself. Every shot counts double now.': '自分の熱で焼けておる。今なら威力は倍だ。',
     "Light's out, big guy! Lancer, you beauty!": '消灯だぜ、デカブツ！ランサー、最高だ！',
+
+    'There it is. It is... beautiful. Keep moving, Lancers.': '来たわ。……なんて、きれい。ランサー各機、動き続けて。',
+    'Undertow. Easy now, old friend. Easy.': 'アンダートウ。落ち着け、古い友よ。落ち着くんだ。',
+    'Its gills are swollen with light. Aim there.': 'えらが光って腫れてる。狙うのは、そこよ。',
+    'It coils when it is afraid. The lights on its flank!': '怯えると、とぐろを巻くんだ。脇腹の光を狙え！',
+    'Are we flying through it? We are flying through it!': 'これ、あいつの輪の中だよな？ 輪の中を飛んでるよな！？',
+    'The last light is in its throat. Wait until it opens.': '最後の光は喉の奥よ。口を開けるまで待って。',
+    'So we wait for the teeth. Lovely. Big fan of the teeth.': 'つまり、牙が見えたら撃て、と。いいね、牙。大好きだ。',
+    'The lights are gone. Hold your fire, all of you.': '光が消えた。全機、もう撃たんでくれ。',
+    'It is breathing easy. Look, it is swimming away.': '呼吸が落ち着いてる。……見て、泳いでいくわ。',
   },
 
   unsupported: {
