@@ -168,15 +168,15 @@
 .banner.on { opacity: 1; visibility: visible; transition-delay: 0s; }
 .banner h2 { line-height: 1; font-weight: 800; }
 .banner > * { position: relative; }
-.banner.intro { padding: 0.9rem 1rem 1rem; background: linear-gradient(90deg, transparent, var(--glass) 28% 72%, transparent); }
+.banner.intro { padding: 0.45rem 1rem 0.5rem; background: linear-gradient(90deg, transparent, var(--glass) 28% 72%, transparent); }
 /* Every card takes the place of the course line, well above the aim point. */
 .banner:is(.on, .leaving) ~ .hud-centre { opacity: 0; }
 .hud-centre { transition: opacity 0.35s; }
 .banner.intro::before, .banner.intro::after { content: ""; position: absolute; left: 20%; right: 20%; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); animation: open 0.7s var(--pop); }
 .banner.intro::before { top: 0; }
 .banner.intro::after { bottom: 0; }
-.banner.intro h2 { margin: 0.15rem 0 0.4rem; font-size: clamp(2.2rem, 6.5vw, 4rem); letter-spacing: 0.1em; font-style: italic; animation: track 0.8s var(--pop); }
-.banner.intro .label { font-size: 1.05rem; }
+.banner.intro h2 { margin: 0.1rem 0 0.2rem; font-size: min(4rem, 6.5vw, 8.3dvh); letter-spacing: 0.1em; font-style: italic; animation: track 0.8s var(--pop); }
+.banner.intro .label { font-size: 0.9rem; }
 @keyframes open { from { transform: scaleX(0); } }
 @keyframes track { from { opacity: 0; transform: scaleX(1.25); } }
 /* Shots may already fly: the warning and the word of a lost craft stay between score and lives. */
@@ -203,7 +203,7 @@
 .stripes:last-child::before { animation-direction: reverse; }
 @keyframes march { to { transform: translateX(3.233rem); } }
 
-.hints { position: absolute; left: 50%; top: calc(var(--edge-top) + 3.7rem); width: max-content; max-width: max(24rem, min(66vw, 100vw - 2 * var(--edge) - 27rem)); text-wrap: balance; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
+.hints { position: absolute; left: 50%; top: calc(var(--edge-top) + 3.1rem); width: max-content; max-width: max(24rem, min(66vw, 100vw - 2 * var(--edge) - 27rem)); text-wrap: balance; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.8; opacity: 0; transition: opacity 0.4s; }
 .hints span { display: inline-block; margin: 0 0.3rem; white-space: nowrap; }
 .hints.on { opacity: 1; }
 /* The hints wait until the mission card has gone. */
@@ -240,11 +240,10 @@
 #hud.up .radio-face { width: 4.4rem; height: 4.4rem; }
 #hud.up .radio-text { font-size: 0.95rem; }
 
-@media (min-aspect-ratio: 4/5) {
-  /* With the radio up there the hints take the place of the course line, and the radio waits below the mission card. */
+@media (min-aspect-ratio: 801/1000) {
+  /* With the radio up there the hints take the place of the course line. */
   #hud.up .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); line-height: 1.7; }
   #hud.up .hints.on ~ .hud-centre { opacity: 0; }
-  #hud.up .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(6.4rem); }
   /* The radio is up there as well: a slim warning stays above it. */
   :where(#hud.up) .banner:is(.warning, .alert) { --tip: 0.9rem; }
   :where(#hud.up) .banner:is(.warning, .alert) h2 { font-size: 1.3rem; margin-top: 0.1rem; }
@@ -268,7 +267,8 @@
   .energy { width: auto; }
   .meter p { height: 1.2rem; margin-bottom: 0.1rem; white-space: nowrap; }
   .arms { align-self: center; flex-direction: column; align-items: flex-end; gap: 0; min-width: 3.4rem; min-height: 0; font-size: 0.95rem; }
-  .guns { font-size: 0.75rem; }
+  .arms { margin-block: -0.25rem; } /* two rows reach into the padding instead of making the strip higher */
+  .guns { margin-top: -0.2rem; font-size: 0.75rem; }
   .guns:not(.on) { display: none; }
   .hud-centre { top: calc(var(--edge-top) + 6rem); width: calc(100vw - 2 * var(--edge)); }
   .course { padding: 0.35rem 0.5rem; background: none; }
@@ -299,14 +299,18 @@
   .banner.intro { top: calc(var(--edge-top) + 5.9rem); padding: 0.3rem 1rem 0.35rem; }
   .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2.1rem; }
   .banner.intro .label { font-size: 0.85rem; }
-  #hud .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(4.4rem); }
   #hud .banner.fight { height: 1.3rem; }
   #hud .banner.fight h2 { font-size: 1.1rem; }
   /* The hints take the place of the course line: further down the aim would run into them. */
   .hints, #hud.up .hints { top: calc(var(--edge-top) + 5.9rem); max-width: 96vw; padding: 0 0.8rem; font-size: 0.78rem; line-height: 1.55; }
   .hints.on ~ .hud-centre { opacity: 0; }
   /* The key caps make them taller. */
+  #game:not([data-device="touch"]) .hints { margin-top: 0.25rem; }
   #game:not([data-device="touch"]) .banner:not(.on, .leaving) ~ .hints.on ~ .radio.on { transform: translateY(1.2rem); }
+}
+/* Three rows of them in Japanese. */
+@media (max-width: 400px) {
+  #game:not([data-device="touch"]) .banner:not(.on, .leaving) ~ .hints.on ~ .radio.on { transform: translateY(2.2rem); }
 }
 /* A short phone held upright: a flatter radio stays above the aim when the craft climbs. */
 @media (max-aspect-ratio: 4/5) and (max-height: 740px) {
@@ -314,11 +318,24 @@
   .radio-name { line-height: 1.1; }
   .radio-text, #hud.up .radio-text { min-height: 2.4em; font-size: 0.85rem; line-height: 1.2; }
 }
-/* The smallest phones: the name stands in the first line of the message. */
+/* Small phones: the name stands in the first line of the message. */
+@media (max-aspect-ratio: 4/5) and (max-height: 660px) {
+  .radio-name { float: left; margin-right: 0.5rem; line-height: 1.275; }
+}
 @media (max-aspect-ratio: 4/5) and (max-height: 600px) {
+  :root { --edge-top: max(0.4rem, env(safe-area-inset-top)); }
+  /* Everything closer together, so that the radio ends above the aim even when that swings up. */
+  .hud-status, #game[data-device="touch"] .hud-status { padding-block: 0.15rem 0.25rem; }
+  .meter p { height: 1rem; margin-bottom: 0.05rem; line-height: 1rem; }
+  .guns { line-height: 1; }
+  .hud-centre { top: calc(var(--edge-top) + 5.5rem); }
+  .hints, #hud.up .hints, .banner, .banner.intro, .banner:is(.warning, .alert) { top: calc(var(--edge-top) + 5.4rem); }
+  .radio, #hud.up .radio { top: calc(var(--edge-top) + 8rem); border-bottom-width: 2px; }
+  .radio-body { padding-block: 0.1rem 0.05rem; }
+  .banner.intro { padding-block: 0.15rem 0.2rem; }
+  .banner.intro h2 { font-size: 1.6rem; }
   .banner:is(.warning, .alert) { column-gap: 0.5rem; }
   .banner:is(.warning, .alert) h2 { font-size: 1.2rem; }
-  .radio-name { float: left; margin-right: 0.5rem; line-height: 1.275; }
   .radio-face, #hud.up .radio-face { width: 2.8rem; }
   .radio-text, #hud.up .radio-text { min-height: 2.55em; font-size: 0.8rem; }
 }
@@ -349,11 +366,10 @@
   .radio-name { margin: 0; font-size: 0.7rem; }
   .radio-name b { font-size: 0.8rem; }
   #hud.up .radio-text { min-height: 2.5em; font-size: 0.85rem; }
-  .banner.intro { left: 27%; right: 27%; padding: 0.3rem 0 0.4rem; }
-  .banner.intro h2 { margin: 0 0 0.15rem; font-size: 2rem; white-space: nowrap; }
-  .banner.intro .label { font-size: 0.8rem; }
-  .banner.intro p:last-child { font-size: 0.85rem; }
-  #hud.up .banner.intro:is(.on, .leaving) ~ .radio { transform: translateY(2.4rem); }
+  .banner.intro { left: 27%; right: 27%; padding: 0.15rem 0 0.2rem; }
+  .banner.intro h2 { margin: 0; font-size: 1.6rem; white-space: nowrap; }
+  .banner.intro .label { font-size: 0.75rem; line-height: 1.15; }
+  .banner.intro p:last-child { font-size: 0.8rem; line-height: 1.2; }
   /* The hints take the place of the course line too. */
   .hints, #hud.up .hints { top: var(--edge-top); max-width: calc(100vw - 2 * var(--edge) - 24rem); padding: 0 0.8rem; line-height: 1.5; }
   .hints.on ~ .hud-centre { opacity: 0; }
@@ -369,4 +385,6 @@
 @media (max-height: 500px) and (max-width: 700px) {
   .hints, #hud.up .hints { max-width: calc(100vw - 2 * var(--edge) - 27rem); padding: 0 0.4rem; font-size: 0.75rem; line-height: 1.7; }
   .banner:is(.warning, .alert) { right: calc(var(--edge) + 8.9rem); }
+  /* In a turn the aim swings towards the radio. */
+  #hud.up .radio { width: calc(50vw - var(--edge) - 8.5rem); }
 }

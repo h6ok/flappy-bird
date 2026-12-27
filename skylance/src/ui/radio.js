@@ -27,6 +27,7 @@ export function createRadio(root, announcer, onSpeak) {
   const [typed, unread] = root.querySelector('.radio-text').children;
   const queue = [];
   let current = null;
+  let silent = false;
   let age = 0;
   let shown = 0;
 
@@ -51,7 +52,12 @@ export function createRadio(root, announcer, onSpeak) {
   return {
     say(speaker, text) {
       queue.push({ speaker: speakerId(speaker), text: radioLine(text) });
-      if (!current) open(queue.shift());
+      if (!current && !silent) open(queue.shift());
+    },
+    /** While silent, messages wait in the queue; a message already open goes on. */
+    silence(on) {
+      silent = on;
+      if (!silent && !current && queue.length) open(queue.shift());
     },
     clear() {
       queue.length = 0;
@@ -70,7 +76,7 @@ export function createRadio(root, announcer, onSpeak) {
         if (count === text.length) root.classList.remove('talking');
       }
       if (age < typingSeconds(text) + hold(text, queue.length > 0)) return;
-      if (queue.length) open(queue.shift());
+      if (queue.length && !silent) open(queue.shift());
       else {
         current = null;
         root.classList.remove('on');

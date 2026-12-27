@@ -46,9 +46,10 @@ export default {
   },
 
   next: {
-    top: '最高ランク達成', lost: 'ミッションを成功させればランクアップ',
-    hits: 'あと{value}機撃破でランク{rank}', accuracy: '命中率{value}%でランク{rank}', chain: '{value}連鎖でランク{rank}',
-    formations: '編隊撃破あと{value}つでランク{rank}', damage: '被ダメージ{value}以下でランク{rank}', most: '伸びしろは「{figure}」',
+    top: '最高ランク達成', close: '次のランクまであと少し', lost: 'ミッションを成功させればランクアップ',
+    one: '{a}でランク{rank}', two: '{a}、{b}でランク{rank}', goal: '次の目標：{a}',
+    hits: 'あと{value}機撃破', accuracy: '命中率{value}%', chain: '{value}連鎖',
+    formations: '編隊撃破あと{value}つ', damage: '被ダメージ{value}以下', lives: '残機{value}',
   },
 
   hud: {
