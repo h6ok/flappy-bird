@@ -12,7 +12,7 @@ const WING = [
   { edge: [2.0, -0.345, -1.7], chord: 0.6, thick: 0.04 },
 ];
 
-export function buildWing(options) {
+export function* buildWing(options) {
   const kit = createKit();
   // Knuckle between the hinge plates, spar and root fairing.
   kit.at({ turn: [-Math.PI / 2, 0, 0] }, () => kit.lathe([[0.08, 0.125, P.dark], [0.08, 0.2, P.steel], [0.06, 0.215, P.steel], [-0.06, 0.215, P.steel], [-0.08, 0.2, P.steel], [-0.08, 0.125, P.dark]], { segments: 22 }));
@@ -44,11 +44,11 @@ export function buildWing(options) {
     { edge: [2.08, -0.4, -1.42], chord: 0.6, thick: 0.02 },
     { edge: [2.2, -0.66, -1.12], chord: 0.3, thick: 0.01 },
   ], (c, s) => (s > 0.65 ? P.amber : P.slate));
-  return kit.build({ ...options, welded: true });
+  return yield* kit.buildInSteps({ ...options, welded: true });
 }
 
 /** Trailing-edge flap, relative to its own hinge line. */
-export function buildFlap(options) {
+export function* buildFlap(options) {
   const kit = createKit();
   const shape = [{ edge: [0.02, 0, -0.03], chord: 0.4, thick: 0.045 }, { edge: [1.02, -0.185, -0.655], chord: 0.3, thick: 0.032 }];
   kit.blade(shape, (c) => (c < 0.2 ? P.graphite : P.slate), { steps: 5 });
@@ -60,5 +60,5 @@ export function buildFlap(options) {
     const [x, y, z] = flap(s, 0.05, -1, 0.02);
     kit.at({ move: [x, y, z], turn: [0, 0, -0.18] }, () => kit.box(0.06, 0.07, 0.3, P.graphite, 0.2));
   }
-  return kit.build({ ...options, welded: true });
+  return yield* kit.buildInSteps({ ...options, welded: true });
 }

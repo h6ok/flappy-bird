@@ -16,17 +16,23 @@ const STRAKE = [
   { edge: [0.72, 0.02, -1.0], chord: 1.2, thick: 0.045 },
 ];
 
-function addFuselage(kit) {
+function addHull(kit) {
   kit.loft(HULL, [
     [-2.2, 0.36, 0.2, 0, 0], [-1.5, 0.47, 0.3, 0, 0.02], [-0.7, 0.55, 0.4, 0, 0.05], [0.2, 0.56, 0.47, 0, 0.06],
     [1.0, 0.5, 0.47, 0, 0.06], [1.7, 0.42, 0.4, 0, 0.05],
   ], HULL_PAINT, { front: P.coal });
   // Collar that carries the fork.
   kit.loft(HULL, [[-2.32, 0.37, 0.19, 0, 0], [-2.26, 0.4, 0.225, 0, 0], [-2.05, 0.42, 0.24, 0, 0.005]], [P.graphite], { smooth: 1, round: 0.08 });
+}
+
+function addSpine(kit) {
   // Dorsal spine: slate housing, amber keel, exhaust gills.
   kit.loft([[1, 0], [0.62, 0.8], [0.34, 1], [-0.34, 1], [-0.62, 0.8], [-1, 0]], [
     [0.16, 0.2, 0.18, 0, 0.44], [0.55, 0.25, 0.27, 0, 0.44], [1.3, 0.22, 0.24, 0, 0.42], [2.15, 0.12, 0.13, 0, 0.38],
   ], [P.slate, P.pale, P.amber, P.pale, P.slate, P.slate], { front: P.graphite, rake: -0.5 });
+}
+
+function addCheeks(kit) {
   kit.bothSides(() => {
     for (let i = 0; i < 4; i++) kit.at({ move: [0.225 - i * 0.004, 0.55, 0.62 + i * 0.15], turn: [0, 0, 1.12] }, () => kit.box(0.13, 0.05, 0.07, P.graphite, 0.2));
     // Cheek armour with the pilot's name, and a sensor blister in front of it.
@@ -158,15 +164,13 @@ function addBelly(kit) {
   });
 }
 
-export function buildAirframe() {
+/** @returns {Generator<void, import('three').BufferGeometry>} yields wherever it may be interrupted */
+export function* buildAirframe() {
   const kit = createKit();
-  addFuselage(kit);
-  addFork(kit);
-  addCockpit(kit);
-  kit.bothSides(() => addEnginePod(kit));
-  addShoulders(kit);
-  addTail(kit);
-  addVentralFins(kit);
-  addBelly(kit);
-  return kit.build({ welded: true });
+  const pods = (kit) => kit.bothSides(() => addEnginePod(kit));
+  for (const add of [addHull, addSpine, addCheeks, addFork, addCockpit, pods, addShoulders, addTail, addVentralFins, addBelly]) {
+    add(kit);
+    yield;
+  }
+  return yield* kit.buildInSteps({ welded: true });
 }

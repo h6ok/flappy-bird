@@ -7,7 +7,7 @@ import { sharedPools } from './effects/shared.js';
 import { COLOR, LOOK } from './effects/styles.js';
 import { createClock, prefersReducedMotion, random, smoothstep } from './effects/timing.js';
 import { RELAUNCH, VICTORY, fallOffset, fallTime, relaunchOffset, victoryOffset } from './ship/flourish.js';
-import { createModel } from './ship/model.js';
+import { buildModel } from './ship/model.js';
 import { createSea } from './ship/sea.js';
 import { createShell } from './ship/shell.js';
 import { createTrails } from './ship/trails.js';
@@ -35,9 +35,11 @@ function createSpring(stiffness, damping) {
   };
 }
 
-export function createShip(scene) {
+/** @yields wherever the start-up may interrupt it */
+export function* createShip(scene) {
   const { particles, beams } = sharedPools(scene);
-  const { root, anchors, wings, setPose, setLook } = createModel();
+  const { root, anchors, wings, setPose, setLook } = yield* buildModel();
+  yield;
   const ship = new THREE.Group();
   ship.add(root);
   scene.add(ship);
