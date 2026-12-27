@@ -451,6 +451,41 @@ test.describe('SKYLANCE interface', () => {
       }
       expect(hidden).toEqual([]);
 
+      // Popups keep clear of every read-out, wherever their cause is: ahead, beside, behind, or already left behind.
+      await page.evaluate(() => window.run(3.5)); // the cards are gone
+      const popped = await page.evaluate(() => {
+        const { state } = window.skylance;
+        const found = new Set();
+        let seen = 0;
+        const look = (when) => {
+          const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [e.className, e.getBoundingClientRect()]);
+          const panels = boxes('.hud-score, .hud-centre, .hud-lives, .hud-pause, .hud-status, .toast, .radio.on, .hints.on, .banner.on, .pad');
+          for (const [name, a] of boxes('.pop span').map(([, box]) => ['pop', box])) {
+            seen += 1;
+            if (a.left < 0 || a.right > innerWidth) found.add(`${when}: ${name} leaves the screen`);
+            for (const [panel, b] of panels) if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.add(`${when}: over ${panel}`);
+          }
+        };
+        const animated = () => document.querySelectorAll('.pop span').forEach((e) => e.getAnimations().forEach((move) => { move.pause(); }));
+        for (const [x, y, ahead] of [[0, 0, -4], [0, 0, 2], [-9, -4, 3], [9, -4, 3], [-14, 0, -6], [14, 3, -20], [-6, -5, 12], [6, 8, 12], [-12, 9, 25], [12, 14, 25], [0, 16, 30], [0, 2, 40]]) {
+          document.querySelector('.pops').replaceChildren();
+          const { x: px, y: py, z: pz } = state.player;
+          const at = { x: px + x, y: py + y, z: pz - ahead };
+          state.player.invulnerable = 9;
+          state.events.push({ type: 'gate', index: 0, passed: 1, count: 6, ...at }, { type: 'partDown', id: 1, enemy: 'undertow', part: 'heart0', score: 500, ...at }, { type: 'formation', bonus: 600, ...at },
+            { type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+          for (let i = 0; i < 9; i++) {
+            window.run(0.099);
+            animated();
+            // The game's clock runs ahead of the browser's: put the animation where it would be.
+            document.querySelectorAll('.pop span').forEach((e) => e.getAnimations().forEach((move) => { move.currentTime = Math.min((i + 1) * 99, move.effect.getComputedTiming().endTime - 1); }));
+            look(`${x},${y},${ahead}`);
+          }
+        }
+        return { seen: seen > 100, found: [...found] };
+      });
+      expect(popped).toEqual({ seen: true, found: [] });
+
       // In the boss fight the gauge of the boss stays in sight, too.
       await page.evaluate(() => {
         const { state } = window.skylance;
@@ -618,6 +653,35 @@ test.describe('SKYLANCE interface', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
     await expect(page.locator('.briefing')).toBeVisible(); // no story again
+  });
+
+  test('after the reef the story goes on, and the next place is announced but closed', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('skylance.records', localStorage.getItem('skylance.records') ?? JSON.stringify({ coast: { normal: { score: 100, rank: 'C', cleared: true } } }));
+    });
+    await open(page);
+    await page.evaluate(() => {
+      window.skylance.start({ seed: 3, stage: 'reef' });
+      const { state, advance: run } = window.skylance;
+      run(0.1);
+      Object.assign(state, { score: 52300, hits: 120, status: 'clear' });
+      Object.assign(state.stats, { shotsFired: 400, shotsHit: 160, enemiesSpawned: 89, formations: 9, maxChain: 2, damageTaken: 60 });
+      state.events.push({ type: 'clear' });
+      run(6.1);
+    });
+    const result = page.locator('.results');
+    await expect(result).toContainText('SUNKEN REEF');
+    await expect(result).not.toContainText(/warden|coast/i);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('.story-text')).toContainText('Undertow');
+    for (let i = 0; i < 3 && await page.locator('.story').isVisible(); i++) await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('button', { name: 'SPORE VALLEY, still closed' })).toBeFocused();
+    await expect(page.locator('.place-name')).toHaveText('SPORE VALLEY');
+    await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeDisabled();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('button', { name: 'SUNKEN REEF, completed' })).toBeFocused();
+    await expect(page.locator('.medals .chosen')).toContainText('52,300');
+    await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeEnabled();
   });
 
   test('the briefing shows how a stage loads, and tries again when that fails', async ({ page }) => {
