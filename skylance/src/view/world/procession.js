@@ -16,7 +16,7 @@ const DIRECTIONS = 32;
 /** The nearest lane stays free this far around the start, where the title's craft stands. */
 const STAGE_CLEAR = 85;
 /** Ground cover is placed this far ahead; beyond, the water hides it. */
-const COVER = { ahead: 150, behind: 24, near: 30, capacity: 64, row: 5, perRow: 4, wide: 62 };
+const COVER = { ahead: 150, behind: 24, near: 17, capacity: 64, row: 5, perRow: 4, wide: 62 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const modulo = (a, b) => ((a % b) + b) % b;
@@ -47,7 +47,7 @@ function footprint({ attributes: { position } }) {
  * @param {(x: number, along: number) => number} options.ground height of the ground
  * @param {number} [options.detail] copies further away than this use the light version
  */
-export function createProcession({ models, material, plan, lanes, ground, detail = 66 }) {
+export function createProcession({ models, material, plan, lanes, ground, detail = 60 }) {
   const root = new THREE.Group();
   const kinds = new Map();
   const { biomeAt, biomes, landmarks, spans = [] } = plan;
@@ -71,6 +71,8 @@ export function createProcession({ models, material, plan, lanes, ground, detail
     kinds.set(name, { near: instanced(geometry, capacity), far: instanced(models.far(name), capacity), reach: footprint(geometry) });
   }
 
+  const nearest = new Map(); // how near the nearest copy of each mesh is
+  let eye = 0;
   const helper = new THREE.Object3D();
   function put(name, close, x, y, z, scale, turn, stretch = 1) {
     const kind = kinds.get(name);
@@ -81,6 +83,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
     helper.scale.set(scale, scale * stretch, scale);
     helper.updateMatrix();
     mesh.setMatrixAt(mesh.count, helper.matrix);
+    nearest.set(mesh, Math.min(nearest.get(mesh) ?? Infinity, Math.hypot(x, eye - z)));
     mesh.count += 1;
   }
   /** Distance from the rail that keeps a turned model out of the corridor. */
@@ -109,7 +112,7 @@ export function createProcession({ models, material, plan, lanes, ground, detail
       const last = step ? Math.floor((distance + AHEAD - at) / step) : 0;
       for (let n = first; n <= last; n += 1) {
         const away = at + n * step - distance;
-        if (away >= -behind && away <= AHEAD) put(model, Math.abs(away) < detail * 1.5, 0, 0, -(away + distance), size, turn + (n % 2) * Math.PI);
+        if (away >= -behind && away <= AHEAD) put(model, Math.abs(away) < detail * 1.25, 0, 0, -(away + distance), size, turn + (n % 2) * Math.PI);
       }
     }
   }
@@ -149,7 +152,17 @@ export function createProcession({ models, material, plan, lanes, ground, detail
     }
   }
 
+  /** Hidden, so that a second material is compiled ahead. */
+  const sample = instanced(new THREE.BufferGeometry(), 1);
+  root.remove(sample);
+
   return {
+    sample,
+    /** Draw everything with another material. */
+    wear(next) {
+      for (const mesh of root.children) mesh.material = next;
+      material = next;
+    },
     object: root,
     names,
     /** One building step per model. */
@@ -168,12 +181,16 @@ export function createProcession({ models, material, plan, lanes, ground, detail
       behind = wanted;
       const narrow = lookBack ? 0 : screen;
       for (const mesh of root.children) mesh.count = 0;
+      nearest.clear();
+      eye = -step * 15;
       placeSights(step * 15, narrow);
       lanes.forEach((lane, index) => placeLane(lane, index, step * 15, narrow));
       placeCover(step * 15);
       for (const mesh of root.children) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.visible = mesh.count > 0;
+        // From near to far, so that little is painted twice. Whole numbers are for the rest of the world.
+        mesh.renderOrder = mesh.visible ? Math.min(0.9, nearest.get(mesh) / 1000) : 0;
       }
     },
   };

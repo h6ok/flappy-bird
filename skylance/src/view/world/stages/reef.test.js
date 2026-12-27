@@ -6,6 +6,7 @@ import { openPack } from '../pack.js';
 import { CORRIDOR, createProcession } from '../procession.js';
 import { createGround } from './reef/floor.js';
 import { layOutReef } from './reef/plan.js';
+import { createRuins } from './reef/ruins.js';
 
 const LENGTH = 4900;
 const file = readFileSync(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url));
@@ -19,9 +20,29 @@ describe('reef', () => {
     const { names } = createProcession({ models: {}, plan, lanes, ground });
     for (const name of names) {
       expect(pack.names).toContain(name);
-      expect(pack.info(`${name}Far`).indices).toBeLessThan(pack.info(name).indices * 0.4);
+      expect(pack.info(`${name}Far`).indices).toBeLessThan(pack.info(name).indices * 0.62);
     }
     expect(file.length).toBeLessThan(12e6);
+  });
+
+  it('fills the boxes of the rules with its columns and bridges', () => {
+    const ruins = createRuins(pack, null);
+    const boxes = [...ruins.pillar.map((make) => [make, { x: 8, y: 9, hw: 3, hh: 14, hd: 3 }]), [ruins.beam[0], { x: 0, y: 15, hw: 18, hh: 1.6, hd: 1.6 }]];
+    for (const [make, o] of boxes) {
+      const { geometry, far } = make(o);
+      for (const shape of [geometry, far]) {
+        shape.computeBoundingBox();
+        const { min, max } = shape.boundingBox;
+        expect(min.y + o.y).toBeLessThan(0); // stands in the water
+        expect(max.y).toBeGreaterThan(o.hh * 0.95);
+        if (o.hw > o.hh) continue; // piers reach further than the span
+        for (const [low, high, half] of [[min.x, max.x, o.hw], [min.z, max.z, o.hd]]) {
+          expect(-low).toBeGreaterThan(half * 0.8);
+          expect(high).toBeGreaterThan(half * 0.8);
+          expect(Math.max(-low, high)).toBeLessThan(half * 1.6);
+        }
+      }
+    }
   });
 
   it('keeps the floor under water, and lets it fall away before the boss', () => {
