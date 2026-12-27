@@ -68,6 +68,8 @@ for (const { name, root } of targets) {
 
 test('SKYLANCE starts from the keyboard and pauses', async ({ page }) => {
   const site = await serveStatic(repoRoot, '/flappy-bird/');
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(error.message));
   try {
     await page.goto(`${site.url}skylance/index.html`);
     await expect(page.locator('#menu h1')).toBeVisible();
@@ -83,15 +85,18 @@ test('SKYLANCE starts from the keyboard and pauses', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
 
-    // From then on two confirms are enough.
+    // From then on two confirms are enough, even while the models are still being built.
     await page.reload();
     await expect(page.locator('#menu h1')).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(screen).toHaveAttribute('data-screen', 'chart');
     await page.keyboard.press('Enter');
     await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+    await expect(page.locator('#view')).toHaveCSS('opacity', '1');
     await page.keyboard.press('KeyP');
     await expect(page.locator('#game')).toHaveAttribute('data-status', 'paused');
+    expect(await countColours(page, await page.screenshot())).toBeGreaterThan(60);
+    expect(problems).toEqual([]);
   } finally {
     site.close();
   }

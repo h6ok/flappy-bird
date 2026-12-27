@@ -15,6 +15,10 @@ export const COLOR = {
   ring: [3, 1.7, 0.15],
   bomb: [3, 0.35, 0.12],
   upgrade: [0.1, 2.6, 1.5],
+  // Creatures: violet blood that pales into light. Magenta, amber and teal keep their meaning.
+  ichor: [0.75, 0.42, 3.4],
+  soul: [1.7, 1.9, 2.7],
+  plankton: [0.05, 0.9, 2.2],
 };
 
 const smoke = [0.1, 0.1, 0.13];
@@ -34,5 +38,18 @@ export const LOOK = {
   spray: { kind: KIND.SMOKE, life: 0.55, size: [0.4, 2.2], hot: [0.75, 0.86, 0.92, 0.2], cold: [0.8, 0.9, 0.95, 0.05], drag: 1.5, gravity: 15 },
   droplet: { kind: KIND.STREAK, life: 0.55, size: [0.09, 0.05], hot: [0.6, 0.72, 0.8, 0.6], cold: [0.5, 0.65, 0.7, 0.3], gravity: 24, tail: 0.05 },
   damage: { kind: KIND.FIRE, life: 0.65, size: [0.3, 1.5], hot: [2.2, 0.5, 0.04, 0.6], cold: [0.07, 0.07, 0.09, 0.5], drag: 1.2, gravity: -3, spin: 2 },
+  // Creatures.
+  soul: { kind: KIND.MOTE, life: 1.9, size: [0.85, 0.3], hot: [...COLOR.ichor, 0.9], cold: [1.9, 2, 2.5, 0.7], drag: 0.25, gravity: -2.4 },
+  ichor: { kind: KIND.STREAK, life: 0.8, size: [0.24, 0.08], hot: [...COLOR.ichor, 1], cold: [2, 2.1, 2.8, 0.8], drag: 1.4, gravity: 13, tail: 0.06 },
+  ripple: { kind: KIND.RING, life: 0.45, size: [0.4, 2.6], hot: [...COLOR.ichor, 0.75], cold: [1.2, 1.3, 2.2, 0.3] },
+  drip: { kind: KIND.STREAK, life: 0.55, size: [0.2, 0.08], hot: [2.6, 0.05, 0.9, 0.9], cold: [1, 0.05, 0.8, 0.5], gravity: 18, tail: 0.05 },
+  ink: { kind: KIND.SMOKE, life: 2.6, size: [0.5, 2], hot: [0.04, 0.03, 0.12, 0.4], cold: [0.1, 0.08, 0.24, 0.2], gravity: -0.5, spin: 0.5 },
+  bubble: { kind: KIND.BUBBLE, life: 1.6, size: [0.16, 0.5], hot: [0.6, 0.9, 1.1, 0.8], cold: [0.7, 0.95, 1.2, 0.8], drag: 0.6, gravity: -2.4 },
+  // Water moved by something huge.
+  jet: { kind: KIND.STREAK, life: 1.5, size: [0.42, 0.16], hot: [0.95, 1.05, 1.15, 0.8], cold: [0.7, 0.85, 0.95, 0.4], gravity: 20, tail: 0.1 },
+  pour: { kind: KIND.STREAK, life: 0.95, size: [0.2, 0.34], hot: [0.9, 1.02, 1.12, 0.65], cold: [0.75, 0.9, 1, 0.35], gravity: 20, tail: 0.13 },
+  mist: { kind: KIND.SMOKE, life: 1.1, size: [0.6, 2.2], hot: [0.9, 1, 1.05, 0.36], cold: [0.8, 0.9, 1, 0.06], gravity: 11 },
+  // The craft in glowing shallows.
+  plankton: { kind: KIND.MOTE, life: 1.7, size: [0.5, 0.25], hot: [...COLOR.plankton, 0.8], cold: [0.05, 0.5, 1.5, 0.4] },
   arc: { kind: KIND.STREAK, life: 0.22, size: [0.08, 0.04], hot: [0.6, 2.4, 5, 1], cold: [0.2, 0.9, 3.5, 0.7], drag: 2, gravity: 10, tail: 0.04 },
 };

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 export const BEAM_BUDGET = 256;
 
-export const BEAM = { GLOW: 0, BOLT: 1, HOSTILE: 2, FLAME: 3, CHARGE: 4 };
+export const BEAM = { GLOW: 0, BOLT: 1, HOSTILE: 2, FLAME: 3, CHARGE: 4, GLOB: 5 };
 
 const STRIDE = 14;
 
@@ -39,7 +39,8 @@ const vertexShader = /* glsl */ `
     vRadii = vec2(1.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // Hostile fire that has passed the craft fades before it fills the screen.
-    if (aStyle.x == 2.0) vColor.a *= smoothstep(2.0, 8.0, a.w);
+    bool hostile = aStyle.x == 2.0 || aStyle.x == 5.0;
+    if (hostile) vColor.a *= smoothstep(2.0, 8.0, a.w);
     if (a.w < NEAR && b.w < NEAR) return;
     // Clip the end that is behind the lens, so passing shots slide out of view.
     if (a.w < NEAR) {
@@ -56,7 +57,7 @@ const vertexShader = /* glsl */ `
     vec2 pb = b.xy / b.w * stretch;
     float ra = from.w * projectionMatrix[1][1] / a.w;
     float rb = to.w * projectionMatrix[1][1] / b.w;
-    if (aStyle.x == 2.0) { ra = max(ra, 0.03); rb = max(rb, 0.01); } // hostile fire never gets too small to see
+    if (hostile) { ra = max(ra, 0.03); rb = max(rb, 0.01); } // hostile fire never gets too small to see
     if (aStyle.x == 1.0) { ra = max(ra, 0.012); rb = max(rb, 0.012); }
     vec2 along = pb - pa;
     float len = length(along);
@@ -124,7 +125,7 @@ const fragmentShader = /* glsl */ `
       float core = (1.0 - smoothstep(0.08, 0.5, d + along * 0.3)) * diamonds;
       light = (vColor.rgb * soft * 1.15 + vec3(0.9, 1.6, 2.2) * core) * fade * strength;
       cover = min(0.7, soft * 1.2) * fade;
-    } else {
+    } else if (vStyle.x < 4.5) {
       // Charge shot: a ball of plasma with rotating arcs.
       vec2 q = vPoint - vSegment.xy - ab * along;
       float a = atan(q.y, q.x);
@@ -133,6 +134,22 @@ const fragmentShader = /* glsl */ `
       float fade = 1.0 - along * 0.85;
       light = (vColor.rgb * (soft * 1.2 + arcs * 0.9) + vec3(2.6, 3.4, 1.6) * core) * strength * fade;
       cover = min(0.9, core + soft + arcs * 0.4) * fade * min(strength, 1.0);
+    } else {
+      // Spat glob: a wobbling skin around the same hot core that all hostile fire has.
+      vec2 q = (vPoint - vSegment.xy) / max(vRadii.x, 1e-5);
+      float a = atan(q.y, q.x);
+      float turn = vStyle.y * 6.28;
+      float skin = 0.68 + 0.07 * sin(a * 2.0 + uTime * 9.0 + turn) + 0.05 * sin(a * 3.0 - uTime * 13.0 + turn);
+      float h = length(q);
+      float inside = 1.0 - smoothstep(skin - 0.05, skin, h);
+      float edge = inside * smoothstep(skin - 0.26, skin - 0.06, h);
+      float core = 1.0 - smoothstep(0.2, 0.36, h);
+      float gleam = 1.0 - smoothstep(0.06, 0.17, length(q - vec2(-0.24, 0.3)));
+      float halo = (1.0 - inside) * max(0.0, 1.0 - h) * 1.6;
+      float tail = (1.0 - inside) * soft * (1.0 - along) * 0.9;
+      light = vColor.rgb * (edge * 0.4 + halo + tail + core * 0.9) + vec3(0.16, 0.0, 0.1) * inside + vec3(2.4, 1.6, 2.2) * (gleam * inside + core * core);
+      cover = max(inside * 0.93, min(0.6, halo + tail)) * strength;
+      light *= strength;
     }
     gl_FragColor = vec4(light, cover);
     #include <tonemapping_fragment>

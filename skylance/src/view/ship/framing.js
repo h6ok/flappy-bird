@@ -50,14 +50,18 @@ export function aim(camera, point, x, y) {
   if (locate(camera, point) > 1) turnTo(camera, x, y);
 }
 
-/** Flight: turns just enough to keep both wing tips in the picture, and not at all if they are. */
-export function frame(camera, craft) {
+/**
+ * Flight: turns just enough to keep both wing tips in the picture, and not at
+ * all if they are. `amount` below 1 does only a part of it, to let go smoothly.
+ */
+export function frame(camera, craft, amount = 1) {
   const depth = locate(camera, craft);
   if (depth < 1) return; // beside the lens, there is no way to frame it
   const height = depth * halfHeight(camera);
   const side = Math.max(LEAST_PLAY, height * camera.aspect - HALF_SPAN);
   const low = height - HALF_DROP;
-  turnTo(camera, clamp(local.x, -side, side) / depth, Math.max(local.y, -low) / depth);
+  const { x, y } = local;
+  turnTo(camera, lerp(x, clamp(x, -side, side), amount) / depth, lerp(y, Math.max(y, -low), amount) / depth);
 }
 
 /** Staging may always move a marker this far to the side, in half pictures. */
