@@ -4,6 +4,7 @@ import { createPilot, idlePilot } from './bot.js';
 import { damageEnemy } from './combat.js';
 import { createEnemy, launchMine, spawnEnemy } from './enemies.js';
 import { createGame, drainEvents, noInput, startGame, step } from './game.js';
+import { STAGES } from './stage.js';
 
 function playing() {
   const state = createGame();
@@ -173,6 +174,14 @@ describe('enemy rules', () => {
     for (const ahead of [60, 66, 72]) addEnemy(state, 'mine', ahead, { baseY: 7 });
     const events = [...run(state, STEP, { fire: true }), ...run(state, 0.5)];
     expect(events.filter((e) => e === 'mineBlast')).toHaveLength(3);
+  });
+
+  it('mines caught in a bomb all make small fireballs, as the bomb has its own', () => {
+    const state = playing();
+    const mines = [60, 66].map((ahead) => addEnemy(state, 'mine', ahead, { baseY: 7 }));
+    for (const mine of mines) damageEnemy(state, mine, 1, 'bomb');
+    const sizes = drainEvents(state).filter((e) => e.type === 'enemyDown').map((e) => e.radius);
+    expect(sizes).toEqual(mines.map((mine) => mine.radius / 2));
   });
 
   it('only the first mine of a chain makes a full fireball', () => {
@@ -462,4 +471,12 @@ describe('stage', () => {
     });
     expect(a).toBe(b);
   }, 20000);
+});
+
+describe('stages', () => {
+  it('starts the stage that is asked for, and the first one for an unknown id', () => {
+    for (const { id } of STAGES) expect(createGame({ stage: id }).stage.id).toBe(id);
+    expect(createGame({ stage: 'nowhere' }).stage).toBe(STAGES[0]);
+    expect(new Set(STAGES.map(({ id }) => id)).size).toBe(STAGES.length);
+  });
 });

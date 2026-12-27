@@ -4,7 +4,7 @@
  *
  * `tick(dt)` runs the timers, `update(state, project)` shows the state.
  */
-import { PLAYER } from '../config.js';
+import { MARKERS, PLAYER } from '../config.js';
 import { aimDirection, findEnemy } from '../sim/game.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
@@ -20,7 +20,7 @@ const CARD_UNTIL = 170;
 /** Seconds a card takes to fade, as in hud.css. */
 const BANNER_FADE = 0.35;
 const HINTS_UNTIL = 480;
-const RETICLES = [['near', 26], ['far', 62]]; // metres ahead of the ship
+const RETICLES = [['near', MARKERS[0]], ['far', MARKERS[1]]];
 const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
 
 /** A crescent beside the ship on the side a shot comes from: dark casing, warm body, bright core. */
@@ -108,7 +108,9 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     size.inset = scoreBox.offsetLeft;
     placeRadio();
   }).observe(root);
-  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css). */
+  /** The radio goes to the top on touch screens, and where it would lie on the craft low on the right (see .radio in hud.css).
+   * hud.css takes 41dvh where this takes 41% of the root's height. Both are the same wherever the sum decides: #game is fixed
+   * with inset 0, so on a desktop it is as high as the window, and touch screens, whose bars come and go, always use the top. */
   function placeRadio() {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     root.classList.toggle('up', device === 'touch' || size.width / 2 - size.inset - size.height * 0.41 < 18 * rem);
@@ -174,6 +176,8 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     el.banner.className = `banner ${className} on`;
     el.banner.innerHTML = html;
     bannerFor = seconds;
+    // Nobody speaks over the mission card: both together would reach down to the aim.
+    radio.silence(className === 'intro');
   }
   function hideBanner() {
     // What waits for the card (radio, hints, course line) moves in once it has faded, not across it.
@@ -231,7 +235,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       kick('struck');
     },
     playerDown(e) {
-      if (e.lives > 0) banner('alert', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
+      if (e.lives > 0) banner(el.boss.hidden ? 'alert' : 'alert fight', `<h2>${t('banner.lost')}</h2><p><span>${t('banner.rebuilt')}</span><span>${t(e.lives === 1 ? 'banner.livesOne' : 'banner.livesMany', { count: e.lives })}</span></p>`, 2.2);
     },
     boss() {
       // Short: the boss takes its time to rise and wants to be seen.
@@ -373,7 +377,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (hintsFor > 0 && (hintsFor -= dt) <= 0) hideHints();
       if (bannerFor > 0 && (bannerFor -= dt) <= 0) {
         if (el.banner.classList.contains('on')) hideBanner();
-        else el.banner.classList.remove('leaving');
+        else {
+          el.banner.classList.remove('leaving');
+          radio.silence(false);
+        }
       }
     },
     /** @param {(p: {x:number,y:number,z:number}) => {x:number,y:number,visible:boolean}} project */

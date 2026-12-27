@@ -63,8 +63,8 @@ function setPaused(value) {
   if (debug) present(0);
 }
 
-/** Menu choices that change the game. */
-function act(name) {
+/** Menu choices that change the game. A start may name the stage; without one the same stage starts again. */
+function act(name, { stage = state.stage.id } = {}) {
   if (name === 'resume') {
     setPaused(false);
     return;
@@ -75,7 +75,7 @@ function act(name) {
   }
   endedAt = resultAt = null;
   if (name === 'title') Object.assign(state, createGame());
-  else startGame(state, { difficulty: settings.difficulty, seed: Math.floor(Math.random() * 2 ** 31) });
+  else startGame(state, { stage, difficulty: settings.difficulty, seed: Math.floor(Math.random() * 2 ** 31) });
   if (debug) present(0);
 }
 

@@ -131,8 +131,8 @@ stay; `<part>Wreck` replaces a destroyed part. `showpiece.js` poses a model for
 - Runs both bundled and straight from source: relative imports only, plus
   `three` and `three/addons/…`. A new addon has to be listed in
   `scripts/vendor-three.js`, followed by `npm run vendor`.
-- No other dependencies and no binary assets: geometry, textures and sound are
-  generated in code.
+- No other dependencies. Geometry, textures and sound are generated in code, or baked
+  ahead into files by our own scripts within the budget of `CAMPAIGN.md`. Nothing is downloaded.
 - 60 fps on a mid-range phone: share geometry and materials, instance repeated
   scenery, allocate nothing per frame in hot paths, dispose what you remove,
   stay below about 150 draw calls.

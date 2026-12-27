@@ -46,9 +46,10 @@ export default {
   },
 
   next: {
-    top: '最高ランク達成', lost: 'ミッションを成功させればランクアップ',
-    hits: 'あと{value}機撃破でランク{rank}', accuracy: '命中率{value}%でランク{rank}', chain: '{value}連鎖でランク{rank}',
-    formations: '編隊撃破あと{value}つでランク{rank}', damage: '被ダメージ{value}以下でランク{rank}', most: '伸びしろは「{figure}」',
+    top: '最高ランク達成', close: '次のランクまであと少し', lost: 'ミッションを成功させればランクアップ',
+    one: '{a}でランク{rank}', two: '{a}、{b}でランク{rank}', goal: '次の目標：{a}',
+    hits: 'あと{value}機撃破', accuracy: '命中率{value}%', chain: '{value}連鎖',
+    formations: '編隊撃破あと{value}つ', damage: '被ダメージ{value}以下', lives: '残機{value}',
   },
 
   hud: {
@@ -91,7 +92,7 @@ export default {
     'Wobbly ones! Lock on and let go!': 'ふらふら飛ぶやつだ！ロックオンして放て！',
     'Old signal hoops ahead. Thread them if you dare.': '前方に古い信号リング。腕に自信があるなら、くぐってみて。',
     'Heavy contact, high and behind. It is a Harrow!': '後方上空に大型反応。ハロウよ！',
-    'I lit this coast once, when the lamps were ours.': '昔はわしがこの海岸に灯をともしておった。灯台がまだ味方だった頃にな。',
+    'I lit this coast once, when the lamps were ours.': '灯台が味方だった頃、ここの灯はわしがともしておった。',
     'He gets poetic near water. Eyes up!': '海に来ると詩人になるんだよな。ほら、前を見ろ！',
     'Two gunships. Someone woke the good silver.': 'ガンシップが2機。とっておきを出してきたな。',
     'The water is boiling ahead. That is no ship.': '前方の海面が沸き立ってる。あれは船じゃない。',
