@@ -44,19 +44,19 @@ export function thorn(s, { at, to, radius, bend = [0, 0, 0], bone, color, tip = 
 }
 
 /** Two lids over an eye that looks `yaw` to the side; see `turnLid` in view/creatures/motion.js. */
-export function lids(s, { eye, at, radius, yaw, parent, color, rows = 5, columns = 12, open = 0.9 }) {
+export function lids(s, { eye, at, radius, yaw, parent, color, rows = 5, columns = 12, open = 0.9, kind = KIND.WET, part, flat = 1 }) {
   for (const [name, way] of [['Up', 1], ['Low', -1]]) {
-    const bone = s.bone(`${eye}Lid${name}`, at, parent);
+    const bone = s.bone(`${eye}Lid${name}`, at, parent, part);
     s.sheet({
       rows, columns, flip: way < 0,
       at: (u, v) => {
         const a = lerp(open, 2.1, u) * way;
         const b = (v - 0.5) * Math.PI;
         const r = radius * 1.09;
-        const [x, y, z] = [Math.sin(b) * r, Math.sin(a) * Math.cos(b) * r, Math.cos(a) * Math.cos(b) * r];
+        const [x, y, z] = [Math.sin(b) * r, Math.sin(a) * Math.cos(b) * r, Math.cos(a) * Math.cos(b) * r * flat];
         return [at[0] + x * Math.cos(yaw) + z * Math.sin(yaw), at[1] + y, at[2] - x * Math.sin(yaw) + z * Math.cos(yaw)];
       },
-      paint: (u) => ({ color: mixed(color, [0.01, 0.01, 0.02], smoothstep(0.3, 0, u) * 0.5), kind: KIND.WET }),
+      paint: (u) => ({ color: mixed(color, [0.01, 0.01, 0.02], smoothstep(0.3, 0, u) * 0.5), kind }),
       skin: () => [[bone, 1]],
     });
   }

@@ -104,6 +104,12 @@ const SUBJECTS = {
     mouth: { azimuth: 14, elevation: -2, zoom: 9, at: [0, -1.5, 4] },
     face: { azimuth: 38, elevation: 12, zoom: 7, at: [0, 0, 0] },
   }),
+  moth: creature('moth', {}, { front: CREATURE_VIEWS.front, quarter: CREATURE_VIEWS.quarter, back: CREATURE_VIEWS.back }),
+  borer: creature('borer', { scale: 0.5 }, { ...CREATURE_VIEWS, mouth: { azimuth: 20, elevation: 30, zoom: 3, at: [0, 0, 0] } }),
+  pod: creature('pod', {}, { quarter: CREATURE_VIEWS.quarter }),
+  spinner: creature('spinner', { scale: 0.8 }, { front: CREATURE_VIEWS.front, face: { azimuth: 20, elevation: 6, zoom: 5, at: [0, 6.2, 0] } }),
+  stag: creature('stag', { scale: 0.4 }, CREATURE_VIEWS),
+  velvet: creature('velvet', { scale: 0.35 }, { front: CREATURE_VIEWS.front, quarter: CREATURE_VIEWS.quarter, face: { azimuth: 12, elevation: 4, zoom: 4.4, at: [0, 1, 3] }, back: CREATURE_VIEWS.back }),
   finlingFar: creature('finlingFar', {}, { quarter: CREATURE_VIEWS.quarter }),
   finlingGone: creature('finling', { gone: 0.45 }, { quarter: CREATURE_VIEWS.quarter }),
 };

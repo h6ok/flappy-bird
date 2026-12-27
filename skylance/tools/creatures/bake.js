@@ -19,6 +19,14 @@ const CREATURES = {
   wrecker: ['reef', 'wrecker', 1],
   undertow: ['reef', 'undertow', 1],
   undertowFar: ['reef', 'undertow', 0.5],
+  moth: ['valley', 'moth', 1],
+  mothFar: ['valley', 'moth', 0.5],
+  borer: ['valley', 'borer', 1],
+  pod: ['valley', 'pod', 1],
+  spinner: ['valley', 'spinner', 1],
+  stag: ['valley', 'stag', 1],
+  velvet: ['valley', 'velvet', 1],
+  velvetFar: ['valley', 'velvet', 0.5],
 };
 
 const names = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
