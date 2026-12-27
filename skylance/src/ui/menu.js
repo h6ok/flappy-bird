@@ -14,6 +14,12 @@ import { DIFFICULTIES, LANGUAGES, bestRun, recordRun, settings, updateSettings }
 const TALLY = { delay: 0.45, row: 0.3, count: 0.42, rank: 0.35, tick: 0.055 };
 const LEAVE = 0.2; // seconds a closing menu fades out
 
+/** What `nextRank` found, in words. */
+function advice({ reason, rank, steps = [] }) {
+  const [a, b] = steps.map((step) => t(`next.${step.key}`, step));
+  return t(`next.${reason === 'steps' ? (b ? 'two' : 'one') : reason}`, { a, b, rank });
+}
+
 const OPTIONS = {
   difficulty: { values: DIFFICULTIES, name: (value) => t(`difficulty.${value}`) },
   touchSide: { values: ['left', 'right'], name: (value) => t(`settings.${value}`) },
@@ -81,7 +87,7 @@ const SCREENS = {
       <div class="total row"><p class="label" data-t="results.score"></p><p class="score">0</p><p class="record">${record ? '<b data-t="results.record"></b>' : t('results.best', { score: number(best) })}</p></div>
       <div class="rank" data-rank="${rank}"><p class="label" data-t="results.rank"></p>
         <div class="badge" role="img" aria-label="${t('menu.rank', { rank })}">${medal()}<b>${rank}</b></div>
-        <p class="next">${t(`next.${next.reason}`, { ...next, figure: next.key && t(`results.${next.key}`) })}</p></div>
+        <p class="next">${advice(next)}</p></div>
       <nav class="list across">${button('start', state.status === 'clear' ? 'results.again' : 'results.retry', 'primary')}${button('title', 'results.title')}</nav>
     </section>`,
 };
