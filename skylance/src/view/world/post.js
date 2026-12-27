@@ -5,6 +5,26 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
+/**
+ * One endless pixel, as a sliver of a triangle can give, would spread through
+ * the bloom and turn the whole picture white. The brightest light in the game
+ * is about 45: a little more is allowed, and far more is a mistake and dropped.
+ */
+const BRIGHTEST = 64;
+const MISTAKE = 1000;
+
+/** Reads a colour of the scene. NaN fails every comparison, while clamp() and max() may let it through. */
+const SOUND = /* glsl */ `
+  float sound(float x) { return x > 0.0 && x < ${MISTAKE.toFixed(1)} ? min(x, ${BRIGHTEST.toFixed(1)}) : 0.0; }
+  vec4 sound(vec4 c) { return vec4(sound(c.r), sound(c.g), sound(c.b), sound(c.a)); }`;
+
+/** The bright pass of the bloom with sound colours. */
+function guardBloom({ materialHighPassFilter: material }) {
+  const read = 'clamp( texture2D( tDiffuse, vUv ), 0.0, 65504.0 )';
+  if (!material.fragmentShader.includes(read)) throw new Error('The bright pass of three.js reads the scene in another way now');
+  material.fragmentShader = material.fragmentShader.replace(read, 'sound( texture2D( tDiffuse, vUv ) )').replace('void main() {', `${SOUND}\n\t\tvoid main() {`);
+}
+
 const finish = {
   uniforms: {
     tDiffuse: { value: null },
@@ -49,6 +69,7 @@ export function createPost(renderer, scene, camera) {
   const composer = new EffectComposer(renderer, target);
   const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.5, 0.55, 1);
   bloom.highPassUniforms.smoothWidth.value = 0.6;
+  guardBloom(bloom);
   // Glow is soft anyway: half the usual resolution costs a quarter.
   const setBloomSize = bloom.setSize;
   bloom.setSize = (w, h) => setBloomSize.call(bloom, Math.max(64, w / 2), Math.max(64, h / 2));
