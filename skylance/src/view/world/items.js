@@ -31,7 +31,7 @@ function haloMaterial(tone) {
         float glow = pow(max(1.0 - d, 0.0), 2.4) * 0.3;
         float rays = pow(abs(cos(angle * 3.0 + uTime * 0.7)), 18.0) * pow(max(1.0 - d, 0.0), 1.6) * 0.22;
         float pulse = fract(uTime * 0.6);
-        float ring = smoothstep(0.045, 0.0, abs(d - 0.45 - pulse * 0.5)) * (1.0 - pulse) * 0.4;
+        float ring = (1.0 - smoothstep(0.0, 0.045, abs(d - 0.45 - pulse * 0.5))) * (1.0 - pulse) * 0.4;
         gl_FragColor = vec4(tone * (glow + rays + ring) * vFade, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -43,11 +43,13 @@ export function createItems(scene, materials) {
   const card = new THREE.PlaneGeometry(2, 2);
   const kinds = {};
   for (const [type, { build, tone, spin, swing }] of Object.entries(ITEMS)) {
-    kinds[type] = { ...build(materials), halo: haloMaterial(tone), spin, swing };
+    let model = null;
+    kinds[type] = { model: () => (model ??= build(materials)), halo: haloMaterial(tone), spin, swing };
   }
   const kindOf = ({ type }) => kinds[type] ?? kinds.ring;
   function create(item) {
-    const { geometry, material, halo } = kindOf(item);
+    const { model, halo } = kindOf(item);
+    const { geometry, material } = model();
     const view = new THREE.Group();
     view.add(new THREE.Mesh(geometry, material), new THREE.Mesh(card, halo));
     return view;
@@ -63,7 +65,9 @@ export function createItems(scene, materials) {
     },
   });
   return {
-    samples: Object.keys(kinds).map((type) => create({ type })),
+    samples: [create({ type: 'ring' })],
+    /** Work to spread over the title screen. */
+    steps: Object.values(kinds).map(({ model }) => model),
     update(state, time) {
       for (const { halo } of Object.values(kinds)) halo.uniforms.uTime.value = time;
       pool.sync(state.items, time);
