@@ -107,7 +107,7 @@ export default {
     move: 'Move', left: 'Left', right: 'Right', stick: 'Stick',
     touchSteer: 'Drag to steer.', touchFire: 'Hold fire to lock on.', touchRoll: 'Flick sideways to roll.',
     lureHold: 'Hold {key}: your light draws moths', lureRelease: 'Let go: one shot for the swarm', lureTouch: 'Fire',
-    boltLead: 'Lightning follows you: fly in front of a target', boltAway: 'When it locks: get out of the lane',
+    boltLead: 'Lead lightning: fly in front of a target', boltAway: 'Once it locks: leave the lane',
   },
   touch: {
     fire: 'Fire', boost: 'Boost', brake: 'Brake', bomb: 'Bomb', roll: 'Roll',

@@ -571,6 +571,51 @@ test.describe('SKYLANCE interface', () => {
     expect((await advance(page, 0.05)).rolling).toBe(true);
   });
 
+  test('in the storm a hint and a sign teach the lightning, and an eel gets no bar', async ({ browser }) => {
+    for (const [width, height, locale] of [[1280, 720, 'en-US'], [667, 375, 'en-US'], [667, 375, 'ja-JP'], [360, 640, 'en-US'], [360, 640, 'ja-JP']]) {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, locale });
+      const page = await context.newPage();
+      await open(page);
+      await page.waitForFunction(() => window.skylance);
+      const seen = await page.evaluate(() => {
+        const { start, state, advance } = window.skylance;
+        start({ seed: 3, stage: 'canopy' });
+        const fly = (seconds, input = {}) => {
+          for (let t = 0; t < seconds; t += 0.05) {
+            state.player.invulnerable = 9;
+            advance(0.05, input, { draw: false });
+          }
+        };
+        const until = (met) => {
+          for (let i = 0; i < 400 && !met(); i++) fly(0.05);
+          return met();
+        };
+        const find = (name) => document.querySelector(name);
+        const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        const sign = () => (find('.sign').hidden ? '' : find('.sign').className);
+        const seen = {};
+        state.distance = 860;
+        until(() => state.bolts.length > 0);
+        fly(0.4);
+        seen.follows = sign();
+        seen.hint = find('.hints').classList.contains('on') && find('.hints').childElementCount;
+        const hint = find('.hints').getBoundingClientRect();
+        const boxes = [...document.querySelectorAll('.hud-score, .hud-lives, .hud-pause, .hud-status')].map((e) => e.getBoundingClientRect());
+        seen.free = !boxes.some((box) => box.width && meets(hint, box)) && hint.left >= 0 && hint.right <= innerWidth;
+        until(() => state.bolts[0]?.locked);
+        fly(0.1);
+        seen.locked = sign();
+        until(() => !state.bolts.length);
+        seen.after = sign();
+        state.distance = 1560;
+        seen.eel = until(() => state.enemies.some((e) => e.type === 'eel')) && find('[data-id="boss"]').hidden;
+        return seen;
+      });
+      expect(seen, `${width}x${height} ${locale}`).toEqual({ follows: 'sign bolt', hint: 2, free: true, locked: 'sign bolt hot', after: '', eel: true });
+      await context.close();
+    }
+  });
+
   test('in the valley a hint and a sign teach the light', async ({ browser }) => {
     for (const [width, height, locale] of [[1280, 720, 'en-US'], [667, 375, 'en-US'], [667, 375, 'ja-JP'], [360, 640, 'en-US'], [360, 640, 'ja-JP']]) {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, locale });
