@@ -1,0 +1,92 @@
+/* Story scenes: a painted picture in layers, the crew in front of it, the words below. */
+.figure svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.figure .line { fill: none; stroke: color-mix(in srgb, var(--lip), #2a0d10 35%); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.figure .under { fill: none; stroke: var(--lip); stroke-width: 2.4; stroke-linecap: round; opacity: 0.5; }
+.figure .hole { fill: #4a1520; stroke: var(--lip); stroke-width: 1.6; }
+.figure .teeth { fill: #fffaf0; }
+.figure .tongue { fill: #c25a5e; }
+.figure .cheeks { fill: none; stroke: #7a2f1e; stroke-width: 2; stroke-linecap: round; opacity: 0.45; }
+.figure .mouth-open { display: none; }
+.figure .rim { fill: none; stroke: var(--rim, #ffd9a0); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.figure-head { transform-box: view-box; transform-origin: 283px 380px; transform: rotate(var(--tilt, 0deg)); transition: transform 0.6s var(--pop); }
+.figure .arms { fill: none; stroke: #0a1626; stroke-width: 5; stroke-linecap: round; opacity: 0.28; }
+.figure .breath { animation: breathe 4.6s ease-in-out infinite alternate; }
+.figure:nth-child(2) .breath { animation-duration: 5.3s; }
+.figure:nth-child(3) .breath { animation-duration: 4.1s; }
+@keyframes breathe { to { transform: translateY(4px); } }
+.figure .eye { transform-box: fill-box; transform-origin: 50% 60%; animation: wink 5.2s infinite; }
+.figure:nth-child(2) .eye { animation-duration: 6.7s; }
+@keyframes wink { 0%, 95.5%, 99.5%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
+.story.talking .speaks .mouth-rest { animation: mouth-rest 0.26s steps(1) infinite; }
+.story.talking .speaks .mouth-open { display: block; animation: mouth-open 0.26s steps(1) infinite; }
+@keyframes mouth-rest { 50% { opacity: 0; } }
+@keyframes mouth-open { 0% { opacity: 0; } 50% { opacity: 1; } }
+
+#menu[data-screen="story"] { display: block; padding: 0; background: var(--navy); }
+.story { position: absolute; inset: 0; overflow: hidden; cursor: pointer; }
+.story-stage { position: absolute; inset: 0; }
+.story-picture { position: absolute; inset: -5%; animation: fade 0.9s; }
+.story-picture canvas { position: absolute; width: 100%; height: 100%; }
+/* Near layers travel further: slowly by themselves, and with the mouse. */
+.story-picture .layer { translate: calc(var(--look-x, 0) * var(--depth) * 4%) calc(var(--look-y, 0) * var(--depth) * 3%); transition: translate 0.5s ease-out; animation: drift 17s ease-in-out infinite alternate; will-change: transform; }
+@keyframes drift { from { transform: translateX(calc(var(--depth) * 2.2%)) scale(calc(1 + var(--depth) * 0.012)); } to { transform: translateX(calc(var(--depth) * -2.2%)) scale(1); } }
+/* The words need a calm ground. */
+.story::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgb(4 18 34 / 0.72)); pointer-events: none; }
+
+.story-cast { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 0.5s, transform 0.6s var(--pop); }
+.figure { position: absolute; bottom: -9vh; height: 88vh; aspect-ratio: 500 / 718; transform-origin: 50% 100%; filter: var(--tone) brightness(0.52) saturate(0.8); scale: 0.93; transition: filter 0.35s, scale 0.45s var(--pop), opacity 0.35s; }
+.figure.speaks { filter: var(--tone); scale: 1; z-index: 1; }
+.figure:nth-child(1) { left: 1vw; }
+.figure:nth-child(2) { right: 23vw; }
+.figure:nth-child(3) { right: 0; }
+.story.told .story-cast { opacity: 0; transform: translateY(2.5rem); }
+
+.story-words { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--edge-bottom) + 1vh); width: min(56rem, 100% - 2 * var(--edge)); min-height: 7.4rem; translate: -50% 0; padding: 0.9rem 3rem 1rem 1.6rem; background: rgb(4 24 44 / 0.86); border-left: 4px solid var(--speaker, var(--cyan)); clip-path: polygon(0 0, calc(100% - 1.2rem) 0, 100% 1.2rem, 100% 100%, 1.2rem 100%, 0 calc(100% - 1.2rem)); }
+.story[data-speaker="mara"], .story-log [data-speaker="mara"] { --speaker: #5fe3ff; }
+.story[data-speaker="tobi"], .story-log [data-speaker="tobi"] { --speaker: #ffc94d; }
+.story[data-speaker="quill"], .story-log [data-speaker="quill"] { --speaker: #a8f0c4; }
+.story-name b { color: var(--speaker); font-size: 1.15rem; margin-right: 0.7rem; }
+.story-name span { color: var(--soft); font-size: 0.85rem; }
+.story-text { margin-top: 0.2rem; font-size: 1.3rem; line-height: 1.5; font-weight: 500; text-wrap: balance; }
+.story-text .unread { opacity: 0; }
+.story.told .story-words { display: grid; align-content: center; border-color: transparent; background: linear-gradient(90deg, transparent, rgb(4 24 44 / 0.78) 14%, rgb(4 24 44 / 0.78) 86%, transparent); clip-path: none; padding-inline: 3.5rem; text-align: center; }
+.story.told .story-name { display: none; }
+.story.told .story-text { font-size: 1.4rem; text-wrap: balance; }
+.story-more { position: absolute; right: 1.3rem; bottom: 1rem; border: 0.5rem solid transparent; border-top: 0.65rem solid var(--ink); border-bottom: 0; opacity: 0; }
+.story.waiting .story-more { opacity: 1; animation: nudge 0.7s ease-in-out infinite alternate; }
+@keyframes nudge { to { transform: translateY(0.3rem); } }
+
+.story:has(.story-log:not([hidden])) .story-tools { visibility: hidden; }
+.story-tools { position: absolute; z-index: 3; top: var(--edge-top); right: var(--edge); display: flex; gap: 0.5rem; }
+.story-tools .item { width: auto; min-width: 5.2rem; min-height: 44px; justify-content: center; padding: 0.3rem 1.1rem; font-size: 1rem; }
+.story-log { position: absolute; z-index: 4; inset: var(--edge-top) max(var(--edge), 50% - 26rem) var(--edge-bottom); display: flex; flex-direction: column; gap: 0.8rem; padding: 1.2rem 1.4rem; background: #04182c; cursor: default; clip-path: polygon(1.4rem 0, 100% 0, 100% calc(100% - 1.4rem), calc(100% - 1.4rem) 100%, 0 100%, 0 1.4rem); animation: rise 0.25s var(--pop); }
+.story-log h2 { padding-left: 0.8rem; font-size: 1.4rem; }
+.story-log dl { flex: 1; outline: none; }
+.story-log dl div { display: grid; grid-template-columns: 7rem 1fr; gap: 0.9rem; padding: 0.65rem 0.4rem; border-bottom: 1px solid rgb(185 219 234 / 0.16); }
+.story-log dt { display: flex; align-items: center; gap: 0.5rem; }
+.story-log dt b { color: var(--speaker); }
+.story-log dt svg { flex: none; width: 2.4rem; height: 2.4rem; }
+.story-log dd { font-size: 1.05rem; line-height: 1.5; }
+.story-log [data-speaker=""] dd { color: var(--soft); }
+.story-log .item { width: 10rem; align-self: flex-end; }
+
+/* Upright there is room for one: whoever speaks stands in the middle. */
+@media (max-aspect-ratio: 1/1) {
+  .figure:nth-child(n) { left: 50%; right: auto; translate: -50% 0; bottom: 9rem; height: min(52vh, 130vw); }
+  .figure:not(.speaks) { opacity: 0; }
+  .story-words { min-height: 11.5rem; padding: 0.9rem 1.4rem 1.6rem; }
+  .story.told .story-words { padding-inline: 1rem; background: linear-gradient(transparent, rgb(4 24 44 / 0.8) 12%, rgb(4 24 44 / 0.8) 88%, transparent); }
+  .story-log dl div { grid-template-columns: 1fr; gap: 0.2rem; }
+}
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  .figure { height: 74vh; }
+  .figure:nth-child(2) { right: 20vw; }
+  .figure:nth-child(3) { right: -5vw; }
+}
+@media (max-height: 500px) {
+  .figure { height: 98vh; bottom: -22vh; }
+  .story-words { min-height: 5.6rem; bottom: calc(var(--edge-bottom) - 0.4rem); padding: 0.5rem 2.6rem 0.6rem 1.3rem; width: min(44rem, 100% - 2 * var(--edge)); }
+  .story-text, .story.told .story-text { font-size: 1.1rem; line-height: 1.4; margin-top: 0; }
+  .story-name b { font-size: 1rem; }
+  .story-log { padding: 0.7rem 1.1rem; gap: 0.4rem; }
+}

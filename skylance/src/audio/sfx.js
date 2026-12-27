@@ -236,6 +236,23 @@ export function createSfx(graph) {
       }
       wind('highpass', out, t + 0.06 + syllables * v.rate, 3400, 3400, 0.04, 0.12);
     },
+    /** A call from the deep: a voice far too large, rising and sinking, and its echo off the sea floor. */
+    answer(out, t) {
+      for (const [later, level, pitch] of [[0, 1, 1], [2.3, 0.34, 0.98]]) {
+        const at = t + 0.15 + later;
+        const body = envelope(out, at, 0.5 * level, 0.9, 0.7, 2.2);
+        const throat = filter('lowpass', 240, body, 5);
+        throat.frequency.setValueAtTime(170, at);
+        throat.frequency.linearRampToValueAtTime(620, at + 1.3);
+        throat.frequency.linearRampToValueAtTime(150, at + 3.6);
+        for (const [ratio, detune] of [[1, -8], [1, 9], [1.5, 4], [2.02, 0]]) {
+          const o = osc('sawtooth', 52 * ratio * pitch, at, at + 3.9, graph.gain(ratio === 1 ? 0.5 : 0.22, throat), detune);
+          o.frequency.linearRampToValueAtTime(83 * ratio * pitch, at + 1.25);
+          o.frequency.exponentialRampToValueAtTime(41 * ratio * pitch, at + 3.6);
+        }
+        wind('bandpass', out, at, 260, 700, 2.8, 0.1 * level, { attack: 0.8, q: 1.5 });
+      }
+    },
     move(out, t) {
       sweep('triangle', out, t, 1175, 1175, 0.05, 0.34);
     },

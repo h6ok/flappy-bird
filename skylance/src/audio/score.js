@@ -122,6 +122,36 @@ export const TRACKS = {
     ],
   },
 
+  // The rising figure again, slow and in single notes, under the story.
+  story: {
+    bpm: 76,
+    loopFrom: 0,
+    mix: { drums: 0.5, bass: 0.8, pad: 1.7, arp: 1, lead: 0.62 },
+    sections: [
+      { chords: ['Dm', 'Bb', 'F', 'C'], arp: '0...2...3...2...' },
+      {
+        chords: ['Dm', 'Bb', 'F', 'C', 'Gm', 'Bb', 'F', 'A'],
+        lead: ['D5:4 E5:4 F5:8', '-:4 A5:4 F5:8', 'C5:4 F5:4 A5:8', 'G5:12 -:4', 'Bb4:4 D5:4 G5:8', '-:4 F5:4 D5:8', 'C5:4 A4:4 F4:8', 'E5:12 -:4'],
+        arp: '0...2...3...2...', bass: 'r...............',
+      },
+    ],
+  },
+
+  // Something is awake down there: two chords a semitone apart, and a slow pulse.
+  deep: {
+    bpm: 58,
+    loopFrom: 0,
+    mix: { drums: 0.55, bass: 1.25, pad: 1.8, arp: 0.7, lead: 0.5 },
+    sections: [
+      { chords: ['Dm', 'Eb', 'Dm', 'Gm'], bass: 'r...............', kick: 'x..x............' },
+      {
+        chords: ['Dm', 'Eb', 'Gm', 'A'],
+        lead: ['D4:6 E4:2 F4:8', 'G4:6 F4:2 Eb4:8', 'D4:4 Bb3:4 G3:8', 'C#4:16'],
+        bass: 'r.......r.......', kick: 'x..x............', arp: '4.......3.......',
+      },
+    ],
+  },
+
   clear: {
     bpm: 132,
     loopFrom: 1,
