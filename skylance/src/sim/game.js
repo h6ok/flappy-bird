@@ -7,7 +7,7 @@ import { clamp, createRng, damp, lerp, retain, segmentDistanceSq, sphereHitsBox 
 import { chargeBlast, damageArea, damageEnemy, damagePlayer, dropItem, partPosition } from './combat.js';
 import { at, emit, findEnemy, fireShot, say, updateRadio } from './core.js';
 import { ENEMIES, spawnEnemy } from './enemies.js';
-import { STAGES } from './stage.js';
+import { stageById } from './stage.js';
 
 export { findEnemy } from './core.js';
 
@@ -20,7 +20,7 @@ export const noInput = () => ({
 export function createGame({ stage, seed = 1, difficulty = 'normal' } = {}) {
   return {
     status: 'title', // title | playing | over | clear
-    stage: STAGES.find(({ id }) => id === stage) ?? STAGES[0],
+    stage: stageById(stage),
     difficulty,
     tuning: DIFFICULTY[difficulty] ?? DIFFICULTY.normal,
     rng: createRng(seed),
@@ -188,7 +188,7 @@ function findTarget(state, cone, maxRange) {
     bestAngle = angle;
   };
   for (const e of state.enemies) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
     if (!e.parts) consider(e, null, e.x, e.y, e.z, e.radius);
     else for (const part of e.parts) if (part.open) consider(e, part, e.x + part.x, e.y + part.y, e.z + part.z, part.radius);
   }
@@ -305,7 +305,7 @@ function fireWeapons(state, input, dt) {
 /** What a shot hits on its way from `from`: {enemy, part} with a null part for closed armour. */
 function findHit(state, from, s, reach) {
   for (const e of state.enemies) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
     if (!e.parts) {
       if (segmentDistanceSq(from, s, e) < (e.radius + reach) ** 2) return { enemy: e, part: null };
       continue;

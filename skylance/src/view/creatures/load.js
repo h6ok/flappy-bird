@@ -5,6 +5,13 @@ import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 const FILES = {
   finling: () => new URL('../../../assets/reef/finling.bin', import.meta.url),
   finlingFar: () => new URL('../../../assets/reef/finlingFar.bin', import.meta.url),
+  anemone: () => new URL('../../../assets/reef/anemone.bin', import.meta.url),
+  anemoneFar: () => new URL('../../../assets/reef/anemoneFar.bin', import.meta.url),
+  jelly: () => new URL('../../../assets/reef/jelly.bin', import.meta.url),
+  jellyFar: () => new URL('../../../assets/reef/jellyFar.bin', import.meta.url),
+  needle: () => new URL('../../../assets/reef/needle.bin', import.meta.url),
+  crab: () => new URL('../../../assets/reef/crab.bin', import.meta.url),
+  wrecker: () => new URL('../../../assets/reef/wrecker.bin', import.meta.url),
   undertow: () => new URL('../../../assets/reef/undertow.bin', import.meta.url),
   undertowFar: () => new URL('../../../assets/reef/undertowFar.bin', import.meta.url),
 };

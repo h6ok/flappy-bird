@@ -146,7 +146,7 @@ export function damageEnemy(state, e, amount, source = 'laser', part = null) {
 export function damageArea(state, centre, radius, amount, source) {
   // The list may grow or be cleared while kills trigger further blasts.
   for (const e of [...state.enemies]) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || ENEMIES[e.type].ghost) continue;
     if (!e.parts) {
       if (Math.hypot(e.x - centre.x, e.y - centre.y, e.z - centre.z) < radius + e.radius) damageEnemy(state, e, amount, source);
       continue;

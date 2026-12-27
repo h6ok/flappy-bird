@@ -2,8 +2,14 @@ import { clamp, damp, lerp, smoothstep } from '../core/math.js';
 import { emit, fireFan, fireShot, say, warn } from './core.js';
 import { HARROW } from './harrow.js';
 import { pathDuration, samplePath } from './paths.js';
+import { ANEMONE } from './reef/anemone.js';
+import { CRAB } from './reef/crab.js';
 import { FINLING } from './reef/finling.js';
+import { JELLY } from './reef/jelly.js';
+import { NEEDLE } from './reef/needle.js';
+import { OMEN } from './reef/omen.js';
 import { UNDERTOW } from './reef/undertow.js';
+import { WRECKER } from './reef/wrecker.js';
 import { WARDEN } from './warden.js';
 
 export { aimAtPlayer } from './core.js';
@@ -61,9 +67,9 @@ function interceptor(e, state, dt) {
  * path); `t` is its age. Before a shot, `telegraph` rises to 1 over the last
  * `telegraph` seconds. A machine as boss has `beaten`, the line that ends the stage; a boss may
  * leave in its own way with `updateBeaten`; `lastBlast` is the radius of its
- * `enemyDown` if that is not its own. `fire` defaults to one aimed shot.
+ * `enemyDown` if that is not its own. A `ghost` can neither be aimed at nor hit. `fire` defaults to one aimed shot.
  * @typedef {{ hp: number, radius: number, score: number, fireEvery?: number, telegraph?: number, shield?: number,
- *   beaten?: { speaker: string, text: string }, lastBlast?: number,
+ *   beaten?: { speaker: string, text: string }, lastBlast?: number, ghost?: boolean,
  *   updateBeaten?: (enemy: object, state: object, dt: number) => void,
  *   update?: (enemy: object, state: object, dt: number) => void,
  *   fire?: (enemy: object, state: object) => void }} EnemyType
@@ -192,6 +198,12 @@ export const ENEMIES = {
   warden: WARDEN,
   // Creatures of the reef. `living` ones dissolve into light instead of exploding.
   finling: FINLING,
+  anemone: ANEMONE,
+  jelly: JELLY,
+  crab: CRAB,
+  needle: NEEDLE,
+  wrecker: WRECKER,
+  omen: OMEN,
   undertow: UNDERTOW,
 };
 
@@ -234,12 +246,15 @@ export function createEnemy(id, entry, z) {
   return enemy;
 }
 
+/** Downing them helps the rank, letting them be does not harm it. */
+const BYSTANDERS = new Set(['mine', 'jelly', 'omen']);
+
 /** Add an enemy during play, e.g. an escort that a boss calls in. */
 export function spawnEnemy(state, entry, z = state.player.z - 150) {
   const enemy = createEnemy(state.nextId++, entry, z);
   if (enemy.parts) toughen(enemy, state.tuning.bossHp);
   state.enemies.push(enemy);
-  if (entry.type !== 'mine') state.stats.enemiesSpawned += 1;
+  if (!BYSTANDERS.has(entry.type) && entry.path !== 'panic') state.stats.enemiesSpawned += 1;
   if (entry.group) {
     const group = (state.groups[entry.group] ??= { total: entry.groupSize, down: 0, reward: entry.reward ?? null });
     group.total = entry.groupSize;

@@ -10,6 +10,13 @@ import { fileURLToPath } from 'node:url';
 const CREATURES = {
   finling: ['reef', 'finling', 0.85],
   finlingFar: ['reef', 'finling', 0.42],
+  anemone: ['reef', 'anemone', 1],
+  anemoneFar: ['reef', 'anemone', 0.45],
+  jelly: ['reef', 'jelly', 1],
+  jellyFar: ['reef', 'jelly', 0.4],
+  needle: ['reef', 'needle', 1],
+  crab: ['reef', 'crab', 0.85],
+  wrecker: ['reef', 'wrecker', 1],
   undertow: ['reef', 'undertow', 1],
   undertowFar: ['reef', 'undertow', 0.5],
 };

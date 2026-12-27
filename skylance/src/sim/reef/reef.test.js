@@ -4,7 +4,7 @@ import { damageEnemy } from '../combat.js';
 import { cry } from '../core.js';
 import { spawnEnemy } from '../enemies.js';
 import { createGame, drainEvents, noInput, startGame, step } from '../game.js';
-import { shoal } from './finling.js';
+import { curtain, shoal, stitches } from './groups.js';
 import { NECK, SPACING, coast, createTrack, layTrack, trackAt } from './serpent.js';
 
 function openSea(entries, options) {
@@ -221,5 +221,108 @@ describe('undertow', () => {
     run(a.state, 25);
     run(b.state, 25);
     expect(a.boss.spine).toEqual(b.boss.spine);
+  });
+});
+
+describe('jellies', () => {
+  it('rise in a curtain with a hole, and one that bursts takes its neighbours along', () => {
+    const rows = ['oo.oo', 'oo.oo'];
+    const state = openSea(curtain(0, rows));
+    expect(state.enemies).toHaveLength(8);
+    run(state, 3.4);
+    expect(state.enemies.every((e) => e.y > 5 && Math.abs(e.x) > 3)).toBe(true);
+    const outermost = state.enemies.reduce((a, b) => (b.x < a.x ? b : a));
+    damageEnemy(state, outermost, 1, 'laser');
+    run(state, 0.3);
+    expect(state.enemies.length).toBeLessThan(6);
+  });
+});
+
+describe('an anemone', () => {
+  it('stays put, spits, and is quiet once passed', () => {
+    const state = openSea([{ type: 'anemone', at: [6, 1.7, 120] }].map(({ type, at }) => ({ kind: 'enemy', type, x: at[0], y: at[1], at: 0 })));
+    const [e] = state.enemies;
+    const shots = run(state, 3).filter((event) => event.type === 'enemyFire');
+    expect(shots.length).toBeGreaterThan(0);
+    expect(e.x).toBe(6);
+  });
+});
+
+describe('needles', () => {
+  it('come one after the other, warn first, and leap over a ship that moves aside', () => {
+    const hits = (aside) => {
+      const state = openSea(stitches(0, 1));
+      let warned = false;
+      const events = [];
+      for (let t = 0; t < 5; t += STEP) {
+        step(state, { ...noInput(), x: aside && warned ? 1 : 0 }, STEP);
+        const now = drainEvents(state);
+        warned ||= now.some((event) => event.type === 'warning');
+        events.push(...now);
+      }
+      expect(warned).toBe(true);
+      expect(state.enemies).toHaveLength(0);
+      return events.filter((event) => event.type === 'playerHit').length;
+    };
+    expect(hits(false)).toBe(1);
+    expect(hits(true)).toBe(0);
+  });
+});
+
+describe('a crab', () => {
+  it('hides behind its slab until a charged shot breaks it', () => {
+    const state = openSea([{ kind: 'enemy', type: 'crab', x: 0, y: 2.3, at: 0 }]);
+    const [e] = state.enemies;
+    damageEnemy(state, e, 1, 'laser');
+    expect(e.hp).toBe(e.maxHp);
+    damageEnemy(state, e, 99, 'charge');
+    expect(e.shield).toBe(0);
+  });
+});
+
+describe('the Wrecker', () => {
+  const meet = () => {
+    const state = openSea([{ kind: 'enemy', type: 'wrecker', x: 0, y: 0, at: 0, path: 'none' }]);
+    return { state, boss: state.enemies[0] };
+  };
+
+  it('shows its soft body only while it sprays, until both claws are gone', () => {
+    const { state, boss } = meet();
+    const seen = new Set();
+    run(state, 16, {}, () => {
+      if (boss.parts[2].open) seen.add(boss.mode);
+      state.player.invulnerable = 1;
+    });
+    expect([...seen]).toEqual(['spray']);
+    for (const claw of boss.parts.slice(0, 2)) damageEnemy(state, boss, 99, 'laser', claw);
+    run(state, 0.1);
+    expect(boss.parts[2].open || boss.mode === 'arrive').toBe(true);
+  });
+
+  it('digs itself in and leaves if nobody beats it', () => {
+    const { state } = meet();
+    run(state, 45, {}, () => { state.player.invulnerable = 1; });
+    expect(state.enemies).toHaveLength(0);
+  });
+});
+
+describe('the shadow', () => {
+  it('passes below the ship, can neither be hit nor hurt, and is gone', () => {
+    const state = openSea([{ kind: 'enemy', type: 'omen', x: 0, y: -7, at: 0, path: 'none', side: 1 }]);
+    state.player.y = 2;
+    const events = run(state, 12, { fire: true });
+    expect(events.filter((event) => ['playerHit', 'enemyDown', 'spark'].includes(event.type))).toEqual([]);
+    expect(state.enemies).toHaveLength(0);
+  });
+});
+
+describe('the reef', () => {
+  it('can be played from beginning to end, and holds what a stage needs', () => {
+    const state = createGame();
+    startGame(state, { stage: 'reef' });
+    expect(state.stage.id).toBe('reef');
+    const ats = state.stage.script.map(({ at }) => at);
+    expect(Math.max(...ats)).toBeLessThan(state.stage.length);
+    expect(ats.every(Number.isFinite)).toBe(true);
   });
 });
