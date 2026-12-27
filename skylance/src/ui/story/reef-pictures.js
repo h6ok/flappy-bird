@@ -336,26 +336,28 @@ const PARTING = {
         ctx.beginPath();
         ctx.rect(0, 0, w, base);
         ctx.clip();
-        body(ctx, rng, spine([[x + wide * 0.54, base + r * 3, r * 0.94], [x + wide * 0.46, base - tallness * 0.42, r], [x, base - tallness, r * 0.94], [x - wide * 0.46, base - tallness * 0.42, r * 0.86], [x - wide * 0.54, base + r * 3, r * 0.8]]), { back: 1, unit: u, lights, growth: [[0.3, 0.7, 0.9, 'coral'], [0.62, 0.45, 0.8, 'stone'], [0.72, 0.75, 0.8, 'coral']] });
+        body(ctx, rng, spine([[x + wide * 0.54, base + r * 3, r * 0.94], [x + wide * 0.46, base - tallness * 0.42, r], [x, base - tallness, r * 0.94], [x - wide * 0.46, base - tallness * 0.42, r * 0.86], [x - wide * 0.54, base + r * 3, r * 0.8]]), { back: 1, unit: u, lights, growth: [[0.3, 0.7, 0.9, 'coral'], [0.45, 0.85, 1.1, 'wreck'], [0.62, 0.45, 0.8, 'stone'], [0.72, 0.75, 0.8, 'coral']] });
         ctx.restore();
         for (const side of [-0.52, 0.52]) glow(ctx, x + wide * side, base, u * 0.12, '110 250 230', 0.8, 0.25);
       };
-      hoop(at + u * 0.66, u * 0.22, u * 0.13, u * 0.036, [0.3, 0.3]);
-      hoop(at + u * 0.38, u * 0.28, u * 0.23, u * 0.05, [0.4, 0.4, 0.4]);
+      hoop(at + u * 0.7, u * 0.44, u * 0.34, u * 0.07, [0.16, 0.16, 0.16]);
       grain(ctx, rng, w, h, 0.03);
     } },
     { depth: 0.5, paint(ctx, rng, { w, h, u, horizon, tall }) {
       // Neck and head, bent down to the craft.
       const base = horizon + u * (tall ? 0.2 : 0.18);
-      const x = w * (tall ? 0.63 : 0.46);
-      const s = u * (tall ? 0.0021 : 0.0022);
+      const x = w * (tall ? 0.68 : 0.56);
+      const s = u * (tall ? 0.0021 : 0.0032);
+      const k = s / (0.0022 * u); // everything grows with the head
+      // Pale sky behind it, or it would be lost in the night.
+      glow(ctx, x - u * 0.05, base - u * 0.36 * k, u * 0.62 * k, '136 122 214', 0.75, 0.8);
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, w, base);
       ctx.clip();
-      const neck = spine([[x + u * 0.13, base + u * 0.2, u * 0.1], [x + u * 0.16, base - u * 0.06, u * 0.094], [x + u * 0.165, base - u * 0.24, u * 0.086], [x + u * 0.1, base - u * 0.37, u * 0.078], [x + u * 0.0, base - u * 0.375, u * 0.076]]);
-      body(ctx, rng, neck, { back: 1, unit: u, crest: 1.1, lights: [0.35, 0.45, 0.5, 0], growth: [[0.36, 0.55, 0.9, 'coral'], [0.2, 0.2, 0.8, 'stone'], [0.55, 0.45, 0.55, 'stone']] });
-      undertowHead(ctx, rng, x - u * 0.045, base - u * 0.345, s, -0.18);
+      const neck = spine([[0.12, 0.2, 0.1], [0.17, -0.02, 0.096], [0.19, -0.17, 0.088], [0.14, -0.285, 0.08], [0.03, -0.3, 0.074]].map(([a, b, c]) => [x + a * k * u, base + b * k * u, c * k * u]));
+      body(ctx, rng, neck, { back: 1, unit: u, crest: 1.2, lights: [0, 0.2, 0, 0], growth: [[0.42, 0.7, 0.9, 'wreck'], [0.3, 0.2, 0.7, 'stone'], [0.58, 0.45, 0.5, 'stone']] });
+      undertowHead(ctx, rng, x - u * 0.045 * k, base - u * 0.285 * k, s, -0.1);
       ctx.restore();
       glow(ctx, x + u * 0.13, base, u * 0.34, '110 250 230', 0.8, 0.18);
       for (let i = 0; i < 120; i++) {
@@ -377,9 +379,10 @@ const PARTING = {
       grain(ctx, rng, w, h, 0.03);
     } },
     { depth: 0.72, paint(ctx, rng, { w, h, u, horizon, tall }) {
-      const y = horizon - u * (tall ? 0.07 : 0.06);
-      glow(ctx, w * (tall ? 0.13 : 0.18), y, u * 0.16, '150 230 255', 0.4);
-      craft(ctx, w * (tall ? 0.13 : 0.18), y, u * (tall ? 0.09 : 0.12), 0.12, { light: '#f0f6ff', mid: '#93a6d8', dark: '#38497e', trail: u * 0.1 });
+      // Small and lit, right in front of its snout.
+      const [x, y] = tall ? [w * 0.13, horizon - u * 0.05] : [w * 0.13, horizon - u * 0.13];
+      glow(ctx, x, y, u * 0.16, '150 230 255', 0.4);
+      craft(ctx, x, y, u * 0.085, 0.12, { light: '#f0f6ff', mid: '#93a6d8', dark: '#38497e', trail: u * 0.1 });
     } },
     { depth: 0.88, paint(ctx, rng, { w, h, u, tall }) {
       for (const [x, size, angle] of tall ? [[0, 0.3, -1.1], [1, 0.32, -2]] : [[0.02, 0.32, -1.15], [0.99, 0.3, -2]]) coral(ctx, rng, w * x, h * 1.02, u * size, { tone: '#0e1440', light: '#34478e', angle, depth: 6, thick: 0.1 });
@@ -396,7 +399,7 @@ const WAKE = {
     ...PARTING.layers.slice(0, 2),
     { depth: 0.26, paint(ctx, rng, { w, h, u, horizon, tall }) {
       // Its way: from us to the horizon in wide bends.
-      const x = w * (tall ? 0.46 : 0.44);
+      const x = w * (tall ? 0.5 : 0.44);
       const way = (t) => [x + Math.sin(t * 7.5 + 0.4) * u * 0.26 * t + t * t * u * (tall ? -0.04 : 0.1), horizon + u * 0.03 + t ** 1.7 * (h - horizon) * 0.95];
       for (let i = 0; i <= 60; i++) glow(ctx, ...way(i / 60), u * (0.02 + (i / 60) * 0.12), '90 245 225', 0.3, 0.3);
       for (let i = 0; i < 420; i++) {
@@ -408,12 +411,15 @@ const WAKE = {
         shape(ctx, [[px + off - long, py], [px + off, py - u * (0.0006 + t * 0.002)], [px + off + long, py], [px + off, py + u * (0.0006 + t * 0.002)]], rng() < 0.75 ? '#c4fff2' : '#1a3f78');
       }
       ctx.globalAlpha = 1;
-      // Its back, small already.
+      // Far out already, and still larger than a ship.
       const base = horizon + u * 0.034;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, w, base);
       ctx.clip();
+      ctx.translate(x, base);
+      ctx.scale(1.7, 1.7);
+      ctx.translate(-x, -base);
       for (const [dx, wide, tallness, r] of [[0.15, 0.05, 0.02, 0.008], [0.09, 0.07, 0.036, 0.011], [0.01, 0.09, 0.05, 0.013]]) {
         const cx = x + dx * u;
         body(ctx, rng, spine([[cx + wide * 0.54 * u, base + r * 3 * u, r * u], [cx + wide * 0.44 * u, base - tallness * 0.42 * u, r * u], [cx, base - tallness * u, r * u], [cx - wide * 0.44 * u, base - tallness * 0.42 * u, r * u], [cx - wide * 0.54 * u, base + r * 3 * u, r * u]], 8), { unit: u, crest: 1.6 });
