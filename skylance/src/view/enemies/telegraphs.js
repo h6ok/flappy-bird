@@ -1,7 +1,5 @@
-/** Attack warnings, light blades and the optional hoops. */
+/** Attack warnings and light blades. */
 import * as THREE from 'three';
-import { GLOW, INK, block, glow, hull, lazy, sculpt, slab } from './kit.js';
-import { createEntityPool } from '../entities.js';
 
 const MAX_BARS = 160;
 const MAX_FILLS = 8;
@@ -105,44 +103,4 @@ export function createTelegraphs(scene) {
       }
     },
   };
-}
-
-const hoopGeometry = lazy(() => {
-  const frame = sculpt();
-  const light = sculpt({ shade: false });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const rot = [0, 0, a];
-    const at = [-Math.sin(a) * 5, Math.cos(a) * 5, 0];
-    frame.add(block(4.6, 0.85, 1.3), INK.steel, { at, rot });
-    frame.add(slab([[-0.7, 0], [0.7, 0], [0.35, 1], [-0.35, 1]], 0.8, 0.1), INK.copper, { at: [-Math.sin(a) * 5.3, Math.cos(a) * 5.3, 0], rot });
-    light.add(block(3.8, 0.34, 1.5, 0.06), GLOW.white, { at: [-Math.sin(a) * 4.55, Math.cos(a) * 4.55, 0], rot });
-  }
-  return { frame: frame.done(), light: light.done() };
-});
-
-/** Hoops of `state.gates`; the next one to thread glows brightest. */
-export function createGates(scene) {
-  const tints = {
-    open: new THREE.MeshBasicMaterial({ color: 0x2aa89c }),
-    next: new THREE.MeshBasicMaterial({ color: new THREE.Color(SAFE).multiplyScalar(2.2) }),
-    passed: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe8fff8).multiplyScalar(1.6) }),
-    missed: new THREE.MeshBasicMaterial({ color: 0x4a5560 }),
-  };
-  return createEntityPool(scene, {
-    create() {
-      const { frame, light } = hoopGeometry();
-      const group = new THREE.Group();
-      const lights = glow(light);
-      group.add(hull(frame), lights);
-      group.userData.lights = lights;
-      return group;
-    },
-    update(view, gate, nextId, time) {
-      const next = gate.id === nextId;
-      view.userData.lights.material = tints[gate.state === 'open' && next ? 'next' : gate.state];
-      view.rotation.z = gate.state === 'passed' ? time * 6 : Math.sin(time * 0.6 + gate.index) * 0.25;
-      view.scale.setScalar(next ? 1 + Math.sin(time * 8) * 0.03 : 1);
-    },
-  });
 }

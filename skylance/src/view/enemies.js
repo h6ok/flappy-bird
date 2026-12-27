@@ -1,114 +1,249 @@
-/** Enemy craft, their telegraphs, smoke and spray. Models live in enemies/models/. */
-import { BoxGeometry, Group, Mesh } from 'three';
+/** Enemy craft with their lights, telegraphs, smoke and spray. Models live in enemies/models/. */
+import { Euler, Matrix4, Vector3 } from 'three';
+import { CORE_BLAST } from '../sim/game.js';
 import { ANIMATIONS } from './enemies/animate.js';
-import { materials } from './enemies/kit.js';
-import { MODELS } from './enemies/models/index.js';
-import { createGates, createTelegraphs } from './enemies/telegraphs.js';
+import { createRig, createFleet } from './enemies/fleet/fleet.js';
+import { createLights } from './enemies/fleet/lights.js';
+import { JETS, MODELS, MUZZLES } from './enemies/models/index.js';
+import { createTelegraphs } from './enemies/telegraphs.js';
 import { sharedPools } from './effects/shared.js';
 import { LOOK } from './effects/styles.js';
-import { createEntityPool } from './entities.js';
 
-
-/** Small craft are drawn a little larger than life, to read well at a distance. */
-const SCALE = { dart: 1.5, interceptor: 1.35, weaver: 1.15, skiff: 1.2, aegis: 1.1 };
-
-/** Swap a node's meshes to the shared flash material and back. */
-function collectMeshes(root, steady = []) {
-  const meshes = [];
-  root.traverse((node) => {
-    if (node.isMesh && node.material !== materials.charge && !steady.includes(node)) meshes.push({ node, material: node.material });
-  });
-  return meshes;
-}
-function flash(meshes, on) {
-  for (const { node, material } of meshes) node.material = on ? materials.flash : material;
-}
+const CHARGE = [3.2, 0.12, 0.5];
+const FLAME = [2.4, 0.2, 0.34];
+/** Water thrown up by something huge. */
+const PLUME = { ...LOOK.spray, life: 0.9, size: [0.5, 1.9], hot: [1, 1.05, 1.15, 0.34], cold: [0.85, 0.92, 1, 0.08] };
+const JET = { ...LOOK.droplet, life: 0.9, size: [0.2, 0.08], hot: [1, 1.08, 1.15, 0.85], cold: [0.7, 0.85, 0.95, 0.35], tail: 0.09 };
+const SEARCH = [0.5, 0.06, 0.22];
+const SHIELD_SPARK = [4, 0.5, 1.6];
+/** Lamps of a hoop: resting, next in line, passed, missed. */
+const HOOP_POWER = { open: 0.3, next: 1.5, passed: 2.2, missed: 0 };
 
 export function createEnemyViews(scene) {
   const { particles } = sharedPools(scene); // explosions are up to effects.js, this only adds smoke and spray
+  const models = Object.fromEntries(Object.entries(MODELS).map(([type, model]) => [type, model()]));
+  const fleet = createFleet(scene, models);
+  const lights = createLights(scene);
   const telegraphs = createTelegraphs(scene);
-  const gates = createGates(scene);
-  // Build every model's shared geometry now instead of in the middle of a fight.
-  // They stay in the scene unseen, so that their shaders get compiled up front too.
-  const warmUp = new Group();
-  warmUp.visible = false;
-  for (const create of Object.values(MODELS)) warmUp.add(create().object);
-  warmUp.add(new Mesh(new BoxGeometry(), materials.flash));
-  scene.add(warmUp);
+  const views = new Map(); // by entity id
+  const spare = {}; // views to use again, by type
+  const point = new Vector3();
+  const matrix = new Matrix4();
+  const flip = new Matrix4();
+  const euler = new Euler();
+  let frame = 0;
+  let now = 0;
   let smokeIn = 0;
   let smoking = false;
 
-  function createView(enemy) {
-    const { object, parts, weak = null, steady } = MODELS[enemy.type]();
-    const view = { object, parts, weak, yaw: 0, open: 0, shutter: 0, lean: 0, fresh: true, flashing: false };
-    if (weak) {
-      for (const node of Object.values(weak)) node.meshes = collectMeshes(node.intact);
-    } else view.meshes = collectMeshes(object, steady);
-    object.rotation.order = 'YXZ';
-    object.scale.setScalar(SCALE[enemy.type] ?? 1);
-    object.userData.view = view;
-    return object;
-  }
-
-  function showCharge(orb, level, size, time) {
-    orb.visible = level > 0.02;
-    if (orb.visible) orb.scale.setScalar(size * (0.25 + level * 0.75) * (1 + Math.sin(time * 45) * 0.14));
-  }
-
-  function updateView(object, enemy, state, dt, time) {
-    const { view } = object.userData;
-    ANIMATIONS[enemy.type](view, enemy, state, dt, time);
-    view.fresh = false;
-    if (!view.weak) {
-      const flashing = enemy.hitFlash > 0.05;
-      if (flashing !== view.flashing) flash(view.meshes, flashing);
-      view.flashing = flashing;
-      if (view.parts.charge) showCharge(view.parts.charge, enemy.telegraph, enemy.radius * 0.24, time);
-      if (smoking && enemy.hp < enemy.maxHp * 0.55) particles.spawn(LOOK.damage, enemy.x, enemy.y + 0.6, enemy.z, 0, 3, enemy.vz * 0.8);
-      return;
+  function viewOf(id, type) {
+    let view = views.get(id);
+    if (!view) {
+      const rig = spare[type]?.pop() ?? createRig(models[type]);
+      rig.object.rotation.set(0, 0, 0, 'YXZ');
+      rig.object.scale.setScalar(1);
+      for (const node of Object.values(rig.nodes)) {
+        node.position.set(0, 0, 0);
+        node.rotation.set(0, 0, 0);
+        node.scale.setScalar(1);
+        node.visible = true;
+      }
+      for (const look of Object.values(rig.looks)) look.splice(0, 4, 0, 0, 1, 0);
+      view = { type, rig, object: rig.object, nodes: rig.nodes, looks: rig.looks, yaw: 0, open: 0, shutter: 0, lean: 0, awake: 1, hitAt: -9, hitX: 0, hitY: 0, fresh: true, seen: 0 };
+      views.set(id, view);
     }
+    view.seen = frame;
+    return view;
+  }
+
+  /** World position of an attachment point; the joints must be up to date. */
+  const locate = (view, joint, x, y, z) => point.set(x, y, z).applyMatrix4(view.nodes[joint].matrixWorld);
+
+  function charge(view, part, level) {
+    if (level <= 0.02) return;
+    for (const [joint, x, y, z, size] of MUZZLES[view.type]?.[part] ?? []) {
+      lights.orb(locate(view, joint, x, y, z), size * (0.5 + level * 0.5), CHARGE, level);
+    }
+  }
+
+  function burn(view, power, time) {
+    const strength = power * (0.9 + Math.sin(time * 50 + view.object.position.x) * 0.1);
+    for (const [joint, x, y, z, radius, length] of JETS[view.type] ?? []) {
+      flip.makeRotationY(Math.PI).setPosition(x, y, z);
+      matrix.multiplyMatrices(view.nodes[joint].matrixWorld, flip);
+      lights.flame(matrix, radius, radius * 0.2, length * strength, 1, FLAME);
+    }
+  }
+
+  function smoke(enemy, part, alive, state, time) {
+    const x = enemy.x + part.x;
+    const y = enemy.y + part.y;
+    const z = enemy.z + part.z;
+    const sway = Math.sin(time * 23 + part.x) * 2.5;
+    // Drags along with the machine and is left behind only slowly.
+    const drift = -state.speed * 0.94;
+    particles.spawn(LOOK.damage, x, y + 0.8, z, sway, 6, drift, alive ? 1 : 2);
+    if (alive) return;
+    particles.spawn(LOOK.smoke, x, y + 1.6, z, sway, 7, drift, 1.7);
+    particles.spawn(LOOK.ember, x, y, z, -sway * 2, 9, drift, 1, 0.6);
+  }
+
+  function spray(enemy, state, count, size) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const up = 9 + Math.random() * 13;
+      particles.spawn(PLUME, enemy.x + Math.sin(a) * 9, 0.4, enemy.z + Math.cos(a) * 8, Math.sin(a) * 6, up, -state.speed, size, 1.7);
+      particles.spawn(JET, enemy.x + Math.sin(a) * 8, 0.4, enemy.z + Math.cos(a) * 7, Math.sin(a) * 9, up * 1.5, -state.speed, 3, 1.3);
+    }
+  }
+
+  function updateMachine(view, enemy, state, time) {
+    const body = view.looks.body;
+    body[1] = 0.75 * (1 - enemy.hp / enemy.maxHp);
+    body[2] = view.awake;
     for (const part of enemy.parts) {
-      const node = view.weak[part.name];
       const alive = part.hp > 0;
-      const flashing = part.hitFlash > 0.06;
-      if (flashing !== Boolean(node.flashing)) flash(node.meshes, flashing);
-      node.flashing = flashing;
-      node.intact.visible = alive;
-      if (node.wreck) node.wreck.visible = !alive;
-      showCharge(node.charge, alive ? part.charge : 0, part.radius * 0.6, time);
-      if (smoking && (!alive || part.hp < part.maxHp * 0.4)) {
-        const x = enemy.x + part.x;
-        const y = enemy.y + part.y;
-        const sway = Math.sin(time * 23 + part.x) * 2.5;
-        // Drags along with the machine and is left behind only slowly.
-        const drift = -state.speed * 0.94;
-        particles.spawn(LOOK.damage, x, y + 0.8, enemy.z + part.z, sway, 6, drift, alive ? 1 : 2);
-        if (!alive) {
-          particles.spawn(LOOK.smoke, x, y + 1.6, enemy.z + part.z, sway, 7, drift, 1.7);
-          particles.spawn(LOOK.ember, x, y, enemy.z + part.z, -sway * 2, 9, drift, 1, 0.6);
+      const look = view.looks[part.name];
+      look[0] = part.hitFlash > 0.06 ? 1 : 0;
+      look[1] = alive ? 0.8 * (1 - part.hp / part.maxHp) : 1;
+      look[2] = (0.35 + part.charge * 1.4) * view.awake;
+      look[3] = enemy.mode === 'overheated' ? 0.35 + Math.sin(time * 9) * 0.2 : 0;
+      view.nodes[part.name].visible = alive;
+      const wreck = view.nodes[`${part.name}Wreck`];
+      if (wreck) wreck.visible = !alive;
+    }
+  }
+
+  function updateView(view, enemy, state, dt, time) {
+    const { object, looks, type } = view;
+    object.position.set(enemy.x, enemy.y, enemy.z);
+    if (enemy.parts) updateMachine(view, enemy, state, time);
+    else {
+      looks.body[0] = enemy.hitFlash > 0.05 ? 1 : 0;
+      looks.body[1] = 1 - enemy.hp / enemy.maxHp;
+      looks.body[2] = 0.4 + enemy.telegraph * 1.6;
+    }
+    ANIMATIONS[type](view, enemy, state, dt, time);
+    view.fresh = false;
+    fleet.draw(type, view.rig);
+
+    if (enemy.parts) {
+      for (const part of enemy.parts) {
+        const alive = part.hp > 0;
+        charge(view, part.name, alive ? part.charge : 0);
+        if (smoking && (!alive || part.hp < part.maxHp * 0.4) && part.name !== 'heart') smoke(enemy, part, alive, state, time);
+      }
+    } else {
+      charge(view, 'body', enemy.telegraph);
+      if (smoking && enemy.hp < enemy.maxHp * 0.55) particles.spawn(LOOK.damage, enemy.x, enemy.y + 0.6, enemy.z, 0, 3, enemy.vz * 0.8);
+    }
+    burn(view, type === 'interceptor' && enemy.telegraph >= 1 ? 2 : 1 + enemy.telegraph * 0.4, time);
+
+    if (type === 'skiff') lights.wake(enemy.x, 0.25, enemy.z - 4.6, object.rotation.y, 11, 26);
+    else if (enemy.shield > 0) {
+      const bulge = enemy.shieldFlash > 0 ? 1.06 : 1;
+      matrix.makeScale(bulge, bulge, bulge).premultiply(object.matrixWorld);
+      lights.shield(matrix, view.hitX, view.hitY, time - view.hitAt, enemy.phase);
+    } else if (type === 'warden') updateWarden(view, enemy, state, time);
+  }
+
+  function updateWarden(view, enemy, state, time) {
+    const { mode, modeT } = enemy;
+    const lit = enemy.parts[2].hp > 0 && mode !== 'dying' ? view.shutter * view.awake : 0;
+    if (lit > 0.05) {
+      // Search beams sweep round from the bull's eyes of the lens.
+      for (let i = 0; i < 3; i++) {
+        flip.makeRotationY((i / 3) * Math.PI * 2);
+        matrix.multiplyMatrices(view.nodes.lens.matrixWorld, flip);
+        lights.flame(matrix, 0.9, 7, 46 * lit, 0, SEARCH);
+      }
+    }
+    if (mode === 'dying' && modeT < CORE_BLAST) {
+      // Light breaks out of the cracks in all directions before the core goes.
+      const strain = modeT / CORE_BLAST;
+      for (let i = 0; i < 7; i++) {
+        if (i / 7 > strain) break;
+        flip.makeRotationFromEuler(euler.set(Math.sin(i * 7.1) * 1.1, i * 2.4 + time * 0.3, 0, 'YXZ'));
+        matrix.multiplyMatrices(view.object.matrixWorld, flip);
+        lights.flame(matrix, 0.5, 4.5, 34 * strain, 0, FLAME);
+      }
+    }
+    if (!smoking) return;
+    if (mode === 'rise') {
+      spray(enemy, state, enemy.y < 6 ? 5 : 1, 4.5);
+      // Water pours off it.
+      if (enemy.y > -8) {
+        for (let i = 0; i < 4; i++) {
+          const a = Math.random() * Math.PI * 2;
+          particles.spawn(JET, enemy.x + Math.sin(a) * 7, enemy.y - 5, enemy.z + Math.cos(a) * 7, 0, 0, -state.speed, 5, 1.6);
+          particles.spawn(PLUME, enemy.x + Math.sin(a) * 6, enemy.y - 6, enemy.z + Math.cos(a) * 6, 0, -6, -state.speed, 2, 1.3);
         }
       }
-    }
-    if (smoking && (enemy.mode === 'rise' || (enemy.mode === 'dying' && enemy.y < 8))) {
-      for (let i = 0; i < 4; i++) {
-        const a = Math.random() * Math.PI * 2;
-        particles.spawn(LOOK.spray, enemy.x + Math.sin(a) * 9, 0.4, enemy.z + Math.cos(a) * 8, Math.sin(a) * 6, 15, -state.speed, 4, 1.7);
-      }
-    }
+    } else if (mode === 'dying' && enemy.y < 9) spray(enemy, state, 7, 6);
   }
 
-  const pool = createEntityPool(scene, { create: createView, update: updateView });
+  /** On the first frame one of each is drawn under the sea, so that nothing has to be uploaded or compiled in a fight. */
+  function rehearse(state) {
+    for (const type of Object.keys(models)) {
+      const view = viewOf(`rehearse-${type}`, type);
+      view.object.position.set(state.player.x, -40, state.player.z - 60);
+      view.object.scale.setScalar(0.01);
+      fleet.draw(type, view.rig);
+      lights.shield(view.object.matrixWorld, 0, 0, 9, 0);
+      lights.flame(view.object.matrixWorld, 1, 1, 1, 0, SEARCH);
+      lights.orb(view.object.position, 0.01, CHARGE, 1);
+      lights.wake(0, -40, state.player.z - 60, 0, 1, 1);
+    }
+  }
 
   return {
     update(state, dt, time) {
+      frame += 1;
       smokeIn -= dt;
       smoking = smokeIn <= 0 && dt > 0;
       if (smoking) smokeIn = 0.07;
-      pool.sync(state.enemies, state, dt, time);
+      fleet.begin(time);
+      lights.begin(time);
+      if (frame === 1) rehearse(state);
+      for (const enemy of state.enemies) updateView(viewOf(enemy.id, enemy.type), enemy, state, dt, time);
       const next = state.gates.find((gate) => gate.state === 'open');
-      gates.sync(state.gates, next?.id, time);
+      for (const gate of state.gates) {
+        const view = viewOf(gate.id, 'hoop');
+        const status = gate === next ? 'next' : gate.state;
+        view.object.position.set(gate.x, gate.y, gate.z);
+        view.object.rotation.z = gate.state === 'passed' ? time * 6 : Math.sin(time * 0.6 + gate.index) * 0.25;
+        view.object.scale.setScalar(gate === next ? 1 + Math.sin(time * 8) * 0.03 : 1);
+        view.looks.body[2] = HOOP_POWER[status];
+        fleet.draw('hoop', view.rig);
+      }
+      fleet.end();
+      lights.end();
+      for (const [id, view] of views) {
+        if (view.seen === frame) continue;
+        views.delete(id);
+        (spare[view.type] ??= []).push(view.rig);
+      }
       telegraphs.update(state, time);
+      now = time;
     },
-    onEvent(_event) {},
+    onEvent(event) {
+      if (event.type !== 'shieldHit' && event.type !== 'shieldDown') return;
+      const view = views.get(event.id);
+      if (!view) return;
+      const { x, y, z } = view.object.position;
+      const down = event.type === 'shieldDown';
+      view.hitAt = now;
+      view.hitX = (Math.random() - 0.5) * 2.4;
+      view.hitY = (Math.random() - 0.5) * 2.4;
+      // Sparks fan out over the pane, on the side the shot came from.
+      const front = z + (down ? 3 : 4.6);
+      particles.spawn(LOOK.flash, x + view.hitX, y + view.hitY, front, 0, 0, -20, down ? 6 : 2.4, 1, SHIELD_SPARK);
+      for (let i = down ? 34 : 12; i > 0; i--) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 7 + Math.random() * (down ? 26 : 15);
+        const r = down ? Math.random() * 2.6 : 0;
+        particles.spawn(LOOK.spark, x + view.hitX + Math.cos(a) * r, y + view.hitY + Math.sin(a) * r, front, Math.cos(a) * v, Math.sin(a) * v, -16 + Math.random() * 14, down ? 2.4 : 1.7, 1, SHIELD_SPARK);
+      }
+    },
   };
 }

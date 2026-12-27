@@ -1,38 +1,43 @@
-/** Rammer: a long lance with three fins and an oversized burner. */
-import * as THREE from 'three';
-import { GLOW, INK, barrel, chargeOrb, glow, hoop, hull, lazy, plate, sculpt, spike } from '../kit.js';
+/** Rammer: a long lance on an oversized burner, held by three fins. */
+import { MARK } from '../markings.js';
+import { HEX, createForge, lazy } from '../forge.js';
+import { PAINT as P } from '../paint.js';
+import { around, bolts } from '../shapes.js';
 
-const geometry = lazy(() => {
-  const body = sculpt()
-    .add(spike(0.6, 3.6, 6), INK.bone, { at: [0, 0, 3.4] })
-    .add(barrel(0.6, 0.9, 1.4, 6), INK.red, { at: [0, 0, 0.9] })
-    .add(barrel(0.9, 0.75, 2.4, 6), INK.hull, { at: [0, 0, -1] })
-    .add(barrel(1.05, 0.95, 0.5, 9), INK.steel, { at: [0, 0, -2.4] });
-  const fin = plate([[0.5, 0.6], [2.9, -1.9], [3.1, -3.3], [2.3, -2.5], [0.6, -1.9]], 0.18);
-  const edge = plate([[0.5, 0.75], [2.95, -1.75], [3.15, -3.2], [2.7, -2], [0.6, 0.3]], 0.26, 0.05);
-  for (let i = 0; i < 3; i++) {
-    const rot = [0, 0, Math.PI / 2 + (i * Math.PI * 2) / 3];
-    body.add(fin, INK.hull, { rot }).add(edge, INK.orange, { rot });
-  }
-  return {
-    body: body.done(),
-    light: sculpt({ shade: false })
-      .add(hoop(0.66, 0.09, 12, 5), GLOW.red, { at: [0, 0, 1.6] })
-      .add(barrel(0.8, 0.8, 0.12, 9), GLOW.orange, { at: [0, 0, -2.62] })
-      .done(),
-    flame: sculpt({ shade: false })
-      .add(spike(0.7, 3.4, 7), GLOW.orange, { at: [0, 0, -1.7], rot: [Math.PI, 0, 0] })
-      .add(spike(0.42, 2.2, 7), GLOW.white, { at: [0, 0, -1.2], rot: [Math.PI, 0, 0], scale: [1.25, 1.25, 1] })
-      .done(),
-  };
-});
+/** Four-edged spear head. */
+const SPEAR = [[1, 0], [0.24, 0.24], [0, 1], [-0.24, 0.24], [-1, 0], [-0.24, -0.24], [0, -1], [0.24, -0.24]];
 
-export function createInterceptor() {
-  const { body, light, flame: flameGeometry } = geometry();
-  const object = new THREE.Group();
-  const flame = glow(flameGeometry);
-  flame.position.z = -2.6;
-  const charge = chargeOrb([0, 0, 5.2]);
-  object.add(hull(body), glow(light), flame, charge);
-  return { object, parts: { flame, charge }, steady: [flame] };
-}
+export const interceptor = lazy(() => createForge({ scale: 1.35, turned: true })
+  .joint('body')
+  .add('body', (kit) => {
+    kit.loft(SPEAR, [[-5.6, 0.015, 0.015], [-4.6, 0.2, 0.2], [-3.2, 0.36, 0.36], [-1.9, 0.5, 0.5]], [P.bone], { round: 0.06, smooth: 2 });
+    // Glowing collar where the lance heats up, then the armoured shaft.
+    kit.lathe([[-2.5, 0.2, P.hot], [-2.1, 0.42, P.hot], [-1.9, 0.5, P.iron], [-1.75, 0.66, P.iron], [-1.6, 0.68, P.crimson], [-0.7, 0.8, P.crimson], [-0.62, 0.74, P.coal], [-0.5, 0.86, P.night], [0.9, 0.9, P.night], [1.8, 0.78, P.plum], [2.2, 0.82, P.iron]], { segments: 18 });
+    bolts(kit, 12, 0.6, -1.72, 0.04);
+    // Burner: a flared bell with a bright throat.
+    kit.lathe([[2.1, 0.86, P.iron], [2.35, 1.02, P.steel], [3.0, 0.92, P.iron], [3.0, 0.8, P.coal]], { segments: 22 });
+    kit.lathe([[3.0, 0.8, P.coal], [2.4, 0.72, P.vent]], { segments: 22 });
+    kit.lathe([[2.4, 0.72, P.vent], [2.4, 0, P.eye]], { segments: 22 });
+    around(3, (a) => {
+      kit.at({ turn: [0, 0, a + Math.PI / 2] }, () => {
+        const fin = kit.blade([
+          { edge: [0.6, 0, -0.7], chord: 3, thick: 0.13 }, { edge: [2.2, 0, 1.1], chord: 1.9, thick: 0.08 }, { edge: [3.2, 0, 3.0], chord: 0.75, thick: 0.02 },
+        ], (c, s) => (c < 0.1 ? P.bone : s > 0.66 ? P.crimson : c > 0.86 ? P.iron : P.night));
+        for (const side of [1, -1]) kit.panel(fin, [[0.12, 0.24], [0.5, 0.24], [0.5, 0.74], [0.12, 0.74]], 0.05, P.plum, { side, edge: P.ash });
+        // Booster at the root of every fin.
+        kit.loft(HEX, [[0.2, 0.05, 0.05, 1.2, 0], [0.7, 0.24, 0.24, 1.2, 0], [2.4, 0.22, 0.22, 1.2, 0]], [P.ash, P.plum, P.ash, P.plum, P.night, P.night], { smooth: 2, back: P.eye });
+      });
+      kit.at({ turn: [0, 0, a + 1.05] }, () => {
+        kit.at({ move: [0, 0.88, 0.5] }, () => kit.box(0.16, 0.08, 1.1, P.slit, 0.1));
+        for (const x of [-0.17, 0.17]) kit.at({ move: [x, 0.87, 0.5] }, () => kit.box(0.1, 0.14, 1.4, P.iron, 0.1));
+      });
+    });
+  })
+  .add('body', (kit) => {
+    around(3, (a) => kit.at({ turn: [0, 0, a + 1.05] }, () => {
+      kit.decal(MARK.TALLY, { origin: [-0.3, 0, -1.3], u: [0.6, 0, 0], v: [0, 0, 0.6] }, () => {
+        kit.plate([[-0.42, 0.72, -1.5], [0.42, 0.72, -1.5], [0.44, 0.84, -0.5], [0, 0.88, -0.25], [-0.44, 0.84, -0.5]], 0.08, 0.14, P.crimson, P.night, P.bone);
+      });
+    }));
+  }, { shed: 0.45 })
+  .build());
