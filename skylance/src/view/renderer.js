@@ -42,7 +42,9 @@ export function createRenderer(canvas) {
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
     Object.assign(size, { width, height });
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, level.pixelRatio);
+    // `scale` lets the interface tests draw fewer pixels without moving anything on the page.
+    const scale = (debug && Number(query.get('scale'))) || 1;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, level.pixelRatio) * scale;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     post.setSize(width, height, pixelRatio);
