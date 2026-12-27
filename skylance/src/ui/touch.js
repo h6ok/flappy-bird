@@ -6,7 +6,7 @@
 import { clamp } from '../core/math.js';
 import { ICONS } from './icons.js';
 
-const STICK_RADIUS = 52; // px from the centre to full deflection
+const STICK_RADIUS = 50; // px from the centre to full deflection
 const FLICK = { time: 240, distance: 36 };
 const DOUBLE_TAP = { time: 300, distance: 60 };
 

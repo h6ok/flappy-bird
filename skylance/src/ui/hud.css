@@ -106,23 +106,23 @@
 .hit.down { animation: fade 0.42s reverse; }
 .hit.down svg { stroke: var(--warm); animation: kill 0.42s var(--pop); }
 @keyframes kill { from { transform: scale(0.8) rotate(0); } to { transform: scale(1.5) rotate(0); } }
-.lock svg { width: 5.4rem; height: 5.4rem; margin: -2.7rem; stroke: var(--warm); stroke-width: 5; paint-order: stroke; filter: drop-shadow(0 0 1px #2a0d02) drop-shadow(0 0 1px #2a0d02); animation: snap 0.28s var(--pop); }
-.lock .solid { fill: var(--warm); stroke: none; }
+.lock svg { width: 5.4rem; height: 5.4rem; margin: -2.7rem; stroke: var(--warm); stroke-width: 6; animation: snap 0.28s var(--pop); }
+.lock .under { stroke: #2a0d02; stroke-width: 12; }
+.lock .solid { fill: var(--warm); stroke: #2a0d02; stroke-width: 5; paint-order: stroke; }
 .lock-spin { animation: spin 3.2s linear infinite; }
 .lock span { position: absolute; left: 3.1rem; top: -0.65rem; padding: 0 0.4rem; background: var(--warm); color: #2a0d02; font-size: 0.85rem; font-weight: 700; text-shadow: none; }
 @keyframes snap { from { transform: scale(2.4); opacity: 0; } }
 @keyframes spin { to { transform: rotate(90deg); } }
 
-.threat i { position: absolute; left: 4.6rem; top: -1.5rem; width: 1.1rem; height: 3rem; background: var(--warm); clip-path: polygon(100% 0, 45% 50%, 100% 100%, 55% 100%, 0 50%, 55% 0); animation: blink 0.22s infinite; filter: drop-shadow(0 0 1px var(--navy)); }
+.threat i { position: absolute; left: 4.4rem; top: -2.2rem; width: 1.5rem; height: 4.4rem; border-right: 0.5rem solid var(--warm); border-radius: 50%; animation: blink 0.22s infinite; filter: drop-shadow(0 0 1px #2a0d02) drop-shadow(0 0 1px #2a0d02); }
 .edge i { position: absolute; left: -0.9rem; top: -0.8rem; width: 1.6rem; height: 1.6rem; background: var(--warm); clip-path: polygon(100% 50%, 0 0, 30% 50%, 0 100%); }
-.caution > * { vertical-align: middle; }
-.caution { width: max-content; margin: 4.4rem 0 0 -5rem; min-width: 10rem; text-align: center; font-weight: 700; font-size: 1.05rem; }
+.caution { display: flex; justify-content: center; align-items: center; margin: 4.6rem 0 0 -5rem; width: 10rem; padding: 0.15rem 0; background: linear-gradient(90deg, transparent, var(--glass) 25% 75%, transparent);  font-weight: 700; font-size: 1.05rem; }
 .caution .icon { color: var(--warm); margin-right: 0.35rem; }
 
 .pop { position: absolute; left: 0; top: 0; }
 .pop span { display: block; width: max-content; transform: translate(-50%, -50%); font-size: 1.05rem; font-weight: 700; animation: pop 0.9s var(--pop) both; }
-.pop.bonus span { padding: 0.15rem 0.7rem; background: var(--ink); color: var(--navy); text-shadow: none; clip-path: polygon(0.4rem 0, 100% 0, calc(100% - 0.4rem) 100%, 0 100%); animation-duration: 1.2s; }
-.pop.bonus b { margin-left: 0.5rem; }
+.pop.bonus span { margin-top: -2.6rem; padding: 0.2rem 0.9rem; background: rgb(4 24 44 / 0.82); clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); animation-duration: 1.2s; }
+.pop.bonus b { margin-left: 0.5rem; color: var(--cyan); }
 .pop.wide span { font-size: 1.2rem; animation-duration: 1.7s; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, 0) scale(1.35); } 18% { opacity: 1; transform: translate(-50%, -60%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -190%); } }
 
@@ -133,7 +133,7 @@
 .vignette.hit.low { animation: hurt 0.5s ease-out, pulse 1.1s 0.5s ease-in-out infinite; }
 @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
 @keyframes pulse { 50% { opacity: 0.5; } }
-.calm .vignette.low { opacity: 0.35; }
+:is(.calm, .instant) .vignette.low { opacity: 0.4; }
 
 /* Cards across the screen */
 .banner { position: absolute; left: 0; right: 0; top: 21%; text-align: center; opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
@@ -159,7 +159,7 @@
 .stripes:last-child::before { animation-direction: reverse; }
 @keyframes march { to { transform: translateX(3.233rem); } }
 
-.hints { position: absolute; left: 50%; bottom: calc(var(--edge-bottom) + 0.4rem); width: max-content; max-width: 32vw; transform: translateX(-50%); text-align: center; font-size: 0.85rem; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
+.hints { position: absolute; left: 50%; bottom: calc(var(--edge-bottom) + 6.6rem); width: max-content; max-width: 94vw; transform: translateX(-50%); padding: 0 1.6rem; background: linear-gradient(90deg, transparent, var(--glass-soft) 15% 85%, transparent); text-align: center; font-size: 0.85rem; font-weight: 600; line-height: 1.9; opacity: 0; transition: opacity 0.4s; }
 .hints.on { opacity: 1; }
 
 /* Touch controls */
@@ -167,7 +167,7 @@
 #game[data-device="touch"][data-status="playing"] #touch { display: block; }
 .stick { position: absolute; left: 0; top: 0; opacity: 0.55; }
 .stick:not(.on) { transform: translate(calc(var(--edge) + 5rem), calc(100dvh - var(--edge-bottom) - 5rem)) !important; }
-.stick::before { content: ""; position: absolute; width: 124px; height: 124px; margin: -62px; border: 2px solid var(--ink); border-radius: 50%; background: rgb(4 24 44 / 0.35); box-shadow: 0 0 0 2px rgb(4 24 44 / 0.4); }
+.stick::before { content: ""; position: absolute; width: 112px; height: 112px; margin: -56px; border: 2px solid var(--ink); border-radius: 50%; background: rgb(4 24 44 / 0.35); box-shadow: 0 0 0 2px rgb(4 24 44 / 0.4); }
 .stick i { position: absolute; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px rgb(4 24 44 / 0.5); }
 .stick:not(.on) i { transform: none !important; opacity: 0.6; }
 .stick.on { opacity: 0.85; }
@@ -186,7 +186,7 @@
 .lefty .pad { right: auto; left: calc(var(--x) * 1px); margin: 0 0 calc(var(--d) * -0.5px) calc(var(--d) * -0.5px); }
 
 /* With thumbs on the lower corners, everything to read moves up. */
-#game[data-device="touch"] .hud-status { top: calc(var(--edge-top) + 5.2rem); bottom: auto; width: 13rem; gap: 0.3rem; }
+#game[data-device="touch"] .hud-status { top: calc(var(--edge-top) + 5.06rem); bottom: auto; width: 13rem; gap: 0.3rem; }
 #game[data-device="touch"] .toasts { bottom: auto; top: calc(100% + 0.6rem); }
 #game[data-device="touch"] .radio { right: auto; left: 50%; bottom: var(--edge-bottom); width: 22rem; max-width: calc(100vw - 30rem); transform: translate(-50%, 0.8rem); }
 #game[data-device="touch"] .radio.on { transform: translateX(-50%); }

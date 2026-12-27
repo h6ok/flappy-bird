@@ -2,9 +2,9 @@
  * The mixing desk: buses, shared effects and a limiter. Works with both live
  * and offline contexts, so levels can be measured in a test.
  *
- *   music -> duck -> tone -+
- *   sfx --------- muffle --+-> limiter -> soft ceiling -> out
- *   ui --------------------+
+ *   music -> duck -> tone -> hush -+
+ *   sfx -------------- muffle -----+-> limiter -> soft ceiling -> out
+ *   ui ----------------------------+
  */
 import { createRng } from '../core/math.js';
 
@@ -68,7 +68,8 @@ export function createGraph(ctx) {
   musicTone.type = 'lowpass';
   musicTone.frequency.value = 18000;
   musicTone.Q.value = 0.3;
-  musicTone.connect(limiter);
+  const hush = gain(1, limiter);
+  musicTone.connect(hush);
   const duck = gain(1, musicTone);
   const music = gain(1, duck);
   const muffle = gain(1, limiter);
@@ -93,7 +94,7 @@ export function createGraph(ctx) {
   };
 
   return {
-    ctx, gain, music, sfx, ui, duck, musicTone, muffle,
+    ctx, gain, music, sfx, ui, duck, musicTone, hush, muffle,
     musicSends: sends(music, 0.55, 0.4),
     sfxSends: sends(sfx, 0.7, 0.35),
     noise: noiseBuffer(ctx, 2),

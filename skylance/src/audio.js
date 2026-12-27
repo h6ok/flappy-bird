@@ -160,6 +160,7 @@ export function createAudio({ settings }) {
       if (!context) return;
       const now = context.currentTime;
       graph.muffle.gain.setTargetAtTime(value ? 0 : 1, now, 0.03);
+      graph.hush.gain.setTargetAtTime(value ? 0.4 : 1, now, 0.12);
       graph.musicTone.frequency.setTargetAtTime(value ? 520 : 18000, now, 0.12);
     },
     setHidden(hidden) {
