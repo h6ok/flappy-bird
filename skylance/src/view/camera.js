@@ -8,6 +8,7 @@ import { PLAYER } from '../config.js';
 import { clamp, damp, lerp } from '../core/math.js';
 import { createClock, prefersReducedMotion, smoothstep } from './effects/timing.js';
 import { frame, frameTitle, holdMarkers, placeMarkers, tallness } from './ship/framing.js';
+import { LARGE, createMoments } from './ship/moments.js';
 import { RELAUNCH, VICTORY, fallOffset, fallTime, victoryOffset } from './ship/flourish.js';
 
 const BOSS_BEAT = 2.8;
@@ -28,6 +29,7 @@ export function createCameraRig(camera) {
   const target = new THREE.Vector3(0, 7, -40);
   const from = new THREE.Vector3();
   const look = new THREE.Vector3();
+  const staging = { from, look };
   const offset = new THREE.Vector3();
   // Around solid things: where to, how far already and how fast.
   const detour = new THREE.Vector2();
@@ -46,6 +48,7 @@ export function createCameraRig(camera) {
   let room = 1; // 0..1 to come closer and to zoom in
   let lean = 0;
   let dive = 0;
+  const moments = createMoments();
   let bossFor = Infinity;
   let usualFov = 60; // of the chase view, without staging
   const usual = []; // where the aim markers show in it
@@ -53,6 +56,7 @@ export function createCameraRig(camera) {
   let bossId = null;
   let bossSide = 0;
   let downFor = Infinity;
+  let player = eye; // the craft, once there is one
   let fallFrom = 7;
 
   /**
@@ -156,13 +160,17 @@ export function createCameraRig(camera) {
     if (foe) {
       // Chosen once: crossing over in front of the boss must not flip the view.
       bossSide ||= foe.x > p.x ? -1 : 1;
-      const k = smoothstep(0, 0.7, bossFor) * (1 - smoothstep(BOSS_BEAT - 1.1, BOSS_BEAT, bossFor));
+      const k = smoothstep(0, 0.7, bossFor) * (1 - smoothstep(BOSS_BEAT - 1.1, BOSS_BEAT, bossFor)) * (1 - moments.entrance());
       // There is no room to step aside or zoom in on an upright phone either.
       from.x += bossSide * 2.6 * k * (1 - tall);
       from.y += (Math.max(1.4, p.y + 0.7) - from.y) * k * 0.55;
       from.z += 2.4 * k;
       look.lerp(offset.set(foe.x, foe.y + 1, foe.z), k * 0.5);
       fov -= 9 * k * (1 - tall) * room;
+    }
+    if (!calm) {
+      fov += moments.apply(state, dt, staging, tall, room);
+      staged ||= moments.active();
     }
     // While the next craft arrives, hang back a little.
     downFor += dt;
@@ -235,6 +243,7 @@ export function createCameraRig(camera) {
     update(state, frameTime, time) {
       const dt = clock(frameTime, time);
       const calm = prefersReducedMotion();
+      player = state.player;
       if (state.status !== status) {
         status = state.status;
         since = 0;
@@ -266,16 +275,18 @@ export function createCameraRig(camera) {
         if (staged) holdMarkers(camera, state.player, usual);
       } else if (status !== 'title') frame(camera, state.player, 1 - smoothstep(0, 1, since));
       else frameTitle(camera, state.player, window.innerWidth);
-      camera.rotateZ(lean * (calm ? 0.4 : 1) + wobble(t, 3) * shake * 0.055);
+      camera.rotateZ(lean * (calm ? 0.4 : 1) + (staged ? moments.tilt(time) : 0) + wobble(t, 3) * shake * 0.055);
       camera.rotateX(wobble(t, 4) * shake * 0.022);
       camera.rotateY(wobble(t, 5) * shake * 0.022);
       camera.updateProjectionMatrix();
     },
     onEvent(event) {
+      moments.onEvent(event, player);
       const hurt = (amount) => { trauma = Math.min(1, trauma + amount); };
       if (event.type === 'start') {
         cut = true;
         passed.clear();
+        moments.clear();
         trauma = 0;
         bossFor = downFor = Infinity;
       } else if (event.type === 'boss') {
@@ -290,6 +301,7 @@ export function createCameraRig(camera) {
         hurt(0.9);
       } else if (event.type === 'bomb') hurt(0.8);
       else if (event.type === 'enemyDown') hurt(event.radius >= 5 ? 1 : event.radius * 0.07);
+      else if (event.type === 'breach' || event.type === 'dive') hurt(event.radius >= LARGE ? 0.45 : 0);
       else if (event.type === 'chargeBlast') hurt(0.18);
       else if (event.type === 'deflect') hurt(0.1);
       else if (event.type === 'laser') recoil = Math.min(0.12, recoil + 0.05);

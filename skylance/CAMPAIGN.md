@@ -81,6 +81,11 @@ limits. Size is not a goal of its own: what counts is what a player sees.
 | Creature models | `src/view/creatures/`, separate from the machines in `src/view/enemies/`; both follow the same enemy state |
 | Story | `src/ui/story/`: scenes as data `{ id, picture, lines: [{ speaker, text }] }`, before and after each stage; can be skipped, never shown again unasked |
 | Progress | `src/ui/settings.js`: stages open once the one before is cleared, on any difficulty; best result per stage and difficulty. Records saved before the campaign count for `coast` |
+| Creatures in effects | `living: true` on the type in `ENEMIES`, or on the event, which wins (`bossBurst` needs it there): light instead of fire, ripples instead of sparks. The skin itself reacts through `hitFlash` |
+| Long bodies | `enemies[].spine: [{ x, y, z, radius }]`, relative to the enemy, head first |
+| Creature shots | `enemyShots[].kind = 'spat'` |
+| Creature events | `splat` and `ink` `{ x, y, z, radius }`; `breach` and `dive` `{ id, x, z, radius }`; `coil` `{ id, radius, seconds }`. The camera reacts from radius 5 |
+| Creature voices | `cry { id, enemy, kind, x, y, z }`, `kind` one of `call`, `threat`, `hurt`, `sink`; small creatures send only `sink`. The audio picks the voice by type |
 
 A stage goes public only when it can be played from its briefing to the end.
 Until then it is not in `STAGES` on `main`.

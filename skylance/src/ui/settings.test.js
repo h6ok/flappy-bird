@@ -36,6 +36,7 @@ describe('settings', () => {
     expect(recordRun('coast', 'normal', { score: 500, rank: 'B', cleared: true })).toBe(true);
     expect(recordRun('coast', 'normal', { score: 400, rank: 'A', cleared: true })).toBe(false);
     expect(recordRun('coast', 'normal', { score: 450, rank: 'D', cleared: false })).toBe(false);
+    expect(recordRun('coast', 'normal', { score: 300, cleared: true })).toBe(false); // no rank keeps the old one
     expect(bestRun('coast', 'normal')).toEqual({ score: 500, rank: 'A', cleared: true });
     expect(bestRun('coast', 'hard').score).toBe(0);
     expect(bestRun('reef', 'normal').score).toBe(0);
