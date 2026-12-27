@@ -14,6 +14,7 @@ import { buildFlap, buildWing } from './model/wing.js';
 
 /** From modelling units to metres in the world. */
 const SCALE = 0.86;
+const NO_LIGHT = [0, 0, 0];
 
 /** Attachment points in `root` space; right one of a mirrored pair. */
 const ANCHOR = {
@@ -34,9 +35,10 @@ const ANCHOR = {
  * @property {(pose: { fold?: number, lift?: number, flaps?: [number, number], nozzle?: number }) => void} setPose
  *   radians the wings swing (negative is back) and flex, flaps droop, right
  *   first, and 0..1 how far the nozzles open
- * @property {(look: { reveal?: number, shimmer?: number, flash?: number, power?: number }, time: number, z: number) => void} setLook
+ * @property {(look: { reveal?: number, shimmer?: number, flash?: number, power?: number, wet?: number, below?: number[] }, time: number, z: number) => void} setLook
  *   reveal 0..1 materialises the hull, shimmer marks invulnerability, flash a
- *   hit, power brightens the exhausts; z is the world position of the craft
+ *   hit, power brightens the exhausts, wet 0..1 lets
+ *   drops run over the hull, below is light from the water (linear RGB); z is the world position of the craft
  */
 
 /** @returns {ShipModel} */
@@ -79,11 +81,13 @@ export function createModel() {
       flaps[1].rotation.x = droop[1];
       uniforms.uNozzle.value = nozzle * 0.07;
     },
-    setLook({ reveal = 1, shimmer = 0, flash = 0, power = 1 }, time, z) {
+    setLook({ reveal = 1, shimmer = 0, flash = 0, power = 1, wet = 0, below = NO_LIGHT }, time, z) {
       uniforms.uReveal.value = reveal;
       uniforms.uShimmer.value = shimmer;
       uniforms.uFlash.value = flash;
       uniforms.uPower.value = power;
+      uniforms.uWet.value = wet;
+      uniforms.uBelow.value.fromArray(below);
       uniforms.uTime.value = time;
       uniforms.uShipZ.value = z;
       glass.visible = reveal > 0.6;
