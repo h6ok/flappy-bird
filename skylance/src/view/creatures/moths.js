@@ -1,9 +1,13 @@
 /** Moths and their queen: wings on chains of bones, fur, and eyes that follow the ship. */
+import { Vector3 } from 'three';
 import { clamp, damp } from '../../core/math.js';
 import { blink, lookAt, turnLid } from './motion.js';
 
 const SIDES = [[-1, 'Left'], [1, 'Right']];
 const FAR = 75;
+/** How far above its middle a sleeping moth is hung up; the vines of the scenery end there. */
+const FEET = 1.1;
+const hook = new Vector3();
 
 /** Bend a wing: `angle` at its root, forwards when positive; every joint follows a little later. */
 function bend(bones, name, count, side, angle, follow, lift = 0) {
@@ -28,6 +32,14 @@ export function animateMoth(view, e, state, dt, time) {
   // Asleep it hangs flat against its trunk, turned a little inwards.
   object.rotation.set(0.25 + view.dive * 0.9 - view.shut * 0.2, view.shut * (e.x > 0 ? -0.5 : 0.5), view.lean + Math.sin(time * 3 + seed) * 0.1 * (1 - view.shut));
   const calm = Math.max(view.stare, view.dive);
+  if (view.shut > 0.01) {
+    // It hangs by its feet from the end of a vine, and swings about that point.
+    object.rotation.z += Math.sin(time * 0.9 + seed) * 0.05 * view.shut;
+    hook.set(0, FEET, 0).applyEuler(object.rotation);
+    object.position.x -= hook.x * view.shut;
+    object.position.y += (FEET - hook.y) * view.shut;
+    object.position.z -= hook.z * view.shut;
+  }
   view.beat = (view.beat ?? seed) + dt * (roosting ? 1.2 : 15 + 7 * e.drawn) * (1 - 0.9 * calm);
   const stroke = Math.sin(view.beat);
   const swing = roosting ? 0.05 : 0.8 * (1 - calm);

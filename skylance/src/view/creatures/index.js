@@ -8,6 +8,7 @@ import { animateFinling } from './finling.js';
 import { createBody, createSchool } from './school.js';
 import { animateNeedle } from './needle.js';
 import { createBreath } from './breath.js';
+import { createCrowd } from './crowd.js';
 import { createDust } from './dust.js';
 import { createShade } from './shade.js';
 import { animateCrab, animateWrecker } from './shells.js';
@@ -37,14 +38,16 @@ const BY_STAGE = {
   reef: ['finling', 'anemone', 'jelly', 'crab', 'needle', 'wrecker', 'undertow'],
   valley: ['moth', 'borer', 'pod', 'spinner', 'stag', 'velvet'],
 };
+/** What sleeps along the course and is only a picture. */
+const CROWDS = { valley: createCrowd };
 /** Seconds a body takes to fray into light; the motes are up to effects/living.js. */
 const FADE = 0.75;
 
 export const isCreature = (type) => type in CREATURES;
 
 /** The creatures of one stage, ready to be drawn. */
-function createCast(scene, creatures) {
-  return { creatures, school: createSchool(scene, creatures), views: new Map(), fading: [], spare: {}, rehearsed: false };
+function createCast(scene, stage, creatures) {
+  return { creatures, crowd: CROWDS[stage]?.(scene), school: createSchool(scene, creatures), views: new Map(), fading: [], spare: {}, rehearsed: false };
 }
 
 /** The renderer keeps the stage on show and the one prepared last, and so do we. */
@@ -62,7 +65,9 @@ export function createCreatureViews(scene) {
   let lite = false;
 
   function drop(stage) {
-    stages.get(stage).cast?.school.dispose();
+    const { cast } = stages.get(stage);
+    cast?.school.dispose();
+    cast?.crowd?.dispose();
     stages.delete(stage);
   }
 
@@ -76,7 +81,7 @@ export function createCreatureViews(scene) {
     own.done = Promise.all(types.flatMap((type) => CREATURES[type].files).map(async (file) => [file, await loadCreature(file)]))
       .then((entries) => {
         for (const old of [...stages.keys()]) if (stages.size > KEPT && old !== stage && old !== playing) drop(old);
-        own.cast = createCast(scene, Object.fromEntries(entries));
+        own.cast = createCast(scene, stage, Object.fromEntries(entries));
         shade ??= createShade(scene);
         breath ??= createBreath(scene);
         dust ??= createDust(scene);
@@ -124,6 +129,7 @@ export function createCreatureViews(scene) {
         // Nobody of the stage before stays in the picture.
         now?.school.begin(time);
         now?.school.end();
+        now?.crowd?.hide();
         now = null;
       }
       now ??= stages.get(playing)?.cast ?? null;
@@ -164,6 +170,7 @@ export function createCreatureViews(scene) {
       shade.update(state, time);
       breath.update(state, dt, time);
       dust.update(state, dt, time);
+      now.crowd?.update(state, time);
       for (const [id, view] of views) {
         if (view.seen === frame) continue;
         views.delete(id);
