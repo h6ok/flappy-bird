@@ -8,6 +8,20 @@ const targets = [
   { name: 'repository source', root: repoRoot },
 ];
 
+/** How many clearly different colours a screenshot holds: a blank or flat picture has few. */
+const countColours = (page, png) => page.evaluate(async (base64) => {
+  const image = new Image();
+  image.src = `data:image/png;base64,${base64}`;
+  await image.decode();
+  const canvas = new OffscreenCanvas(96, 54);
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, 96, 54);
+  const { data } = context.getImageData(0, 0, 96, 54);
+  const seen = new Set();
+  for (let i = 0; i < data.length; i += 4) seen.add(((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4));
+  return seen.size;
+}, png.toString('base64'));
+
 test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
 
 for (const { name, root } of targets) {
@@ -36,7 +50,7 @@ for (const { name, root } of targets) {
       });
       expect(flown.status).toBe('playing');
       expect(flown.distance).toBeGreaterThan(150);
-      await shot('flying');
+      expect(await countColours(page, await shot('flying'))).toBeGreaterThan(100);
 
       await page.evaluate(() => {
         const { skylance } = window;
@@ -44,7 +58,7 @@ for (const { name, root } of targets) {
         skylance.advance(1.5);
       });
       await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
-      await shot('boss');
+      expect(await countColours(page, await shot('boss'))).toBeGreaterThan(60);
       expect(problems).toEqual([]);
     } finally {
       site.close();
@@ -70,11 +84,11 @@ test.describe('SKYLANCE interface', () => {
   let site;
   test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
   test.afterAll(() => site.close());
-  const open = (page, query = '?debug') => page.goto(`${site.url}skylance/index.html${query}`);
-  const fly = (page) => page.evaluate(() => {
+  const open = (page, query = '?debug') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  const fly = (page) => test.step('fly', () => page.evaluate(() => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
-  });
+  }));
   const advance = (page, seconds) => page.evaluate((time) => {
     window.skylance.advance(time);
     const { player, status } = window.skylance.state;
@@ -140,7 +154,7 @@ test.describe('SKYLANCE interface', () => {
       for (const text of ['First line.', 'Second line.', 'Third line.']) state.events.push({ type: 'message', speaker: 'quill', text });
       const seen = new Set();
       for (let i = 0; i < 40; i++) {
-        run(0.5);
+        run(0.5, {}, { draw: false }); // only the text matters, and software rendering is slow
         if (document.querySelector('.radio.on')) seen.add(document.querySelector('.radio-text').textContent);
       }
       return [...seen];
@@ -152,15 +166,15 @@ test.describe('SKYLANCE interface', () => {
   test('the result shows the run, and a record is kept', async ({ page }) => {
     await open(page);
     await fly(page);
-    await page.evaluate(() => {
+    await test.step('crash', () => page.evaluate(() => {
       const { state, advance: run } = window.skylance;
       Object.assign(state, { score: 4321, hits: 12, lives: 0, status: 'over' });
       state.events.push({ type: 'over' });
       run(0.5);
-    });
+    }));
     await expect(page.locator('#menu')).toBeHidden(); // the crash plays first
     await expect(page.locator('.aim')).toBeHidden();
-    await page.evaluate(() => window.skylance.advance(1.1));
+    await test.step('result', () => page.evaluate(() => window.skylance.advance(1.1)));
     await expect(page.getByRole('heading', { name: 'Mission failed' })).toBeVisible();
     await expect(page.locator('#menu .total')).toContainText('4,321');
     await expect(page.locator('#menu .record')).toContainText('New record');

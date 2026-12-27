@@ -10,6 +10,8 @@ const CELL = 5; // metres per row; the mesh follows the ship in steps of this
 const NEAR_ROWS = 62;
 const MAX_MIRRORS = 6;
 const MAX_SHADOWS = 7;
+/** The light version looks at the nearest obstacles and shadows only, and saves texture reads. */
+const DETAIL = { full: { mirrors: MAX_MIRRORS, shadows: MAX_SHADOWS }, lite: { mirrors: 2, shadows: 3 } };
 
 /** Fine rows near the camera, wide flat ones out to the horizon. */
 function seaGeometry() {
@@ -51,8 +53,9 @@ export function createOcean({ uniforms }, tile) {
     uShip: { value: new THREE.Vector4() }, // x, y, z, bank
     uShipOn: { value: 1 },
   };
-  const material = new THREE.ShaderMaterial({
+  const createMaterial = ({ mirrors, shadows }, lite) => new THREE.ShaderMaterial({
     uniforms: { ...uniforms, ...own },
+    defines: lite ? { SEA_LITE: '' } : {},
     vertexShader: /* glsl */ `
       uniform float uTime, swell;
       varying vec3 vWorld;
@@ -125,7 +128,7 @@ export function createOcean({ uniforms }, tile) {
         vec3 mirrored = mix(lowSky(horizon, r), zenith, smoothstep(0.06, 0.6, r.y));
 
         // Obstacles reflect as boxes: follow the mirrored ray to their front face.
-        for (int i = 0; i < ${MAX_MIRRORS}; i++) {
+        for (int i = 0; i < ${mirrors}; i++) {
           vec4 at = uMirrorAt[i];
           if (at.w <= 0.0) continue;
           vec3 size = uMirrorSize[i];
@@ -141,7 +144,11 @@ export function createOcean({ uniforms }, tile) {
           vec3 ext = abs(size * inv);
           float enter = max(max(mid.x - ext.x, mid.y - ext.y), mid.z - ext.z);
           float leave = min(min(mid.x + ext.x, mid.y + ext.y), mid.z + ext.z);
-          shade = max(shade, smoothstep(-0.2, 1.6, leave - max(enter, 0.0)) * 0.62 * at.w);
+          // The further from its edge the light was stopped, the wider the penumbra.
+          float first = max(enter, 0.0);
+          float soft = 0.8 + first * 0.16;
+          float shut = smoothstep(-soft * 0.4, soft * 1.8, leave - first) * (1.0 - smoothstep(14.0, 52.0, first));
+          shade = max(shade, shut * 0.6 * at.w);
           // Surf around the foot of anything that stands in the water.
           if (at.y - size.y < 1.0) {
             vec2 gap = max(abs(p - at.xz) - size.xz, 0.0);
@@ -152,7 +159,11 @@ export function createOcean({ uniforms }, tile) {
         c = mix(c, mirrored, fresnel * 0.86);
 
         // Whitecap lace, drawn out along the direction of flight.
-        float wind = smoothstep(0.5, 0.74, texture2D(tile, p * vec2(0.0061, 0.0037) + 0.2).a + uMood * 0.08);
+        #ifdef SEA_LITE
+          float wind = smoothstep(0.5, 0.74, broad.a + uMood * 0.08) * 0.8;
+        #else
+          float wind = smoothstep(0.5, 0.74, texture2D(tile, p * vec2(0.0061, 0.0037) + 0.2).a + uMood * 0.08);
+        #endif
         float froth = texture2D(tile, p * vec2(0.075, 0.021) + vec2(broad.r, broad.g) * 0.12 + uTime * 0.004).b;
         float lace = smoothstep(0.5, 0.9, froth * (0.35 + 0.75 * wind) + vCrest * 0.2 + (fine.a - 0.5) * 0.7);
         c = mix(c, foam * (0.7 + 0.3 * near), lace * (0.12 + 0.68 * wind) * (0.3 + 0.7 * near));
@@ -165,7 +176,7 @@ export function createOcean({ uniforms }, tile) {
 
         // Shadows and wake.
         shade = max(shade, shipShadow(p) * uShipOn);
-        for (int i = 0; i < ${MAX_SHADOWS}; i++) {
+        for (int i = 0; i < ${shadows}; i++) {
           vec4 s = uShadow[i];
           if (s.w > 0.0) shade = max(shade, s.w * (1.0 - smoothstep(s.z * 0.3, s.z, length((p - s.xy) * vec2(1.0, 0.8)))));
         }
@@ -181,18 +192,25 @@ export function createOcean({ uniforms }, tile) {
         }
 
         float t = clamp((dist - fogNear) / (fogFar - fogNear), 0.0, 1.0);
-        c = mix(c, lowSky(horizon, -view), t * (1.4 - 0.4 * t));
+        c = mix(c, lowSky(horizon, -view), t * (1.15 - 0.15 * t));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(seaGeometry(), material);
+  const materials = { full: createMaterial(DETAIL.full, false), lite: createMaterial(DETAIL.lite, true) };
+  const mesh = new THREE.Mesh(seaGeometry(), materials.full);
   mesh.frustumCulled = false;
   mesh.renderOrder = 7; // hidden by scenery wherever possible, before the sky
 
   return {
     object: mesh,
+    /** Hidden stand-in, so both versions are compiled at start-up (geometry attributes are part of a program). */
+    sample: new THREE.Mesh(mesh.geometry, materials.lite),
+    /** @param {'full' | 'lite'} version */
+    setDetail(version) {
+      mesh.material = materials[version];
+    },
     update(state) {
       const p = state.player;
       mesh.position.z = Math.round(p.z / CELL / 2) * CELL * 2;
