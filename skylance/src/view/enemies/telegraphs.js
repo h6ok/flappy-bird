@@ -20,7 +20,7 @@ export function createTelegraphs(scene) {
     return mesh;
   };
   const bars = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false, fog: false, toneMapped: false }), MAX_BARS);
-  const fills = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.13, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), MAX_FILLS);
+  const fills = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.07, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), MAX_FILLS);
   const blades = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.26, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), 6);
   const cores = instanced(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }), 40);
 

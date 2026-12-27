@@ -179,7 +179,10 @@ function ram(e, state, dt) {
     }
     const before = e.ahead;
     e.ahead -= 110 * dt;
-    if (before > -8 && e.ahead < 9 && Math.abs(player.x - e.x) < LANE.hw - 1.5 + PLAYER.radius) {
+    // Swings out and up at the end, so that it clears the camera behind the ship.
+    e.x = e.aim.x + Math.sign(e.aim.x) * 7 * smoothstep(30, -8, e.ahead);
+    if (e.ahead < 0) e.y += 50 * dt;
+    if (before > -8 && e.ahead < 9 && Math.abs(player.x - e.aim.x) < LANE.hw - 1.5 + PLAYER.radius) {
       damagePlayer(state, IMPACT.ram, 'ram');
     }
     return;

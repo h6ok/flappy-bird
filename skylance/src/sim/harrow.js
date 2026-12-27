@@ -59,7 +59,7 @@ function mines(e, state) {
 
 export const HARROW = {
   hp: 62,
-  radius: 4.2,
+  radius: 5,
   score: 3000,
   keep: true,
   create(e) {
@@ -83,7 +83,7 @@ export const HARROW = {
       // Thunders over the canopy from behind.
       const u = smoothstep(0, ARRIVE, e.modeT);
       e.ahead = lerp(-34, 62, u);
-      e.y = lerp(27, 10, smoothstep(0.35, 1, e.modeT / ARRIVE));
+      e.y = lerp(36, 10, smoothstep(0.35, 1, e.modeT / ARRIVE));
       e.x = lerp(6, 0, u);
       if (e.modeT >= ARRIVE) setMode(e, 'idle');
     } else if (e.mode === 'leave') {

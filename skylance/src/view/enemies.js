@@ -1,19 +1,13 @@
-/** Enemy craft, their telegraphs and damage effects. Models live in enemies/models/. */
+/** Enemy craft, their telegraphs, smoke and spray. Models live in enemies/models/. */
 import { BoxGeometry, Group, Mesh } from 'three';
 import { ANIMATIONS } from './enemies/animate.js';
 import { materials } from './enemies/kit.js';
 import { MODELS } from './enemies/models/index.js';
-import { createPuffs } from './enemies/puffs.js';
 import { createGates, createTelegraphs } from './enemies/telegraphs.js';
+import { sharedPools } from './effects/shared.js';
+import { LOOK } from './effects/styles.js';
 import { createEntityPool } from './entities.js';
 
-const SMOKE = { size: 0.5, grow: 1.4, life: 0.8, color: 0x3b3744 };
-const WRECK_SMOKE = { size: 0.6, grow: 1.7, life: 1, color: 0x4d4858 };
-const EMBER = { size: 0.4, grow: 0, life: 0.5, color: 0xff8a2a };
-const DEBRIS = { size: 0.6, grow: 0, life: 1.1, gravity: 26, color: 0x2a2638 };
-const FIRE = { size: 1.6, grow: 2.2, life: 0.55, color: 0xffa640 };
-const SPRAY = { size: 0.9, grow: 1, life: 0.9, gravity: 30, color: 0xeaf8ff };
-const SHARD = { size: 0.42, grow: 0, life: 0.6, gravity: 12, color: 0xff6ab0 };
 
 /** Small craft are drawn a little larger than life, to read well at a distance. */
 const SCALE = { dart: 1.5, interceptor: 1.35, weaver: 1.15, skiff: 1.2, aegis: 1.1 };
@@ -31,7 +25,7 @@ function flash(meshes, on) {
 }
 
 export function createEnemyViews(scene) {
-  const puffs = createPuffs(scene);
+  const { particles } = sharedPools(scene); // explosions are up to effects.js, this only adds smoke and spray
   const telegraphs = createTelegraphs(scene);
   const gates = createGates(scene);
   // Build every model's shared geometry now instead of in the middle of a fight.
@@ -70,7 +64,7 @@ export function createEnemyViews(scene) {
       if (flashing !== view.flashing) flash(view.meshes, flashing);
       view.flashing = flashing;
       if (view.parts.charge) showCharge(view.parts.charge, enemy.telegraph, enemy.radius * 0.24, time);
-      if (smoking && enemy.hp < enemy.maxHp * 0.55) puffs.puff(enemy.x, enemy.y + 0.6, enemy.z, 0, 4, 4 - state.speed, SMOKE);
+      if (smoking && enemy.hp < enemy.maxHp * 0.55) particles.spawn(LOOK.damage, enemy.x, enemy.y + 0.6, enemy.z, 0, 3, enemy.vz * 0.8);
       return;
     }
     for (const part of enemy.parts) {
@@ -83,15 +77,22 @@ export function createEnemyViews(scene) {
       if (node.wreck) node.wreck.visible = !alive;
       showCharge(node.charge, alive ? part.charge : 0, part.radius * 0.6, time);
       if (smoking && (!alive || part.hp < part.maxHp * 0.4)) {
-        const sway = Math.sin(time * 23 + part.x);
-        puffs.puff(enemy.x + part.x + sway, enemy.y + part.y + 1, enemy.z + part.z - 2, sway * 2.5, 7, -8 - state.speed, alive ? SMOKE : WRECK_SMOKE);
-        if (!alive) puffs.puff(enemy.x + part.x - sway, enemy.y + part.y, enemy.z + part.z, -sway * 5, 10, -state.speed, EMBER);
+        const x = enemy.x + part.x;
+        const y = enemy.y + part.y;
+        const sway = Math.sin(time * 23 + part.x) * 2.5;
+        // Drags along with the machine and is left behind only slowly.
+        const drift = -state.speed * 0.94;
+        particles.spawn(LOOK.damage, x, y + 0.8, enemy.z + part.z, sway, 6, drift, alive ? 1 : 2);
+        if (!alive) {
+          particles.spawn(LOOK.smoke, x, y + 1.6, enemy.z + part.z, sway, 7, drift, 1.7);
+          particles.spawn(LOOK.ember, x, y, enemy.z + part.z, -sway * 2, 9, drift, 1, 0.6);
+        }
       }
     }
     if (smoking && (enemy.mode === 'rise' || (enemy.mode === 'dying' && enemy.y < 8))) {
       for (let i = 0; i < 4; i++) {
-        const a = time * 9 + i * 1.6;
-        puffs.puff(enemy.x + Math.sin(a) * 9, 0.4, enemy.z + Math.cos(a) * 8, Math.sin(a) * 6, 17, -state.speed, { ...SPRAY, size: 1.5 });
+        const a = Math.random() * Math.PI * 2;
+        particles.spawn(LOOK.spray, enemy.x + Math.sin(a) * 9, 0.4, enemy.z + Math.cos(a) * 8, Math.sin(a) * 6, 15, -state.speed, 4, 1.7);
       }
     }
   }
@@ -107,17 +108,7 @@ export function createEnemyViews(scene) {
       const next = state.gates.find((gate) => gate.state === 'open');
       gates.sync(state.gates, next?.id, time);
       telegraphs.update(state, time);
-      puffs.update(dt);
     },
-    onEvent(event) {
-      if (event.type === 'enemyDown') puffs.burst(event, event.radius > 3 ? 12 : 6, event.radius > 3 ? 20 : 13, DEBRIS);
-      else if (event.type === 'partDown') {
-        puffs.burst(event, 10, 22, DEBRIS);
-        puffs.burst(event, 8, 9, FIRE);
-      } else if (event.type === 'bossBurst') puffs.burst(event, 6, 10, FIRE);
-      else if (event.type === 'mineBlast') puffs.burst(event, 8, 15, FIRE);
-      else if (event.type === 'shieldDown') puffs.burst(event, 12, 16, SHARD);
-      else if (event.type === 'shieldHit') puffs.burst({ ...event, z: event.z + 3 }, 2, 9, SHARD);
-    },
+    onEvent(_event) {},
   };
 }
