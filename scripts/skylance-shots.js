@@ -64,7 +64,7 @@ for (const { name, distance, seconds, controls, boss } of MOMENTS) {
       // Settle the camera, then act.
       play(0.4);
       if (boss) {
-        play(3.6);
+        play(5.4);
         const warden = state.enemies.find((e) => e.id === state.bossId);
         warden.bossPhase = boss.phase ?? 1;
         warden.parts.forEach((part, i) => { if (i < [0, 0, 2, 3][warden.bossPhase]) part.hp = 0; });
