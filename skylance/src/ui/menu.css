@@ -107,7 +107,7 @@
 .record { min-height: 1.6em; margin-top: 0.3rem; color: var(--soft); }
 .record b { display: inline-block; padding: 0.05rem 0.9rem; background: var(--ink); color: var(--navy); clip-path: polygon(0.4rem 0, 100% 0, calc(100% - 0.4rem) 100%, 0 100%); }
 .record b { opacity: 0; }
-.ranked .record b { opacity: 1; animation: punch 0.35s 0.45s var(--pop) backwards, blink 0.4s 0.8s 3; }
+.ranked .record b { opacity: 1; animation: badge 0.35s 0.45s var(--pop) backwards, blink 0.4s 0.8s 3; }
 .rank { position: relative; overflow: hidden; grid-area: rank; display: grid; place-content: center; justify-items: center; opacity: 0; background: linear-gradient(160deg, rgb(95 227 255 / 0.22), rgb(95 227 255 / 0.05)); clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%); }
 /* The medal is stamped on, the panel takes the blow, then light runs across it. */
 .ranked .rank { opacity: 1; animation: stamp 0.32s cubic-bezier(0.6, 0, 1, 0.6); }
@@ -115,6 +115,7 @@
 .rank::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.75) 50%, transparent 58%); transform: translateX(-100%); }
 .ranked .rank::after { animation: gleam 0.8s 0.42s ease-out; }
 @keyframes stamp { from { opacity: 0; transform: scale(2.6) rotate(-9deg); } }
+@keyframes badge { from { opacity: 0; transform: scale(1.7); } }
 @keyframes gleam { to { transform: translateX(100%); } }
 .rank b { font-size: 7.5rem; line-height: 0.95; font-style: italic; font-weight: 800; color: var(--cyan); }
 .rank[data-rank="S"] { background: linear-gradient(160deg, #fff, var(--cyan)); }

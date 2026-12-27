@@ -142,12 +142,16 @@ test.describe('SKYLANCE interface', () => {
     await context.close();
   });
 
-  for (const language of ['en', 'ja']) {
-    test(`nothing overflows at any size in ${language}`, async ({ page }) => {
-      test.slow();
+  const sizes = [[390, 844], [844, 390], [960, 540], [1920, 1080]];
+  for (const [language, [width, height]] of ['en', 'ja'].flatMap((name) => sizes.map((size) => [name, size]))) {
+    test(`nothing overflows at ${width}x${height} in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 180 });
       await page.addInitScript((value) => localStorage.setItem('skylance.settings', JSON.stringify({ language: value })), language);
       await open(page);
       await expect(page.locator('html')).toHaveAttribute('lang', language);
+      // Only the interface matters: a stamp-sized picture behind it keeps this quick.
+      await page.addStyleTag({ content: '#view { width: 32px !important; height: 18px !important; }' });
+      await page.setViewportSize({ width, height });
       const problems = [];
       const inspect = async (name) => {
         const found = await page.evaluate(async () => {
@@ -165,44 +169,39 @@ test.describe('SKYLANCE interface', () => {
         });
         problems.push(...found.map((text) => `${name} ${text}`));
       };
-      for (const [width, height] of [[390, 844], [844, 390], [960, 540], [1920, 1080]]) {
-        const at = `${width}x${height}`;
-        await page.setViewportSize({ width, height });
-        for (const screen of ['settings', 'controls']) {
-          await page.locator(`[data-act="${screen}"]`).click();
-          for (const tab of screen === 'controls' ? await page.locator('.tab').all() : [null]) {
-            await tab?.click();
-            await inspect(`${at} ${screen}`);
-          }
-          await page.keyboard.press('Escape');
+      for (const screen of ['settings', 'controls']) {
+        await page.locator(`[data-act="${screen}"]`).click();
+        for (const tab of screen === 'controls' ? await page.locator('.tab').all() : [null]) {
+          await tab?.click();
+          await inspect(screen);
         }
-        await inspect(`${at} title`);
-        await page.evaluate(() => {
-          const { state, start, advance: run } = window.skylance;
-          start({ seed: 3 });
-          run(0.3);
-          state.player.shield = 20;
-          state.player.laserLevel = 2;
-          state.distance = state.stage.length;
-          run(5);
-          for (const item of ['ring', 'laser', 'bomb']) state.events.push({ type: 'item', item });
-          state.events.push({ type: 'chain', count: 5, bonus: 2500, x: 0, y: 9, z: state.player.z - 50 });
-          run(0.02);
-        });
-        await inspect(`${at} flight`);
-        await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-        await inspect(`${at} paused`);
-        await page.locator('[data-act="resume"]').click();
-        await page.evaluate(() => {
-          const { state, advance: run } = window.skylance;
-          Object.assign(state, { score: 1234567, status: 'clear' });
-          state.events.push({ type: 'clear' });
-          run(4.6);
-        });
-        await expect(page.locator('.results')).toBeVisible();
-        await inspect(`${at} results`);
-        await page.locator('[data-act="title"]').click();
+        await page.keyboard.press('Escape');
       }
+      await inspect('title');
+      await page.evaluate(() => {
+        const { state, start, advance: run } = window.skylance;
+        start({ seed: 3 });
+        run(0.3);
+        state.player.shield = 20;
+        state.player.laserLevel = 2;
+        state.distance = state.stage.length;
+        run(5);
+        for (const item of ['ring', 'laser', 'bomb']) state.events.push({ type: 'item', item });
+        state.events.push({ type: 'chain', count: 5, bonus: 2500, x: 0, y: 9, z: state.player.z - 50 });
+        run(0.02);
+      });
+      await inspect('flight');
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await inspect('paused');
+      await page.locator('[data-act="resume"]').click();
+      await page.evaluate(() => {
+        const { state, advance: run } = window.skylance;
+        Object.assign(state, { score: 1234567, status: 'clear' });
+        state.events.push({ type: 'clear' });
+        run(4.6);
+      });
+      await expect(page.locator('.results')).toBeVisible();
+      await inspect('results');
       expect(problems).toEqual([]);
     });
   }
