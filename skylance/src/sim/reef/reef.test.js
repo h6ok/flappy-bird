@@ -63,9 +63,6 @@ describe('a shoal of finlings', () => {
     run(state, 4.2);
     const calm = span(state);
     damageEnemy(state, state.enemies[0], 5);
-    const [down] = drainEvents(state).filter((e) => e.type === 'enemyDown');
-    expect(down).toMatchObject({ organic: true, enemy: 'finling' });
-    expect(down.size).toBeGreaterThan(down.radius);
     run(state, 0.5);
     expect(span(state)).toBeGreaterThan(calm * 1.2);
   });

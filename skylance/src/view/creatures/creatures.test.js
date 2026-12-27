@@ -46,7 +46,7 @@ describe.each(files)('creature %s', (name) => {
 });
 
 describe('the reef', () => {
-  it.each(Object.keys(ENEMIES).filter((type) => ENEMIES[type].organic))('%s is drawn as a creature', (type) => {
+  it.each(Object.keys(ENEMIES).filter((type) => ENEMIES[type].living))('%s is drawn as a creature', (type) => {
     expect(isCreature(type)).toBe(true);
   });
 });

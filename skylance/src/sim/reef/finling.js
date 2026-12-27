@@ -56,7 +56,7 @@ export const FINLING = {
   hp: 1,
   radius: 2.6,
   score: 120,
-  organic: true,
+  living: true,
   keep: true,
   create(e) {
     e.slot = e.phase;

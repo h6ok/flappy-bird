@@ -185,7 +185,7 @@ export const ENEMIES = {
   },
   harrow: HARROW,
   warden: WARDEN,
-  // Creatures of the reef. `organic` ones dissolve into light instead of exploding.
+  // Creatures of the reef. `living` ones dissolve into light instead of exploding.
   finling: FINLING,
 };
 
