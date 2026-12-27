@@ -321,12 +321,12 @@ export function createLiving(particles, { sparks }, { beams, husks } = {}) {
       spawn(LOOK.ripple, x, y, z, 0, 0, -speed, radius * 0.9, 1.6, flesh.ichor);
     },
     spit({ x, y, z }) {
-      spawn(LOOK.ripple, x, y, z + 1.4, 0, 0, 0, 0.9, 0.8, COLOR.hostile);
+      spawn(LOOK.ripple, x, y, z + 1.4, 0, 0, 0, 0.9, 0.8, COLOR.venom);
       sparks(LOOK.drip, 7, 7, x, y, z + 1.4, 6);
     },
     splat({ x, y, z, radius = 1 }) {
       const wet = y < 1.5;
-      spawn(LOOK.ripple, x, wet ? 0.6 : y, z, 0, 0, 0, radius * 1.4, 0.9, COLOR.hostile);
+      spawn(LOOK.ripple, x, wet ? 0.6 : y, z, 0, 0, 0, radius * 0.8, 0.7, COLOR.venom);
       sparks(LOOK.drip, 12, 10, x, Math.max(0.4, y), z, 0, radius * 1.1);
       bubbles(5, x, y, z, radius * 0.6, 0);
       if (wet) ringOnGround(x, z, radius, 0);

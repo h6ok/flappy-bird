@@ -26,6 +26,7 @@ const vertexShader = /* glsl */ `
   varying vec2 vRadii;
   varying vec4 vColor;
   varying vec2 vStyle;
+  varying float vNear; // 0 close to the lens
 
   void main() {
     vec4 from = aFrom;
@@ -40,6 +41,7 @@ const vertexShader = /* glsl */ `
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // Hostile fire that has passed the craft fades before it fills the screen.
     bool hostile = aStyle.x == 2.0 || aStyle.x == 5.0;
+    vNear = smoothstep(9.0, 20.0, a.w);
     if (hostile) vColor.a *= smoothstep(2.0, 8.0, a.w);
     if (a.w < NEAR && b.w < NEAR) return;
     // Clip the end that is behind the lens, so passing shots slide out of view.
@@ -80,6 +82,7 @@ const fragmentShader = /* glsl */ `
   varying vec2 vRadii;
   varying vec4 vColor;
   varying vec2 vStyle;
+  varying float vNear; // 0 close to the lens
   #include <common>
 
   void main() {
@@ -135,21 +138,26 @@ const fragmentShader = /* glsl */ `
       light = (vColor.rgb * (soft * 1.2 + arcs * 0.9) + vec3(2.6, 3.4, 1.6) * core) * strength * fade;
       cover = min(0.9, core + soft + arcs * 0.4) * fade * min(strength, 1.0);
     } else {
-      // Spat glob: a wobbling skin around the same hot core that all hostile fire has.
+      // Spat glob: a wobbling skin of venom around a dark core, in the dark rim
+      // and thin outline of hostile fire. Nothing in it glows like a weak point.
       vec2 q = (vPoint - vSegment.xy) / max(vRadii.x, 1e-5);
       float a = atan(q.y, q.x);
       float turn = vStyle.y * 6.28;
       float skin = 0.68 + 0.07 * sin(a * 2.0 + uTime * 9.0 + turn) + 0.05 * sin(a * 3.0 - uTime * 13.0 + turn);
       float h = length(q);
       float inside = 1.0 - smoothstep(skin - 0.05, skin, h);
-      float edge = inside * smoothstep(skin - 0.26, skin - 0.06, h);
-      float core = 1.0 - smoothstep(0.2, 0.36, h);
-      float gleam = 1.0 - smoothstep(0.06, 0.17, length(q - vec2(-0.24, 0.3)));
-      float halo = (1.0 - inside) * max(0.0, 1.0 - h) * 1.6;
-      float tail = (1.0 - inside) * soft * (1.0 - along) * 0.9;
-      light = vColor.rgb * (edge * 0.4 + halo + tail + core * 0.9) + vec3(0.16, 0.0, 0.1) * inside + vec3(2.4, 1.6, 2.2) * (gleam * inside + core * core);
-      cover = max(inside * 0.93, min(0.6, halo + tail)) * strength;
-      light *= strength;
+      float core = 1.0 - smoothstep(0.2, 0.42, h + 0.05 * sin(a * 3.0 + uTime * 7.0 + turn));
+      float outline = smoothstep(skin - 0.01, skin + 0.03, h) * (1.0 - smoothstep(skin + 0.07, skin + 0.11, h));
+      float rim = smoothstep(skin + 0.07, skin + 0.1, h) * (1.0 - smoothstep(skin + 0.14, skin + 0.22, h));
+      float gleam = 1.0 - smoothstep(0.05, 0.15, length(q - vec2(-0.26, 0.32)));
+      float tail = (1.0 - inside) * soft * (1.0 - along) * 0.8 * vNear;
+      float body = inside * (1.0 - core);
+      float murk = 0.78 + 0.22 * sin(q.x * 9.0 + 2.0 * sin(q.y * 7.0 + uTime * 3.0 + turn));
+      light = vColor.rgb * (body * murk * (0.35 + 0.55 * smoothstep(0.35, 0.66, h)) + tail) + vec3(0.02, 0.05, 0.01) * core;
+      light += vec3(1.7, 0.02, 0.1) * outline + vec3(1.3, 1.4, 0.8) * gleam * inside;
+      // Close to the lens it turns to glass: what is behind it stays in sight.
+      cover = max(max(inside * 0.95, outline * 0.9), max(rim * 0.75, min(0.6, tail))) * strength * mix(0.45, 1.0, vNear);
+      light *= strength * mix(0.45, 1.0, vNear);
     }
     gl_FragColor = vec4(light, cover);
     #include <tonemapping_fragment>
