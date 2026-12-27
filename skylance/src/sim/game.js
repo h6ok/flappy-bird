@@ -16,11 +16,11 @@ export const noInput = () => ({
   x: 0, y: 0, fire: false, boost: false, brake: false, rollLeft: false, rollRight: false, bomb: false,
 });
 
-/** @param {{ stage?: number, seed?: number, difficulty?: keyof typeof DIFFICULTY }} [options] */
-export function createGame({ stage = 0, seed = 1, difficulty = 'normal' } = {}) {
+/** @param {{ stage?: string, seed?: number, difficulty?: keyof typeof DIFFICULTY }} [options] `stage` is the id of a stage */
+export function createGame({ stage, seed = 1, difficulty = 'normal' } = {}) {
   return {
     status: 'title', // title | playing | over | clear
-    stage: STAGES[stage],
+    stage: STAGES.find(({ id }) => id === stage) ?? STAGES[0],
     difficulty,
     tuning: DIFFICULTY[difficulty] ?? DIFFICULTY.normal,
     rng: createRng(seed),
@@ -119,7 +119,8 @@ function spawn(state) {
     const boss = spawnEnemy(state, { type: state.stage.boss, x: 0, y: 9 }, state.player.z - 66);
     state.bossId = boss.id;
     emit(state, 'boss', { id: boss.id, ...at(boss) });
-    say(state, 'warden', 'COAST CLOSED. TURN BACK OR SINK.', { urgent: true });
+    const { bossCall } = state.stage;
+    if (bossCall) say(state, bossCall.speaker, bossCall.text, { urgent: true });
   }
 }
 

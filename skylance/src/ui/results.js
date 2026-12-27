@@ -79,7 +79,7 @@ export function nextRank(state) {
     for (const others of figures.slice(i + 1)) for (const a of steps) others.some((b) => consider(a.effort + b.effort + TWO, a, b));
   });
   if (best.steps) return { reason: 'steps', rank: best.rank, steps: best.steps.map(({ key, value }) => ({ key, value })) };
-  const goals = figures.map((steps) => steps.findLast(({ effort }) => effort <= 1)).filter(Boolean)
+  const goals = figures.map((steps) => steps.filter(({ effort }) => effort <= 1).at(-1)).filter(Boolean)
     .map((step) => ({ step, gain: performance(improved(state, step)) })).sort((a, b) => b.gain - a.gain);
   if (!goals.length) return { reason: 'close' };
   const { key, value } = goals[0].step;
