@@ -73,8 +73,8 @@ export function aimAtPlayer(from, state, offsetX = 0, offsetY = 0) {
   return aimAtPoint(from, state, player.x + lead(player.vx) + offsetX, player.y + lead(player.vy) + offsetY);
 }
 
-/** One shot that arrives `offsetX`/`offsetY` metres beside the ship. `heavy` marks boss fire. */
-export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, heavy = false } = {}) {
+/** One shot that arrives `offsetX`/`offsetY` metres beside the ship. `heavy` marks boss fire, `kind: 'spat'` a glob. */
+export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, heavy = false, kind } = {}) {
   const jitter = () => (state.rng() - 0.5) * 2 * spread * state.tuning.spread;
   state.enemyShots.push({
     id: state.nextId++,
@@ -82,6 +82,7 @@ export function fireShot(state, from, { offsetX = 0, offsetY = 0, spread = 0, he
     ...aimAtPlayer(from, state, offsetX + jitter(), offsetY + jitter()),
     life: 5,
     heavy,
+    ...(kind && { kind }),
   });
 }
 

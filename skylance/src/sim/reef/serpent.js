@@ -9,6 +9,8 @@ export const SEGMENTS = 46;
 export const SPACING = 4.2;
 /** The first point of the spine is this far behind the head. */
 export const NECK = 4;
+/** Points of the spine that carry the heart lights: in the coils these are above the water. */
+export const HEARTS = [8, 22, 29];
 export const LENGTH = NECK + (SEGMENTS - 1) * SPACING;
 
 /** Radius of the body, `u` 0 at the neck .. 1 at the tail. */

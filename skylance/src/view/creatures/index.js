@@ -5,12 +5,13 @@
 import { loadCreature } from './load.js';
 import { animateFinling } from './finling.js';
 import { createBody, createSchool } from './school.js';
+import { createShade } from './shade.js';
 import { animateUndertow } from './undertow.js';
 
-/** Files, and what moves the bones; it returns the name of the file to draw. */
+/** Files, and what moves the bones; it returns the name of the file to draw. Those that swim off do not dissolve. */
 const CREATURES = {
   finling: { files: ['finling', 'finlingFar'], animate: animateFinling },
-  undertow: { files: ['undertow'], animate: animateUndertow },
+  undertow: { files: ['undertow', 'undertowFar'], animate: animateUndertow, swimsOff: true },
 };
 const BY_STAGE = { reef: ['finling', 'undertow'] };
 /** Seconds a body takes to fray into light; the motes are up to effects/living.js. */
@@ -23,10 +24,12 @@ export function createCreatureViews(scene) {
   const fading = [];
   const spare = {};
   let school = null;
+  let shade = null;
   let loaded = null;
   let loading = null;
   let rehearsed = false;
   let frame = 0;
+  let lite = false;
 
   /** Load the creatures of a stage; resolves at once if it has none. */
   function prepare(stage) {
@@ -36,6 +39,7 @@ export function createCreatureViews(scene) {
       .then((entries) => {
         loaded = Object.fromEntries(entries);
         school = createSchool(scene, loaded);
+        shade = createShade(scene);
       })
       .catch((error) => {
         loading = null; // may be tried again
@@ -65,13 +69,13 @@ export function createCreatureViews(scene) {
 
   return {
     prepare,
+    /** Without shadows (see LEVELS in world/quality.js) the device is slow: draw the coarser giants. */
+    setQuality({ shadows }) {
+      lite = !shadows;
+    },
     get ready() { return Boolean(school); },
     update(state, dt, time) {
-      if (!school) {
-        // Without a loading screen (tests, tools) they come as soon as they can.
-        if (state.enemies.some((e) => isCreature(e.type)) || BY_STAGE[state.stage.id]) prepare('reef').catch(() => {});
-        return;
-      }
+      if (!school) return; // only `prepare` loads them, so that no other stage pays for it
       frame += 1;
       school.begin(time);
       if (!rehearsed) {
@@ -87,6 +91,7 @@ export function createCreatureViews(scene) {
       for (const enemy of state.enemies) {
         if (!isCreature(enemy.type)) continue;
         const view = viewOf(enemy);
+        view.lite = lite;
         view.looks.body[0] = enemy.hitFlash > 0.05 ? 1 : 0;
         view.file = CREATURES[enemy.type].animate(view, enemy, state, dt, time);
         view.fresh = false;
@@ -103,6 +108,7 @@ export function createCreatureViews(scene) {
         } else school.draw(view.file, view.body);
       }
       school.end();
+      shade.update(state, time);
       for (const [id, view] of views) {
         if (view.seen === frame) continue;
         views.delete(id);
@@ -113,7 +119,7 @@ export function createCreatureViews(scene) {
       if (event.type === 'start') {
         for (const view of fading.splice(0)) release(view);
       }
-      if (event.type !== 'enemyDown' || !isCreature(event.enemy)) return;
+      if (event.type !== 'enemyDown' || !isCreature(event.enemy) || CREATURES[event.enemy].swimsOff) return;
       const view = views.get(event.id);
       if (!view) return;
       views.delete(event.id);
