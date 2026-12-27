@@ -764,6 +764,44 @@ test.describe('SKYLANCE interface', () => {
     await page.screenshot({ path: test.info().outputPath('unsupported.png') });
   });
 
+  test('one endless pixel does not turn the picture white', async ({ page }) => {
+    await open(page, '');
+    const rise = await page.evaluate(async () => {
+      const THREE = await import('three');
+      const { createPost } = await import(new URL('src/view/world/post.js', location.href).href);
+      const [width, height] = [240, 136];
+      const renderer = new THREE.WebGLRenderer();
+      renderer.setSize(width, height, false);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0.05, 0.1, 0.15);
+      const camera = new THREE.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0, 2);
+      const material = new THREE.ShaderMaterial({
+        uniforms: { uZero: { value: 0 }, uCase: { value: 0 } },
+        vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uZero, uCase;
+          void main() { gl_FragColor = vec4(uCase < 0.5 ? 0.1 : uCase < 1.5 ? 1.0 / uZero : uCase < 2.5 ? uZero / uZero : 60000.0); }`,
+      });
+      // As large as one texel of the bright pass, so that it cannot slip between two of them.
+      const spot = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), material);
+      spot.position.z = -1;
+      scene.add(spot);
+      const post = createPost(renderer, scene, camera);
+      post.setSize(width, height, 1);
+      const gl = renderer.getContext();
+      const pixels = new Uint8Array(width * height * 4);
+      const brightness = (which) => {
+        material.uniforms.uCase.value = which;
+        post.render({ blur: 0, mood: 0 });
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        return pixels.reduce((sum, value) => sum + value, 0) / pixels.length;
+      };
+      const usual = brightness(0);
+      return { usual, endless: brightness(1) - usual, notANumber: brightness(2) - usual, huge: brightness(3) - usual };
+    });
+    expect(rise.usual).toBeGreaterThan(70);
+    for (const kind of ['endless', 'notANumber', 'huge']) expect(Math.abs(rise[kind]), kind).toBeLessThan(2);
+  });
+
   test('a gamepad runs the menu and flies', async ({ page }) => {
     await page.addInitScript(() => {
       const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
