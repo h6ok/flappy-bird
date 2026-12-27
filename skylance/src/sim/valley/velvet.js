@@ -19,13 +19,15 @@ import { aimAtPoint, cry, emit, fireShot, say, warn } from '../core.js';
 import { spawnEnemy } from '../enemies.js';
 import { flock } from './groups.js';
 
-const HOVER = { ahead: 56, y: 10 };
+/** Metres of the rules and the picture for one of the sculpture. */
+const SIZE = 1.35;
+const HOVER = { ahead: 54, y: 12.6 };
 /** Only her eyes in the mist, then the wings go up. */
 const ARRIVE = { stare: 2.6, open: 5.2 };
 const PAIN = 2.4;
 const STOOP = { warning: 1.4, time: 0.95, half: 4.2 };
 /** Seconds of light before she comes for it, and how long she stays there. */
-const LURE = { need: 0.3, stay: 3.4, ahead: 36 };
+const LURE = { need: 0.3, stay: 3.4, ahead: 40 };
 /** After this long she tires, and every hit counts double, so the fight always ends. */
 const TIRED = 85;
 
@@ -33,9 +35,9 @@ const ACTS = { 1: ['spit', 'dust', 'clap', 'spit', 'brood'], 3: ['threads', 'sto
 const FURIOUS = { 1: ['spit', 'clap', 'spit', 'dust', 'brood', 'spit'], 3: ['threads', 'spit', 'stoop', 'dust', 'swarm', 'clap', 'spit', 'stoop'] };
 const REST = { 1: 0.7, 3: 0.5 };
 
-const part = (name, x, y, z, radius, hp) => ({ name, x, y, z, radius, hp, maxHp: hp, open: false, hitFlash: 0, charge: 0 });
+const part = (name, x, y, z, radius, hp) => ({ name, x: x * SIZE, y: y * SIZE, z: z * SIZE, radius: radius * 1.15, hp, maxHp: hp, open: false, hitFlash: 0, charge: 0 });
 const later = (state, seconds) => seconds * state.tuning.warning;
-const mouth = (e, state) => ({ x: e.x, y: e.y - 0.5, z: state.player.z - e.ahead + 7 });
+const mouth = (e, state) => ({ x: e.x, y: e.y - 0.5, z: state.player.z - e.ahead + 7 * SIZE });
 
 function setMode(e, mode) {
   Object.assign(e, { mode, modeT: 0, fired: 0, spot: null });
@@ -99,7 +101,7 @@ const ATTACKS = {
     if (!e.fired && e.modeT > wait) {
       e.fired = 1;
       state.beams.push({ id: state.nextId++, kind: 'horizontal', x: 0, y: e.spot.y, z: state.player.z, hw: 30, hh: 5, hd: 60, t: TIME, from: mouth(e, state), living: true, dust: true });
-      emit(state, 'spores', { x: 0, y: e.spot.y, z: state.player.z - 30, radius: 14 });
+      for (const x of [-15, 0, 15]) emit(state, 'spores', { x, y: e.spot.y, z: state.player.z - 26, radius: 9 });
     }
     const beam = state.beams[0];
     if (beam) {
@@ -231,7 +233,7 @@ const MODES = {
   drawn(e, state, dt) {
     const { player } = state;
     e.x = damp(e.x, player.x + Math.tan(player.yaw) * LURE.ahead * 0.8, 3.2, dt);
-    e.y = damp(e.y, Math.max(6, player.y + 1), 3.2, dt);
+    e.y = damp(e.y, clamp(player.y + 1, 9, 13), 3.2, dt);
     e.ahead = damp(e.ahead, LURE.ahead, 3, dt);
     e.telegraph = clamp(e.modeT / later(state, LURE.stay), 0, 1);
     say(state, 'tobi', 'She wants the light! Hold it up, then let go!', { once: 'lure', urgent: true });
@@ -275,7 +277,7 @@ const MODES = {
     e.telegraph = clamp(e.modeT / wait, 0, 1);
     if (e.modeT < wait) {
       e.x = damp(e.x, e.spot.x * 0.5, 2, dt);
-      e.y = damp(e.y, 17, 2.6, dt);
+      e.y = damp(e.y, 19, 2.6, dt);
       e.ahead = damp(e.ahead, 62, 3, dt);
       e.from = { x: e.x, y: e.y, ahead: e.ahead };
       return;
@@ -346,20 +348,20 @@ function openParts(e) {
 }
 
 export const VELVET = {
-  hp: 234,
-  radius: 6,
+  hp: 190,
+  radius: 7,
   score: 14000,
   living: 'insect',
   keep: true,
   lastBlast: 9,
   create(e) {
     e.parts = [
-      part('eyeHighLeft', -12.5, 5.2, 1, 2.8, 22), part('eyeHighRight', 12.5, 5.2, 1, 2.8, 22),
-      part('eyeLowLeft', -8.5, -4.6, 1.4, 2.5, 20), part('eyeLowRight', 8.5, -4.6, 1.4, 2.5, 20),
-      part('throat', 0, -0.4, 5, 2.7, 50), part('heart', 0, -4, 3.6, 2.8, 100),
+      part('eyeHighLeft', -12.5, 5.2, 1, 2.8, 17), part('eyeHighRight', 12.5, 5.2, 1, 2.8, 17),
+      part('eyeLowLeft', -8.5, -4.6, 1.4, 2.5, 15), part('eyeLowRight', 8.5, -4.6, 1.4, 2.5, 15),
+      part('throat', 0, -0.4, 5, 2.7, 42), part('heart', 0, -4, 3.6, 2.8, 84),
     ];
     Object.assign(e, {
-      bossPhase: 1, cycle: 0, stoops: 0, broods: 0, lit: 0, damageTaken: 1, ahead: 88, y: HOVER.y + 3,
+      size: SIZE, bossPhase: 1, cycle: 0, stoops: 0, broods: 0, lit: 0, damageTaken: 1, ahead: 88, y: HOVER.y + 3,
       gaze: 0, dark: 1, spread: 0, beat: 0, fold: 0, calm: 0,
     });
     setMode(e, 'arrive');
@@ -412,7 +414,7 @@ export const VELVET = {
     }
     const down = smoothstep(0.8, 4, t);
     e.x = damp(e.x, state.player.x > 0 ? -13 : 13, 0.9, dt);
-    e.y = lerp(e.y, 4.5, down * dt * 2.5);
+    e.y = lerp(e.y, 7, down * dt * 2.5);
     // First she keeps ahead of the ship, then she stays where she has settled.
     e.ahead += (5 * (1 - down) - state.speed * smoothstep(5, 7, t)) * dt;
     e.z = state.player.z - e.ahead;

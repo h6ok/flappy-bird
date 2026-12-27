@@ -24,5 +24,8 @@ export function burrow(at, count, { gap = 1.5, reward } = {}) {
   }));
 }
 
+/** Radius of the hole in a web. */
+export const HOLE = 3.6;
+
 /** A web across the course with a hole at `x`, `y`, and the spinner that holds it. */
 export const web = (at, x, y) => ({ at, kind: 'enemy', type: 'spinner', x, y, phase: (at % 5) * 0.7 });

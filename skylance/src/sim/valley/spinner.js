@@ -7,9 +7,8 @@ import { IMPACT, PLAYER } from '../../config.js';
 import { clamp, smoothstep } from '../../core/math.js';
 import { damagePlayer } from '../combat.js';
 import { cry, emit, say, warn } from '../core.js';
+import { HOLE } from './groups.js';
 
-/** Radius of the hole a ship fits through. */
-export const HOLE = 3.6;
 const NOTICE = 105;
 
 export const SPINNER = {
