@@ -43,6 +43,12 @@ const vertexShader = /* glsl */ `
     bool hostile = aStyle.x == 2.0 || aStyle.x == 5.0;
     vNear = smoothstep(9.0, 20.0, a.w);
     if (hostile) vColor.a *= smoothstep(2.0, 8.0, a.w);
+    if (aStyle.x == 5.0) {
+      // A glob is large: past the craft, about 10 m away, it shrinks and is gone.
+      float left = smoothstep(5.0, 10.5, a.w);
+      vColor.a *= left;
+      from.w *= mix(0.5, 1.0, left);
+    }
     if (a.w < NEAR && b.w < NEAR) return;
     // Clip the end that is behind the lens, so passing shots slide out of view.
     if (a.w < NEAR) {
