@@ -1,7 +1,7 @@
 /** Procedural textures of the hull: panel detail, its normal map and the decal sheet. */
 import * as THREE from 'three';
 import { createRng } from '../../../core/math.js';
-import { finish, inPortions } from '../steps.js';
+import { finish, inPortions, shared } from '../steps.js';
 
 /** Metres covered by one repeat of the panel texture. */
 export const TILE = 2.2;
@@ -64,16 +64,11 @@ function* addNoise(out, rng, cells, amount) {
   });
 }
 
-let made = null;
+/** Shared by the craft and the enemies, and made once, in steps: see `drawPanelTextures`. */
+export const panelTexturesInSteps = shared(() => drawPanelTextures());
 
-/** Shared by the craft and the enemies, and made once: see `drawPanelTextures`. */
+/** The same without a break. */
 export const createPanelTextures = () => finish(panelTexturesInSteps());
-
-/** The same as a generator that yields wherever it may be interrupted. */
-export function* panelTexturesInSteps() {
-  made ??= yield* drawPanelTextures();
-  return made;
-}
 
 /**
  * @returns {Generator<void, { detail: THREE.Texture, normal: THREE.Texture }>} detail
