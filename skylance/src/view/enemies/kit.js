@@ -7,17 +7,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Dark bodies that stand out against sky and water, with hot accents. */
 export const INK = {
-  hull: 0x3f3858, plate: 0x625a84, dark: 0x272236, steel: 0x8d88a4,
+  hull: 0x453c62, plate: 0x6e6494, dark: 0x272236, steel: 0x8d88a4,
   red: 0xe8322b, orange: 0xff7a1c, magenta: 0xe8267c, bone: 0xd9cfc0,
-  stone: 0x4d4659, stoneLight: 0x736a80, verdigris: 0x3a9c88, copper: 0xb9642f,
+  stone: 0x6a6076, stoneLight: 0x9c90a6, verdigris: 0x3a9c88, copper: 0xb9642f,
 };
-export const GLOW = { red: 0xff3a2e, orange: 0xffa03a, magenta: 0xff3f96, amber: 0xffd27a, white: 0xfff4e0, ember: 0x9c3a18 };
+/** Hot reds and magentas only: glowing amber belongs to solid scenery. Weak points are magenta. */
+export const GLOW = { red: 0xff2a1c, orange: 0xff5a1a, magenta: 0xff2c86, rose: 0xff8fb4, white: 0xfff0f2, ember: 0x5c1a0c };
 
 export const materials = {
-  hull: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.52, metalness: 0.25 }),
-  glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  hull: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.5, metalness: 0.25, emissive: 0x1a1220 }),
+  // Above 1, so that bloom picks it up.
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(2.4) }),
   flash: new THREE.MeshBasicMaterial({ color: 0xfff3e2 }),
-  charge: new THREE.MeshBasicMaterial({ color: 0xffa23c, transparent: true, opacity: 0.8, depthWrite: false }),
+  charge: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4a30).multiplyScalar(2.6), transparent: true, opacity: 0.75, depthWrite: false }),
   shield: new THREE.MeshBasicMaterial({ color: 0xff3f96, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
   foam: new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
 };

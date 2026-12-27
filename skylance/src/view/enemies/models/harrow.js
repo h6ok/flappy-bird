@@ -28,7 +28,7 @@ const geometry = lazy(() => {
       .add(barrel(1.35, 1.6, 0.9, 10), INK.steel, { at: [0, 0, 0.5] })
       .both(barrel(0.24, 0.3, 2.2, 7), INK.dark, { at: [1.5, -0.9, 1.4] })
       .done(),
-    podLight: sculpt({ shade: false }).add(ball(1.05, 1), GLOW.orange, { at: [0, 0, 0.75], scale: [1, 1, 0.6] }).done(),
+    podLight: sculpt({ shade: false }).add(ball(1.05, 1), GLOW.magenta, { at: [0, 0, 0.75], scale: [1, 1, 0.6] }).done(),
     wreck: sculpt()
       .add(slab([[-1.2, -1.2], [0.6, -1.5], [1.4, -0.2], [0.3, 0.5], [0.8, 1.2], [-1, 0.9], [-1.6, 0]], 2.2, 0.2), INK.dark, { at: [0, 0, -1.6] })
       .add(block(0.3, 2.2, 0.3), INK.steel, { at: [0.5, 0.6, -0.8], rot: [0.5, 0, 0.6] })
@@ -38,7 +38,7 @@ const geometry = lazy(() => {
       .add(slab([[0.05, -2.3], [1.6, -2], [2.5, 0], [1.6, 2], [0.05, 2.3]], 0.5, 0.12), INK.plate)
       .add(block(0.5, 1.4, 0.3), INK.red, { at: [1.3, 0, 0.4] })
       .done(),
-    core: sculpt({ shade: false }).add(ball(1.9, 1), GLOW.magenta).add(ball(0.9, 1), GLOW.white, { at: [0, 0, 1.35] }).done(),
+    core: sculpt({ shade: false }).add(ball(1.9, 1), GLOW.magenta).add(ball(0.75, 1), GLOW.rose, { at: [0, 0, 1.4] }).done(),
   };
 });
 

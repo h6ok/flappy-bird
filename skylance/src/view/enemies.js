@@ -1,4 +1,5 @@
 /** Enemy craft, their telegraphs and damage effects. Models live in enemies/models/. */
+import { BoxGeometry, Group, Mesh } from 'three';
 import { ANIMATIONS } from './enemies/animate.js';
 import { materials } from './enemies/kit.js';
 import { MODELS } from './enemies/models/index.js';
@@ -34,7 +35,12 @@ export function createEnemyViews(scene) {
   const telegraphs = createTelegraphs(scene);
   const gates = createGates(scene);
   // Build every model's shared geometry now instead of in the middle of a fight.
-  for (const create of Object.values(MODELS)) create();
+  // They stay in the scene unseen, so that their shaders get compiled up front too.
+  const warmUp = new Group();
+  warmUp.visible = false;
+  for (const create of Object.values(MODELS)) warmUp.add(create().object);
+  warmUp.add(new Mesh(new BoxGeometry(), materials.flash));
+  scene.add(warmUp);
   let smokeIn = 0;
   let smoking = false;
 

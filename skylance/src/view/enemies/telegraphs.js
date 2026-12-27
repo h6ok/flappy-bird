@@ -20,8 +20,8 @@ export function createTelegraphs(scene) {
     return mesh;
   };
   const bars = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false, fog: false, toneMapped: false }), MAX_BARS);
-  const fills = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), MAX_FILLS);
-  const blades = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), 6);
+  const fills = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.13, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), MAX_FILLS);
+  const blades = instanced(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.26, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), 6);
   const cores = instanced(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }), 40);
 
   const matrix = new THREE.Matrix4();
@@ -124,9 +124,9 @@ const hoopGeometry = lazy(() => {
 /** Hoops of `state.gates`; the next one to thread glows brightest. */
 export function createGates(scene) {
   const tints = {
-    open: new THREE.MeshBasicMaterial({ color: 0x35d6c8 }),
-    next: new THREE.MeshBasicMaterial({ color: 0xffd84a }),
-    passed: new THREE.MeshBasicMaterial({ color: 0xfffbe0 }),
+    open: new THREE.MeshBasicMaterial({ color: 0x2aa89c }),
+    next: new THREE.MeshBasicMaterial({ color: new THREE.Color(SAFE).multiplyScalar(2.2) }),
+    passed: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe8fff8).multiplyScalar(1.6) }),
     missed: new THREE.MeshBasicMaterial({ color: 0x4a5560 }),
   };
   return createEntityPool(scene, {

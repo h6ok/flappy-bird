@@ -71,7 +71,7 @@ export const STAGES = [
       // Slalom. The hoops lead through its hardest line.
       message(1480, 'mara', 'Old signal hoops ahead. Thread them if you dare.'),
       ...gates(1640, [[0, 0, 8], [75, 7, 9], [150, 1, 5], [225, -8, 6], [300, -4, 11], [375, 5, 11], [450, 9, 6]]),
-      pillar(1600, -13), pillar(1600, 13), pillar(1680, -1, 30), pillar(1755, 13), pillar(1755, -6, 18),
+      pillar(1600, -13), pillar(1600, 13), pillar(1680, -5, 30), pillar(1755, 13), pillar(1755, -6, 18),
       pillar(1830, 7, 26), pillar(1830, -9), pillar(1905, 2, 22), pillar(1905, 13),
       ...arch(1980, 15, 12), pillar(2055, -3, 26), pillar(2055, 13), pillar(2130, 2, 24), pillar(2130, -12),
       ...flight(1560, 'dart', 'dive', 3, { shape: 'line' }),
