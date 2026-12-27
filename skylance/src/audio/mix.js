@@ -69,7 +69,7 @@ export const EVENT_SOUNDS = {
   boss: (event, state) => (isCreature(state?.stage.boss) ? null : at('siren', 0.49)(event)),
   bossPhase: (event, state) => (isCreature(state?.stage.boss) ? null : at(event.phase > 1 ? 'bossPhase' : 'alarm', 0.71)(event)), // phase 1 only opens the fight
   bossRam: at('bossRam'),
-  bossBurst: at('explosion', 0.67, (e) => ({ size: e.radius })),
+  bossBurst: (event) => at(event.living ? 'dissolve' : 'explosion', 0.67, (e) => ({ size: e.radius }))(event),
   mineLaunch: at('mineLaunch', 0.92),
   mineBlast: at('explosion', 0.8, () => ({ size: 3 })),
   shieldHit: at('shieldHit', 1.24),
