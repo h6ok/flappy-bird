@@ -7,13 +7,17 @@
  * 3. heart: a ramming pass that leaves it overheated, walls, fans and blades
  */
 import { clamp, damp, lerp, smoothstep } from '../core/math.js';
-import { aimAtPlayer, emit, fireFan, say, warn } from './core.js';
+import { aimAtPoint, emit, fireFan, say, warn } from './core.js';
 import { launchMine, spawnEnemy } from './enemies.js';
 import { damagePlayer } from './combat.js';
 import { IMPACT, PLAYER } from '../config.js';
 
 const HOVER = { ahead: 53, y: 11 };
-const RISE = 3.4;
+/** The sea boils, it breaks the surface, overshoots and settles. */
+const RISE = 5.2;
+const BOIL = 1.4;
+/** After losing a weak point it reels while what is left of that part burns out. */
+const STAGGER = 2.4;
 const LANE = { x: 8.5, hw: 8.5 };
 /** After this long the heat makes every hit count double, so the fight always ends. */
 const OVERHEAT = 65;
@@ -22,6 +26,12 @@ const ATTACKS = {
   1: ['fan', 'fan', 'wall'],
   2: ['bladeV', 'mines', 'bladeH', 'fan'],
   3: ['ram', 'wall', 'bladeV', 'fan', 'ram', 'bladeH', 'mines'],
+};
+/** On hard: walls and blades come between everything else. */
+const FURIOUS = {
+  1: ['fan', 'wall', 'fan', 'wall'],
+  2: ['bladeV', 'fan', 'bladeH', 'mines', 'bladeV', 'wall'],
+  3: ['ram', 'bladeH', 'wall', 'fan', 'ram', 'bladeV', 'wall', 'mines'],
 };
 const REST = { 1: 0.9, 2: 1, 3: 0.7 };
 
@@ -75,26 +85,27 @@ const WALL_WARNING = 1.3;
 /** Shots across the whole rail except for a gap, which is marked beforehand. */
 function wall(e, state) {
   const { player } = state;
+  const warning = WALL_WARNING * state.tuning.warning;
   if (!e.aim) {
     e.aim = {
       x: clamp(player.x + (state.rng() < 0.5 ? -1 : 1) * (5 + state.rng() * 5), -10, 10),
       y: clamp(4 + state.rng() * 9, 4, 12.5),
     };
-    warn(state, 'gap', { ...e.aim, hw: 4.2, hh: 3.4, ahead: 32, t: WALL_WARNING + 0.7 });
+    warn(state, 'gap', { ...e.aim, hw: 4.2, hh: 3.4, ahead: 32, t: warning + 0.7 });
   }
-  if (e.fired === 0 && e.modeT > WALL_WARNING) {
+  if (e.fired === 0 && e.modeT > warning) {
     e.fired = 1;
     for (let x = -15; x <= 15; x += 6) {
       for (let y = 2.5; y < 16; y += 4) {
         if (Math.abs(x - e.aim.x) < 4.6 && Math.abs(y - e.aim.y) < 3.8) continue;
         const from = { x: e.x + (x - e.x) * 0.55, y: e.y + (y - e.y) * 0.55, z: e.z + 9 };
-        const velocity = aimAtPlayer(from, state, x - player.x, y - player.y);
+        const velocity = aimAtPoint(from, state, x, y);
         state.enemyShots.push({ id: state.nextId++, ...from, ...velocity, life: 5, heavy: true });
       }
     }
     emit(state, 'enemyFire', { x: e.x, y: e.y, z: e.z + 9 });
   }
-  if (e.modeT > WALL_WARNING + 1.2) setMode(e, 'rest');
+  if (e.modeT > warning + 1.2) setMode(e, 'rest');
 }
 
 const BLADE_WARNING = 1.4;
@@ -103,6 +114,7 @@ const BLADE_TIME = 1.7;
 /** A blade of light sweeps over the marked two thirds of the rail. */
 function blade(e, state, vertical) {
   const lantern = e.parts[2];
+  const warning = BLADE_WARNING * state.tuning.warning;
   if (!e.aim) {
     const side = state.rng() < 0.5 ? -1 : 1;
     e.aim = vertical
@@ -117,11 +129,11 @@ function blade(e, state, vertical) {
       hw: Math.abs(from.x - to.x) / 2 + hw,
       hh: Math.abs(from.y - to.y) / 2 + hh,
       ahead: 26,
-      t: BLADE_WARNING,
+      t: warning,
     });
   }
-  lantern.charge = clamp(e.modeT / BLADE_WARNING, 0, 1);
-  const u = (e.modeT - BLADE_WARNING) / BLADE_TIME;
+  lantern.charge = clamp(e.modeT / warning, 0, 1);
+  const u = (e.modeT - warning) / BLADE_TIME;
   if (u < 0) return;
   if (!e.fired) {
     e.fired = 1;
@@ -160,13 +172,14 @@ const RAM_WARNING = 1.6;
 /** Draws back, charges down one half of the rail and returns overheated. */
 function ram(e, state, dt) {
   const { player } = state;
+  const warning = RAM_WARNING * state.tuning.warning;
   if (!e.aim) {
     e.aim = { x: LANE.x * (player.x < 0 ? -1 : 1), hit: false };
-    warn(state, 'lane', { x: e.aim.x, y: 8.5, hw: LANE.hw, hh: 9.5, ahead: 30, t: RAM_WARNING });
+    warn(state, 'lane', { x: e.aim.x, y: 8.5, hw: LANE.hw, hh: 9.5, ahead: 30, t: warning });
     say(state, 'mara', 'It is going to ram! Cross to the other side!', { once: 'ram', urgent: true });
   }
-  e.telegraph = clamp(e.modeT / RAM_WARNING, 0, 1);
-  if (e.modeT < RAM_WARNING) {
+  e.telegraph = clamp(e.modeT / warning, 0, 1);
+  if (e.modeT < warning) {
     e.x = damp(e.x, e.aim.x, 3, dt);
     e.y = damp(e.y, 9, 3, dt);
     e.ahead = damp(e.ahead, 88, 2.5, dt);
@@ -201,7 +214,7 @@ function comeBack(e, dt) {
 }
 
 function chooseAttack(e, state) {
-  const list = ATTACKS[e.bossPhase];
+  const list = (state.tuning.fury ? FURIOUS : ATTACKS)[e.bossPhase];
   e.cycle += 1;
   if (e.bossPhase === 2 && e.cycle % 4 === 1) {
     const group = `escort-${e.id}-${e.cycle}`;
@@ -241,7 +254,7 @@ export const WARDEN = {
     e.cycle = 0;
     e.damageTaken = 1;
     e.ahead = 66;
-    e.y = -14;
+    e.y = -17;
     setMode(e, 'rise');
   },
   update(e, state, dt) {
@@ -259,7 +272,8 @@ export const WARDEN = {
       e.y = damp(e.y, HOVER.y + Math.sin(e.t * 0.9) * 1.2, 2, dt);
     }
     if (e.mode === 'rise') {
-      e.y = lerp(-14, HOVER.y, smoothstep(0, 1, e.modeT / RISE));
+      const u = smoothstep(BOIL, RISE - 1.1, e.modeT);
+      e.y = lerp(-17, HOVER.y + 3, u) - 3 * smoothstep(RISE - 1.3, RISE, e.modeT);
       e.x = 0;
       if (e.modeT >= RISE) {
         emit(state, 'bossPhase', { id: e.id, phase: 1, x: e.x, y: e.y, z: e.z });
@@ -270,7 +284,12 @@ export const WARDEN = {
       e.ahead = damp(e.ahead, HOVER.ahead + 12, 2, dt);
       e.y = damp(e.y, HOVER.y - 3, 3, dt);
       e.x = damp(e.x, 0, 2, dt);
-      if (e.modeT > 2.4) setMode(e, 'rest');
+      if (e.fired < 5 && e.modeT > e.fired * 0.32) {
+        e.fired += 1;
+        const { x, y, z } = world(e, e.wound);
+        emit(state, 'bossBurst', { x: x + (state.rng() - 0.5) * 9, y: y + (state.rng() - 0.5) * 7, z: z + 3, radius: 2.5 + state.rng() * 3 });
+      }
+      if (e.modeT > STAGGER) setMode(e, 'rest');
     } else if (e.mode === 'rest') {
       if (e.modeT > REST[e.bossPhase] / fireRate) chooseAttack(e, state);
     } else if (e.mode === 'overheated') {
@@ -287,6 +306,7 @@ export const WARDEN = {
   },
   onPartDown(state, e, down) {
     down.charge = 0;
+    e.wound = down;
     const [left, right, lantern] = e.parts;
     if (e.bossPhase === 1 && left.hp <= 0 && right.hp <= 0) {
       enterPhase(state, e, 2);
