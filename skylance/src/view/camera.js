@@ -4,9 +4,10 @@
  * "trauma" that builds up on impacts and drains away.
  */
 import * as THREE from 'three';
+import { PLAYER } from '../config.js';
 import { clamp, damp, lerp } from '../core/math.js';
 import { createClock, prefersReducedMotion, smoothstep } from './effects/timing.js';
-import { frame, frameTitle, tallness } from './ship/framing.js';
+import { frame, frameTitle, holdMarkers, placeMarkers, tallness } from './ship/framing.js';
 import { RELAUNCH, VICTORY, fallOffset, fallTime, victoryOffset } from './ship/flourish.js';
 
 const BOSS_BEAT = 2.8;
@@ -33,6 +34,9 @@ export function createCameraRig(camera) {
   let lean = 0;
   let dive = 0;
   let bossFor = Infinity;
+  let usualFov = 60; // of the chase view, without staging
+  const usual = []; // where the aim markers show in it
+  let staged = false;
   let bossId = null;
   let downFor = Infinity;
   let fallFrom = 7;
@@ -83,16 +87,28 @@ export function createCameraRig(camera) {
     avoid(state.obstacles, p);
     let fov = lerp(60, 74, tall) + boost * 13 - brake * 7;
 
+    usualFov = damp(usualFov, fov, 5 * quick, dt);
+
     // A boss arrives: drop low and gaze up at it for a moment, ship in frame.
     bossFor += dt;
     const foe = bossFor < BOSS_BEAT && !calm && state.enemies.find((e) => e.id === bossId);
+    staged = Boolean(foe);
     if (foe) {
+      const { fov: now } = camera;
+      camera.fov = usualFov;
+      camera.position.copy(from);
+      camera.lookAt(look);
+      frame(camera, p);
+      placeMarkers(camera, p, usual);
+      camera.fov = now;
       const k = smoothstep(0, 0.7, bossFor) * (1 - smoothstep(BOSS_BEAT - 1.1, BOSS_BEAT, bossFor));
-      from.x += (foe.x > p.x ? -2.6 : 2.6) * k;
+      // There is no room to step aside or zoom in on an upright phone, nor to
+      // zoom with the aim held high: craft and aim markers both have to fit.
+      from.x += (foe.x > p.x ? -2.6 : 2.6) * k * (1 - tall);
       from.y += (Math.max(1.4, p.y + 0.7) - from.y) * k * 0.55;
       from.z += 2.4 * k;
       look.lerp(offset.set(foe.x, foe.y + 1, foe.z), k * 0.5);
-      fov -= 9 * k;
+      fov -= 9 * k * (1 - tall) * (1 - clamp(p.pitch / PLAYER.aimPitch, 0, 1));
     }
     // While the next craft arrives, hang back a little.
     downFor += dt;
@@ -158,7 +174,9 @@ export function createCameraRig(camera) {
       }
       since += dt;
       const jump = cut;
+      staged = false;
       const fov = stage(state, dt, time, calm);
+      camera.fov = jump ? fov : damp(camera.fov, fov, 5, dt);
       if (status !== 'title') cut = false;
 
       trauma = Math.max(0, trauma - dt * 1.3);
@@ -171,12 +189,14 @@ export function createCameraRig(camera) {
         from.z + (calm ? 0 : recoil),
       );
       camera.lookAt(look);
-      if (status === 'playing') frame(camera, state.player);
-      else if (status === 'title') frameTitle(camera, state.player, window.innerWidth);
+      if (status === 'playing') {
+        frame(camera, state.player);
+        if (staged) holdMarkers(camera, state.player, usual);
+      }
+      if (status === 'title') frameTitle(camera, state.player, window.innerWidth);
       camera.rotateZ(lean * (calm ? 0.4 : 1) + wobble(t, 3) * shake * 0.055);
       camera.rotateX(wobble(t, 4) * shake * 0.022);
       camera.rotateY(wobble(t, 5) * shake * 0.022);
-      camera.fov = jump ? fov : damp(camera.fov, fov, 5, dt);
       camera.updateProjectionMatrix();
     },
     onEvent(event) {
