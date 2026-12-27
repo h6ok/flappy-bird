@@ -84,7 +84,8 @@ test.describe('SKYLANCE interface', () => {
   let site;
   test.beforeAll(async () => { site = await serveStatic(repoRoot, '/flappy-bird/'); });
   test.afterAll(() => site.close());
-  const open = (page, query = '?debug') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
+  // Cheap graphics: these tests look at the interface, and CI draws in software.
+  const open = (page, query = '?debug&quality=4') => test.step('open', () => page.goto(`${site.url}skylance/index.html${query}`));
   const fly = (page) => test.step('fly', () => page.evaluate(() => {
     window.skylance.start({ seed: 3 });
     window.skylance.advance(0.1);
