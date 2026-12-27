@@ -70,7 +70,7 @@ export function createRenderer(canvas) {
    */
   const startup = createStartup((function* prepare() {
     yield FRAME; // first of all, let the page paint
-    parts.push(createShip(scene));
+    parts.push(yield* createShip(scene));
     yield;
     // Each is built once, on first use; asking here spreads the work.
     for (const model of Object.values(MODELS)) {
