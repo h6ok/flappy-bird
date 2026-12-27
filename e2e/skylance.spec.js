@@ -208,7 +208,7 @@ test.describe('SKYLANCE interface', () => {
     });
   }
 
-  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [320, 568, 'left'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null], [800, 1000, null]]) {
+  for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [320, 568, 'left'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null], [800, 1000, null], [600, 800, null]]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: Boolean(side), locale: 'en-US' });
       const page = await context.newPage();
@@ -258,7 +258,7 @@ test.describe('SKYLANCE interface', () => {
       expect(await covered('.hints', `${aim}, .hud-status, .hud-score, .hud-lives, .radio.on`)).toEqual({ shown: 1, found: [] });
 
       // Wherever the stick is held from the launch on, and on the way from one place to the next.
-      const met = await page.evaluate((swings) => {
+      const met = await page.evaluate(() => {
         const { start, state } = window.skylance;
         const places = [[0, -1], [0, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [-1, 1], [-1, -1], [0, 0]];
         const found = new Set();
@@ -271,23 +271,24 @@ test.describe('SKYLANCE interface', () => {
             if (markers.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) found.add(`${when}: ${panel.className}`);
           }
         };
-        const fly = (x, y, steps, when, all) => {
+        const fly = (x, y, steps, when) => {
           for (let i = 0; i < steps; i++) {
             state.player.invulnerable = 9;
             if (!document.querySelector('.radio.on')) state.events.push({ type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
             window.run(0.099, { x, y });
-            if (all || i === steps - 1) look(when);
+            look(when);
           }
         };
         for (const [x, y] of places) {
           start({ seed: 3 });
-          fly(x, y, 50, `launch ${x},${y}`, true);
+          fly(x, y, 50, `launch ${x},${y}`);
         }
-        for (const [x, y] of places) fly(x, y, 16, `turn to ${x},${y}`, swings);
+        for (const [x, y] of places) fly(x, y, 16, `turn to ${x},${y}`);
         start({ seed: 3 });
+        state.player.laserLevel = 2; // a second row beside the meters
         window.run(4.2);
         return [...found];
-      }, height >= 600); // On the smallest phones the aim swings past the edge of the radio for a moment.
+      });
       expect(met).toEqual([]);
 
       // Climbing straight away takes the aim to the top while the hints still show.

@@ -267,7 +267,8 @@
   .energy { width: auto; }
   .meter p { height: 1.2rem; margin-bottom: 0.1rem; white-space: nowrap; }
   .arms { align-self: center; flex-direction: column; align-items: flex-end; gap: 0; min-width: 3.4rem; min-height: 0; font-size: 0.95rem; }
-  .guns { font-size: 0.75rem; }
+  .arms { margin-block: -0.25rem; } /* two rows reach into the padding instead of making the strip higher */
+  .guns { margin-top: -0.2rem; font-size: 0.75rem; }
   .guns:not(.on) { display: none; }
   .hud-centre { top: calc(var(--edge-top) + 6rem); width: calc(100vw - 2 * var(--edge)); }
   .course { padding: 0.35rem 0.5rem; background: none; }
@@ -304,7 +305,12 @@
   .hints, #hud.up .hints { top: calc(var(--edge-top) + 5.9rem); max-width: 96vw; padding: 0 0.8rem; font-size: 0.78rem; line-height: 1.55; }
   .hints.on ~ .hud-centre { opacity: 0; }
   /* The key caps make them taller. */
+  #game:not([data-device="touch"]) .hints { margin-top: 0.25rem; }
   #game:not([data-device="touch"]) .banner:not(.on, .leaving) ~ .hints.on ~ .radio.on { transform: translateY(1.2rem); }
+}
+/* Three rows of them in Japanese. */
+@media (max-width: 400px) {
+  #game:not([data-device="touch"]) .banner:not(.on, .leaving) ~ .hints.on ~ .radio.on { transform: translateY(2.2rem); }
 }
 /* A short phone held upright: a flatter radio stays above the aim when the craft climbs. */
 @media (max-aspect-ratio: 4/5) and (max-height: 740px) {
@@ -318,6 +324,14 @@
 }
 @media (max-aspect-ratio: 4/5) and (max-height: 600px) {
   :root { --edge-top: max(0.4rem, env(safe-area-inset-top)); }
+  /* Everything closer together, so that the radio ends above the aim even when that swings up. */
+  .hud-status, #game[data-device="touch"] .hud-status { padding-block: 0.15rem 0.25rem; }
+  .meter p { height: 1rem; margin-bottom: 0.05rem; line-height: 1rem; }
+  .guns { line-height: 1; }
+  .hud-centre { top: calc(var(--edge-top) + 5.5rem); }
+  .hints, #hud.up .hints, .banner, .banner.intro, .banner:is(.warning, .alert) { top: calc(var(--edge-top) + 5.4rem); }
+  .radio, #hud.up .radio { top: calc(var(--edge-top) + 8rem); border-bottom-width: 2px; }
+  .radio-body { padding-block: 0.1rem 0.05rem; }
   .banner.intro { padding-block: 0.15rem 0.2rem; }
   .banner.intro h2 { font-size: 1.6rem; }
   .banner:is(.warning, .alert) { column-gap: 0.5rem; }
