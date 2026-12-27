@@ -255,6 +255,36 @@ describe('boss', () => {
     expect(state.status).toBe('clear');
   });
 
+  it('no shot hangs in the air once the run has ended', () => {
+    const shot = (state, extra) => ({
+      ...{ id: state.nextId++, x: 30, y: 20, z: state.player.z - 60, vx: 0, vy: 0, vz: 0 },
+      ...{ life: 9, damage: 20, radius: 0.5, targetId: null, targetPart: null, kind: 'laser' },
+      ...extra,
+    });
+    const endings = {
+      clear(state) {
+        const boss = addEnemy(state, 'dart', 40, { hp: 1 });
+        state.bossId = boss.id;
+        state.shots.unshift(shot(state, { x: boss.x, y: boss.y, z: boss.z }));
+      },
+      over(state) {
+        state.lives = 1;
+        Object.assign(state.player, { shield: 1, invulnerable: 0 });
+        state.enemyShots.push(shot(state, { x: state.player.x, y: state.player.y, z: state.player.z }));
+      },
+    };
+    for (const [ending, cause] of Object.entries(endings)) {
+      const state = playing();
+      state.shots.push(shot(state));
+      state.enemyShots.push(shot(state));
+      cause(state);
+      run(state, STEP);
+      expect(state.status).toBe(ending);
+      expect(state.shots).toEqual([]);
+      expect(state.enemyShots).toEqual([]);
+    }
+  });
+
   it('closed armour only makes sparks', () => {
     const { state, boss } = bossFight();
     state.player.y = boss.y = 7;

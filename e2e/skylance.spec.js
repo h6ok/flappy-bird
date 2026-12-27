@@ -8,6 +8,20 @@ const targets = [
   { name: 'repository source', root: repoRoot },
 ];
 
+/** How many clearly different colours a screenshot holds: a blank or flat picture has few. */
+const countColours = (page, png) => page.evaluate(async (base64) => {
+  const image = new Image();
+  image.src = `data:image/png;base64,${base64}`;
+  await image.decode();
+  const canvas = new OffscreenCanvas(96, 54);
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, 96, 54);
+  const { data } = context.getImageData(0, 0, 96, 54);
+  const seen = new Set();
+  for (let i = 0; i < data.length; i += 4) seen.add(((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4));
+  return seen.size;
+}, png.toString('base64'));
+
 test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1, locale: 'en-US' });
 
 for (const { name, root } of targets) {
@@ -36,7 +50,7 @@ for (const { name, root } of targets) {
       });
       expect(flown.status).toBe('playing');
       expect(flown.distance).toBeGreaterThan(150);
-      await shot('flying');
+      expect(await countColours(page, await shot('flying'))).toBeGreaterThan(100);
 
       await page.evaluate(() => {
         const { skylance } = window;
@@ -44,7 +58,7 @@ for (const { name, root } of targets) {
         skylance.advance(1.5);
       });
       await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
-      await shot('boss');
+      expect(await countColours(page, await shot('boss'))).toBeGreaterThan(60);
       expect(problems).toEqual([]);
     } finally {
       site.close();

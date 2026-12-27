@@ -524,6 +524,11 @@ export function step(state, input, dt) {
     updateHazards(state, dt);
     collideWorld(state);
     updateRadio(state, dt);
+    if (state.status !== 'playing') {
+      // Nothing moves shots any more, so they would hang in the air during the ending.
+      state.shots.length = 0;
+      state.enemyShots.length = 0;
+    }
   } else if (state.status === 'clear') {
     // Fly on while the result is shown.
     state.distance += state.speed * dt;

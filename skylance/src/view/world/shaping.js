@@ -59,12 +59,87 @@ export function part(source, paint, { glow = 0, vary = 0.06, seed = 1 } = {}) {
   return geometry;
 }
 
-/** Merge parts into one geometry and drop the pieces. */
-export function assemble(parts) {
+/** Merge parts into one geometry, drop the pieces and bake soft contact shading. */
+export function assemble(parts, { shade = 0.8, cells = 48 } = {}) {
   const merged = mergeGeometries(parts);
   for (const piece of parts) piece.dispose();
+  if (shade) bakeShade(merged, shade, cells);
   merged.computeBoundingSphere();
   return merged;
+}
+
+/** Evenly spread directions to look for occluders in, as flat x, y, z triples. */
+const DIRECTIONS = new Float32Array(Array.from({ length: 16 }, (_, i) => {
+  const y = 1 - ((i + 0.5) / 16) * 2;
+  const r = Math.sqrt(1 - y * y);
+  return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r];
+}).flat());
+const REACH = 5; // voxels
+
+/**
+ * Ambient occlusion per vertex. The model is dropped into a coarse voxel grid
+ * and every vertex looks around in it. Runs over every model at start-up, so the
+ * loops work in voxel units on flat arrays and allocate nothing.
+ */
+function bakeShade(geometry, strength, cells) {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const scale = cells / Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+  // A margin as wide as the search, so lookups never leave the grid.
+  const pad = REACH + 3;
+  const nx = Math.ceil((max.x - min.x) * scale) + pad * 2;
+  const ny = Math.ceil((max.y - min.y) * scale) + pad * 2;
+  const nz = Math.ceil((max.z - min.z) * scale) + pad * 2;
+  const solid = new Uint8Array(nx * ny * nz);
+  const n = geometry.attributes.normal.array;
+  const tint = geometry.attributes.color.array;
+  const glow = geometry.attributes.glow.array;
+  const p = Float32Array.from(geometry.attributes.position.array);
+  for (let i = 0; i < p.length; i += 3) {
+    p[i] = (p[i] - min.x) * scale + pad;
+    p[i + 1] = (p[i + 1] - min.y) * scale + pad;
+    p[i + 2] = (p[i + 2] - min.z) * scale + pad;
+  }
+  for (let i = 0; i < p.length; i += 9) {
+    const [ax, ay, az] = [p[i], p[i + 1], p[i + 2]];
+    const [ux, uy, uz] = [p[i + 3] - ax, p[i + 4] - ay, p[i + 5] - az];
+    const [vx, vy, vz] = [p[i + 6] - ax, p[i + 7] - ay, p[i + 8] - az];
+    const stepsU = Math.max(1, Math.ceil(Math.hypot(ux, uy, uz)));
+    const stepsV = Math.max(1, Math.ceil(Math.hypot(vx, vy, vz)));
+    for (let u = 0; u <= stepsU; u += 1) {
+      const f = u / stepsU;
+      for (let v = 0; v <= stepsV; v += 1) {
+        const g = v / stepsV;
+        if (f + g > 1.001) break;
+        solid[((az + uz * f + vz * g | 0) * ny + (ay + uy * f + vy * g | 0)) * nx + (ax + ux * f + vx * g | 0)] = 1;
+      }
+    }
+  }
+  for (let i = 0; i < p.length; i += 3) {
+    if (glow[i / 3] > 0.5) continue;
+    let hidden = 0;
+    let weight = 0;
+    const [ox, oy, oz] = [p[i] + n[i] * 0.9, p[i + 1] + n[i + 1] * 0.9, p[i + 2] + n[i + 2] * 0.9];
+    for (let k = 0; k < DIRECTIONS.length; k += 3) {
+      const dx = DIRECTIONS[k];
+      const dy = DIRECTIONS[k + 1];
+      const dz = DIRECTIONS[k + 2];
+      const facing = dx * n[i] + dy * n[i + 1] + dz * n[i + 2];
+      if (facing < 0.15) continue;
+      weight += facing;
+      for (let step = 1; step <= REACH; step += 1) {
+        const d = step + 0.6;
+        if (!solid[((oz + dz * d | 0) * ny + (oy + dy * d | 0)) * nx + (ox + dx * d | 0)]) continue;
+        hidden += facing * (1 - (step - 1) / REACH);
+        break;
+      }
+    }
+    const dark = Math.min(1, (hidden / (weight || 1)) * 1.25) * strength;
+    // Shaded corners turn cool instead of black.
+    tint[i] *= 1 - dark * 0.8;
+    tint[i + 1] *= 1 - dark * 0.74;
+    tint[i + 2] *= 1 - dark * 0.58;
+  }
 }
 
 /** Push vertices around by up to `amount`; coincident vertices move together. */
@@ -83,6 +158,23 @@ export function roughen(geometry, amount, seed = 1) {
     );
   }
   return geometry;
+}
+
+/** A single quad facing +z, turned by `turn` around the vertical through the origin. */
+export const pane = (w, h, x, y, z, turn = 0) => new THREE.PlaneGeometry(w, h).translate(x, y, z).rotateY(turn);
+
+/** A solid from triangles given as a flat list of coordinates. */
+export function triangles(coordinates) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(coordinates, 3));
+  return geometry;
+}
+
+/** A gable roof: ridge along x, eaves at y = 0. */
+export function gable(w, h, d) {
+  const [x, z] = [w / 2, d / 2];
+  const [a, b, c, e, r, s] = [[-x, 0, z], [x, 0, z], [x, 0, -z], [-x, 0, -z], [-x, h, 0], [x, h, 0]];
+  return triangles([a, b, s, a, s, r, c, e, r, c, r, s, b, c, s, e, a, r, a, c, b, a, e, c].flat());
 }
 
 export const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);

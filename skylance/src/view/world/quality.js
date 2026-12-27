@@ -3,11 +3,11 @@
  * times; `level` is an index into LEVELS.
  */
 export const LEVELS = [
-  { pixelRatio: 2, bloom: true, shadows: true },
-  { pixelRatio: 1.5, bloom: true, shadows: true },
-  { pixelRatio: 1.15, bloom: true, shadows: true },
-  { pixelRatio: 1.15, bloom: false, shadows: false },
-  { pixelRatio: 0.8, bloom: false, shadows: false },
+  { pixelRatio: 2, bloom: true, shadows: true, sea: 'full' },
+  { pixelRatio: 1.5, bloom: true, shadows: true, sea: 'full' },
+  { pixelRatio: 1.15, bloom: true, shadows: true, sea: 'lite' },
+  { pixelRatio: 1.15, bloom: false, shadows: false, sea: 'lite' },
+  { pixelRatio: 0.8, bloom: false, shadows: false, sea: 'lite' },
 ];
 
 const SLOW = 1 / 48; // seconds per frame that count as too slow

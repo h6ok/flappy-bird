@@ -90,6 +90,21 @@ Every part is `createX(scene)` returning `update(state, dt, time)` and
 `onEvent(event)`. `dt` is 0 while paused. Use `createEntityPool` for anything
 that maps one-to-one to simulated entities.
 
+Look:
+
+- Bloom starts at linear brightness 1.0. Anything that should glow (lasers,
+  engines, explosions) needs a colour above 1, e.g. `color.multiplyScalar(2.5)`.
+- Craft use `MeshStandardMaterial`; reflections come from `scene.environment`.
+  Opaque meshes attached before the object joins the scene get shadows
+  automatically.
+- Glowing amber bands mean "solid, will hurt". Keep amber off harmless scenery;
+  decorative lights are teal.
+- Never toggle lights or `castShadow` at runtime: it recompiles shaders. Anything
+  that first appears in flight needs a hidden sample before the start-up compile.
+- The coast changes with distance; its regions are in `view/world/coast.js`.
+- Scenery, obstacle and item models are registries of factories in
+  `view/world/models/`, separate from placement.
+
 Enemy models: `view/enemies/models/<type>.js` returns `{ object, parts, weak,
 steady }` (see `models/index.js`). `view/enemies/animate.js` moves the named
 parts, `view/enemies.js` handles hit flash, charge glow and wrecks. A model can
