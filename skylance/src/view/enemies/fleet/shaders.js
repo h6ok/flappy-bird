@@ -116,7 +116,9 @@ export function createFleetMaterials(poses) {
       normal = normalize(mix(normal, smoothNormal, 1.0 - show));`);
     fragment = after(fragment, 'emissivemap_fragment', /* glsl */ `
       float lamp = max(0.0, vSurface.x - 1.0) * 10.0;
-      totalEmissiveRadiance += vColor.rgb * lamp * mix(1.0, vLook.z, vSurface.y) ;
+      // A lamp that goes by close to the lens must not flood the picture.
+      float dim = mix(0.12, 1.0, smoothstep(8.0, 15.0, vViewPosition.z));
+      totalEmissiveRadiance += vColor.rgb * lamp * mix(1.0, vLook.z, vSurface.y) * dim;
       float flicker = 0.7 + 0.3 * sin(uTime * 19.0 + broad.b * 60.0);
       totalEmissiveRadiance += vec3(1.5, 0.09, 0.03) * burn * (1.0 - smoothstep(0.004, 0.032, wound)) * step(0.45, skin.b) * flicker * solid;
       totalEmissiveRadiance += vec3(1.6, 0.12, 0.1) * vLook.w * (0.25 + skin.g) * solid;
