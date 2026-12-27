@@ -15,6 +15,8 @@ const LIMITS = {
   cry: { max: 3, gap: 0.09 },
   roar: { max: 2, gap: 0 }, // a cry of pain may turn into a call
   splat: { max: 2, gap: 0.08 },
+  spores: { max: 2, gap: 0.08 }, // she throws three clouds at once
+  soil: { max: 2, gap: 0.1 },
 };
 
 /** Pitch and tone of each speaker's radio babble. */
@@ -96,15 +98,30 @@ export function createSfx(graph) {
     wind('bandpass', out, t, open[0] * 1.4, open[1] * 1.4, seconds * 0.8, peak * air, { attack: seconds * attack * 0.6, q: 1.4 });
   }
 
+  /** An insect rubs one edge of itself over another: a dry comb, faster the more it wants. */
+  function chirr(out, t, { kind, pitch, seconds, rasp }) {
+    const long = seconds * { call: 1.3, threat: 0.8, hurt: 0.4, sink: 1.5 }[kind];
+    const begin = t + (kind === 'call' && pitch < 110 ? 0.7 : 0);
+    const [from, to] = { call: [0.7, 1.1], threat: [0.6, 1.7], hurt: [2.2, 1.2], sink: [1, 0.25] }[kind];
+    const teeth = graph.gain(0, envelope(out, begin, 0.2, long * 0.3, long * 0.2, long * 0.5));
+    // A slanted tooth: gate the hiss with a saw, which never opens it below zero.
+    const comb = osc('sawtooth', rasp * from, begin, begin + long + 0.05, graph.gain(0.5, teeth.gain));
+    comb.frequency.linearRampToValueAtTime(rasp * to, begin + long);
+    teeth.gain.setValueAtTime(0.5, begin);
+    const shell = clamp(pitch * 5, 900, 4600);
+    for (const [ratio, q] of [[1, 5], [1.62, 7]]) hiss(begin, begin + long + 0.05, filter('bandpass', shell * ratio, teeth, q));
+  }
+
   /**
    * What a creature says. Large ones are felt first: a swell too low to be a
    * tone, then the voice, then its echo off the sea floor.
    */
-  function cry(out, t, { kind, pitch, seconds }) {
+  function cry(out, t, { kind, pitch, seconds, rasp }) {
     const large = pitch < 110;
     const wide = large ? 1 : 0.7;
     const at = (hz) => clamp(hz * wide + pitch * (large ? 3 : 2.2), 90, 7000);
     const say = (later, options) => breath(out, t + later, { pitch, seconds, ...options });
+    if (rasp) chirr(out, t, { kind, pitch, seconds, rasp });
     if (kind === 'call') {
       if (!large) { // two notes, the second an answer to the first
         say(0, { seconds: seconds * 0.45, bend: [0.8, 1.25, 1], open: [at(200), at(1400), at(400)], peak: 0.34, attack: 0.2 });
@@ -135,6 +152,35 @@ export function createSfx(graph) {
       sweep('sine', out, t, 96, 31, 0.9, 0.5, 0.03);
       if (under) for (let i = 0; i < 6; i++) sweep('sine', out, t + 0.5 + i * 0.16 + rng() * 0.09, 190 + rng() * 160, 430, 0.16, 0.07);
       else wind('highpass', out, t + 0.45, 5200, 2400, 1.5, 0.11, { attack: 0.3 }); // the spray comes down
+    },
+    /** Earth and stones: a thump without a tail, and what falls back. */
+    soil(out, t, { under }) {
+      wind('lowpass', out, t, under ? 420 : 900, 90, under ? 0.9 : 1.1, 0.7, { attack: under ? 0.1 : 0.02 });
+      sweep('sine', out, t, 74, 30, 0.7, 0.6, 0.015);
+      for (let i = 0; i < (under ? 5 : 11); i++) wind('bandpass', out, t + 0.12 + i * 0.07 + rng() * 0.06, 380 + rng() * 1500, 260, 0.05, 0.5, { q: 2.4 });
+    },
+    /** A soft burst, and then only dust: air that falls, with glints in it. */
+    spores(out, t, { size = 4 }) {
+      const s = clamp(size / 9, 0.35, 1.5);
+      sweep('sine', out, t, 150, 48, 0.2 + s * 0.2, 0.5, 0.012);
+      wind('bandpass', out, t, 1300, 420, 0.5 + s * 0.7, 0.34, { attack: 0.05, q: 0.7 });
+      wind('highpass', out, t + 0.1, 5200, 3600, 0.6 + s * 0.8, 0.05, { attack: 0.25 });
+      for (let i = 0; i < 4; i++) sweep('sine', out, t + 0.14 + i * 0.12 + rng() * 0.08, 1500 + rng() * 1600, 1200, 0.24, 0.028, 0.03);
+    },
+    /** Threads part one after the other, each a string that was under strain. */
+    silk(out, t, { size = 4 }) {
+      const count = size > 6 ? 9 : 4;
+      wind('bandpass', out, t, 2200, 5200, 0.12 + count * 0.03, 0.2, { attack: 0.02, q: 1.6 });
+      for (let i = 0; i < count; i++) {
+        const f = 1900 * 0.86 ** i * (0.96 + rng() * 0.08);
+        sweep('triangle', out, t + i * 0.034 + rng() * 0.012, f, f * 0.52, 0.16, 0.17);
+      }
+    },
+    /** Undertow's breath: a throat held open for as long as the torrent lasts, and the water torn along with it. */
+    torrent(out, t) {
+      breath(out, t, { pitch: 52, seconds: 2.1, bend: [0.8, 1.32, 0.84], open: [260, 1150, 180], peak: 0.4, attack: 0.2, growl: 19, split: 1.41, air: 0.1 });
+      wind('bandpass', out, t, 520, 1900, 1.75, 0.5, { attack: 0.16, q: 0.6 });
+      wind('lowpass', out, t, 240, 90, 1.8, 0.55, { attack: 0.08 });
     },
     splat(out, t) {
       wind('lowpass', out, t, 1500, 260, 0.2, 0.5, { attack: 0.008, q: 2 });
@@ -374,7 +420,7 @@ export function createSfx(graph) {
   };
 
   /** Rough lengths, used for voice counting only. */
-  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6, cry: 0.5, roar: 2.6, splat: 0.3 };
+  const LENGTH = { laser: 0.12, enemyFire: 0.16, enemyHit: 0.06, spark: 0.06, deflect: 0.4, shieldHit: 0.15, telegraph: 0.3, explosion: 0.6, cry: 0.5, roar: 2.6, splat: 0.3, spores: 0.6, soil: 0.8 };
 
   return {
     /**

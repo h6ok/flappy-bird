@@ -10,6 +10,7 @@ import { bossLines, isCreature } from './boss-radio.js';
 import { largeEnemy, stageOf, stageTicks } from './bosses.js';
 import { localize, t } from './i18n.js';
 import { ICONS } from './icons.js';
+import { lurable, lureSign } from './lure.js';
 import { placeNumber } from './places.js';
 import { stackPops } from './pops.js';
 import { createRadio } from './radio.js';
@@ -28,7 +29,7 @@ const RING = 2 * Math.PI * 25; // charge ring circumference, matches the SVG
 /** A crescent beside the ship on the side a shot comes from: dark casing, warm body, bright core. */
 const ARC = '<svg viewBox="0 -50 40 100"><path class="under" d="M8-40Q30 0 8 40"/><path d="M8-40Q30 0 8 40"/><path class="core" d="M11-32Q28 0 11 32"/></svg>';
 
-const PANELS = '.hud-score, .hud-centre, .hud-lives, .hud-pause, .hud-status, .toast, .radio.on, .hints.on, .banner.on, .pad';
+const PANELS = '.hud-score, .hud-centre, .hud-lives, .hud-pause, .hud-status, .toast, .radio.on, .hints.on, .banner.on, .pad, .lure:not([hidden]) span';
 const PANELS_EVERY = 0.12; // seconds
 
 const TEMPLATE = `
@@ -70,6 +71,7 @@ const TEMPLATE = `
     <div class="threat" data-id="threat0" hidden>${ARC}</div><div class="threat" data-id="threat1" hidden>${ARC}</div><div class="threat" data-id="threat2" hidden>${ARC}</div>
     <div class="edge" data-id="edge0" hidden><i></i></div><div class="edge" data-id="edge1" hidden><i></i></div><div class="edge" data-id="edge2" hidden><i></i></div>
     <div class="caution" data-id="caution" hidden>${ICONS.danger}<span data-id="cautionText"></span></div>
+    <div class="lure" data-id="lure" hidden><span>${ICONS.moth}<b data-id="lureText"></b><i><u data-id="lureLevel"></u></i></span></div>
     <div class="pops" data-id="pops"></div>
   </div>`;
 
@@ -84,6 +86,11 @@ const HINTS = {
     `${key('LT')} ${t('hint.brake')}`, `${key('LB', 'RB')} ${t('hint.roll')}`, `${key('B')} ${t('hint.bomb')}`]),
   touch: () => hint([t('hint.touchSteer'), t('hint.touchFire'), t('hint.touchRoll')]),
 };
+
+const LURE_KEYS = { keyboard: () => 'Space', mouse: () => t('hint.left'), gamepad: () => 'A', touch: () => t('hint.lureTouch') };
+/** Shown once in a flight, when the first swarm that a light would draw is there. */
+const lureHints = (device) => hint([t('hint.lureHold', { key: key(LURE_KEYS[device]()) }), t('hint.lureRelease')]);
+const LURE_HINT = 7;
 
 /** Restart a CSS animation on an element that may still be running it. */
 function replay(element, className) {
@@ -152,6 +159,8 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
   let score = 0;
   let chainFor = 0;
   let hintsFor = 0;
+  let lureHint = false; // the hints on screen are those for the light
+  let lureTold = false;
   let bannerFor = 0;
   let rollHints = 3;
   let rearFor = 0;
@@ -205,7 +214,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     el.hints.classList.remove('on');
   }
   function showHints(seconds) {
-    el.hints.innerHTML = HINTS[device]();
+    el.hints.innerHTML = (lureHint ? lureHints : HINTS[device])(device);
     el.hints.classList.add('on');
     hintsFor = seconds;
   }
@@ -277,6 +286,7 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
     text('stage', t(`stage.${state.stage.id}`));
     replay(root, 'enter');
     banner('intro', `<p class="label">${t('banner.mission', { number: placeNumber(state.stage.id) })}</p><h2>${t(`stage.${state.stage.id}`)}</h2><p>${t(`objective.${state.stage.id}`)}</p>`, 3.6);
+    lureHint = lureTold = false;
     showHints(11);
   }
 
@@ -318,6 +328,28 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       const at = project(p.lockPoint ?? target);
       place('lock', at.x, at.y);
     }
+  }
+
+  /** What the ship's light is doing, above the aim. */
+  function showLure(state, project, width) {
+    const { kind, level, hot } = lureSign(state);
+    show('lure', Boolean(kind));
+    flag('far', 'burning', hot);
+    if (kind) {
+      const p = state.player;
+      const aim = aimDirection(p);
+      const [, range] = RETICLES[1];
+      const at = project({ x: p.x + aim.x * range, y: p.y + aim.y * range, z: p.z + aim.z * range });
+      const half = 64 + size.inset;
+      place('lure', Math.min(width - half, Math.max(half, at.x)), at.y);
+      text('lureText', t(`hud.lure.${kind}`));
+      flag('lure', 'hot', hot);
+      put('lureLevel', Math.round(level * 20) / 20, (v) => { el.lureLevel.style.transform = `scaleX(${v})`; });
+    }
+    if (!lureTold && hintsFor === 0 && state.status === 'playing' && el.boss.hidden && lurable(state)) {
+      lureTold = lureHint = true;
+      showHints(LURE_HINT);
+    } else if (lureHint && kind === 'angry') hideHints(); // learned
   }
 
   function showThreats(state, project, width, height) {
@@ -368,7 +400,10 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       if (event.type === 'start') reset(state);
       else {
         EVENTS[event.type]?.(event, state);
-        for (const [speaker, text] of bossLines(state.stage.boss, event)) radio.say(speaker, text);
+        const lines = bossLines(state.stage.boss, event);
+        // The fight has moved on: advice for what is over would only hold up the new.
+        if (lines.length) radio.skip();
+        for (const [speaker, text] of lines) radio.say(speaker, text);
       }
     },
     /** The language changed: everything is written again on the next update. */
@@ -442,10 +477,11 @@ export function createHud(root, { onPause, onSpeak, onSound, instant = false }) 
       });
       showBoss(state);
       if (bannerFor > 0 && state.distance > CARD_UNTIL && el.banner.matches('.intro.on')) hideBanner();
-      if (hintsFor > 0 && state.distance > HINTS_UNTIL) hideHints();
+      if (hintsFor > 0 && !lureHint && state.distance > HINTS_UNTIL) hideHints();
 
       const { width, height } = size;
       showAim(state, project);
+      showLure(state, project, width);
       showThreats(state, project, width, height);
       const placed = [];
       for (const { element, point, box } of timed) {

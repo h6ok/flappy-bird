@@ -47,8 +47,8 @@ describe('score', () => {
     expect(compile(TRACKS.over).loops).toBe(false);
   });
 
-  it('a boss of flesh has a part for its shadow and for each phase, one after the other', () => {
-    const { steps, parts } = compile(TRACKS.undertow);
+  it.each(['undertow', 'velvet'])('a boss of flesh (%s) has a part for its shadow and for each phase, one after the other', (name) => {
+    const { steps, parts } = compile(TRACKS[name]);
     expect(parts).toHaveLength(4);
     expect(parts[0].from).toBe(0);
     expect(parts.at(-1).to).toBe(steps.length);

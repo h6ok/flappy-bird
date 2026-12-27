@@ -70,6 +70,7 @@ const HALF = { kick: 'x.....x...x.....', snare: '........x.......', hat: '..o...
 export const STAGE_MUSIC = {
   coast: { playing: 'stage', boss: 'boss', clear: 'clear' },
   reef: { playing: 'reef', boss: 'undertow', clear: 'story' },
+  valley: { playing: 'valley', boss: 'velvet', clear: 'story' },
 };
 
 export const TRACKS = {
@@ -243,6 +244,97 @@ export const TRACKS = {
       },
       // It holds its breath, and so does everybody else.
       { chords: ['Dm', 'Dm'], pad: false, rests: [1], drone: ['D1', 'Eb1'], heart: 'x...x...x...x...', glass: ['-:8 Ab5:8', '-:16'] },
+    ],
+  },
+
+  /**
+   * The valley, timed to a cruise through it: 96 beats a minute are 2.5 s a bar.
+   * A music box in the mist, a trot when the ground wakes, then the roost, where
+   * nobody dares to play (from bar 24, a minute in), the beetle, and all at once.
+   * Its tune is a lullaby that falls where the theme of the Lancers rises: A-F-E-D.
+   */
+  valley: {
+    bpm: 96,
+    reactive: true,
+    loopFrom: 1,
+    mix: { drums: 0.72, perc: 0.62, bass: 0.85, pad: 1.35, arp: 0.7, lead: 0.5, drone: 0.7, swell: 0.9, glass: 1.1 },
+    sections: [
+      { chords: ['Dm', 'Dm', 'Gm', 'A'], glass: ['A5:6 F5:4 E5:6', 'D5:16', '-:4 Bb5:6 G5:6', 'E5:16'], drone: ['D2', 'D2', 'G1', 'A1'] },
+      {
+        chords: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'Gm', 'A'],
+        glass: ['A5:6 F5:4 E5:6', 'D5:12 -:4', 'Bb5:6 G5:4 F5:6', 'E5:12 -:4', 'A5:6 F5:4 E5:6', 'D6:10 Bb5:6', 'G5:6 A5:4 Bb5:6', 'C#6:16'],
+        kick: 'x.......x.......', hat: '......o.......o.', perc: '..x..x....x..x..', bass: 'r.....r.....5...', arp: '0...2...1...3...', drone: ['D2', 'Bb1', 'G1', 'A1', 'D2', 'Bb1', 'G1', 'A1'],
+      },
+      // The furrows move.
+      {
+        chords: ['Gm', 'Gm', 'Dm', 'Dm', 'Eb', 'Eb', 'A', 'A', 'Gm', 'Dm', 'Eb', 'A'],
+        swell: ['D4:10 Bb3:6', 'G3:16', 'F4:10 D4:6', 'A3:16', 'G4:10 Eb4:6', 'Bb3:16', 'E4:12 F4:4', 'C#4:16', 'Bb4:10 G4:6', 'F4:10 D4:6', 'Eb4:16', 'C#4:12 -:4'],
+        kick: 'x..x..x...x..x..', snare: '........o.....o.', hat: '..o...o...o...o.', perc: 'x..x..x..x..x..x', bass: 'r..r..r.r..r..5.', arp: '4..2..1..4..2..1',
+      },
+      // The roost: a held note, a wing that stirs, and long bars of nothing.
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Dm', 'Dm', 'Dm', 'Gm', 'A'], pad: false, rests: [0, 1, 2, 4, 5, 7],
+        drone: ['D1', 'D1', 'Eb1', 'D1', 'D1', 'D1', 'G1', 'A1'],
+        glass: ['-:16', '-:10 A5:6', '-:16', 'F5:4 -:12', '-:16', '-:12 Eb6:4', '-:16', '-:16'],
+        perc: 'xx.x............', heart: 'x...............',
+      },
+      // Horns.
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Dm', 'Dm', 'Gm', 'Eb', 'A'],
+        swell: ['D3:8 A3:8', 'Ab3:16', 'G3:8 Bb3:8', 'A3:16', 'D4:8 A3:8', 'Bb3:16', 'Eb4:8 G4:8', 'E4:16'], drone: ['D1', 'D1', 'Eb1', 'D1', 'D1', 'G1', 'Eb1', 'A1'],
+        kick: 'x..xx...x..xx...', snare: '....x.......x...', hat: '..o...o...o...o.', perc: 'x.xx.xx.x.xx.xx.', bass: 'r..rr...r..rs...', arp: '0.0.1...0.0.2...', crash: true, fill: true,
+      },
+      // The whole valley is up.
+      {
+        chords: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'Gm', 'A'],
+        lead: ['A5:3 F5:3 E5:2 D5:8', 'F5:3 D5:3 Bb4:10', 'Bb5:3 G5:3 F5:2 E5:8', 'E5:4 G5:4 C#5:8', 'A5:3 F5:3 E5:2 D5:8', 'D6:3 Bb5:3 A5:2 F5:8', 'G5:4 A5:4 Bb5:8', 'A5:12 -:4'],
+        glass: ['-:8 A5:8', '-:16', '-:8 Bb5:8', '-:16', '-:8 D6:8', '-:16', '-:8 D6:8', 'C#6:16'],
+        kick: 'x..x..x.x..x..x.', snare: '....x.......x..o', hat: 'x.o.x.o.x.o.x.oo', perc: '..x..x..x..x..x.', bass: 'r.rr..r.r.rr..5.', arp: '0.2.4.2.1.3.4.3.', crash: true, fill: true,
+      },
+    ],
+  },
+
+  /**
+   * The Velvet Queen, in the lullaby of the valley. Eyes in the mist; her face;
+   * the dark, where only a music box is left and one waits for her; and then the
+   * lullaby whole, as loud as a mother can sing it.
+   */
+  velvet: {
+    bpm: 88,
+    loopFrom: 0,
+    parts: [0, 1, 3, 5],
+    mix: { drums: 0.95, perc: 0.7, bass: 0.95, pad: 0.8, arp: 0.6, lead: 0.5, drone: 0.66, swell: 1, glass: 0.9 },
+    sections: [
+      { chords: ['Dm', 'Dm', 'Eb', 'Dm'], pad: false, rests: [0, 1, 2, 3], drone: ['D1', '-', 'Eb1', 'D1'], glass: ['-:16', '-:8 A5:3 F5:5', '-:16', '-:16'] },
+
+      {
+        chords: ['Dm', 'Gm', 'Eb', 'Dm'], pad: false, rests: [3], drone: ['D1', 'G1', 'Eb1', 'D1'],
+        swell: ['A3:6 F3:4 E3:6', 'D3:8 Bb3:8', 'Bb3:6 G3:4 Eb3:6', 'D3:12 -:4'], glass: ['-:16', '-:16', '-:16', '-:8 Ab5:8'],
+        kick: 'x.....x...x.....', perc: '....x.......x.x.', bass: 'r.....r...r.s...', heart: '........x.......',
+      },
+      {
+        chords: ['Dm', 'Bb', 'Eb', 'A'], rests: [3], drone: ['D1', 'Bb1', 'Eb1', 'A1'],
+        swell: ['A4:6 F4:4 E4:6', 'D4:8 F4:8', 'G4:6 Bb4:4 G4:6', 'E4:12 -:4'],
+        kick: 'x..x..x...x..x..', snare: '........x.......', perc: 'x..x..x..x..x..x', bass: 'r..r..r...r.s.r.', arp: '0..1..2..1..0..1',
+      },
+
+      // Dark. The box plays the tune one note at a time, as if it had to remember.
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Dm'], pad: false, rests: [1, 3], drone: ['D1', 'D1', 'Eb1', 'D1'],
+        glass: ['A5:8 F5:8', '-:16', '-:4 E5:12', 'D5:8 -:8'], heart: 'x...x...........',
+      },
+      {
+        chords: ['Gm', 'Eb', 'Dm', 'A'], pad: false, rests: [1, 3], drone: ['G1', 'Eb1', 'D1', 'A1'],
+        glass: ['Bb5:8 G5:8', '-:12 Ab5:4', 'A5:8 F5:8', '-:8 C#6:8'], swell: ['-:16', 'Eb3:16', '-:16', 'E3:12 -:4'], heart: 'x...x...........', perc: '..........xx.x..',
+      },
+
+      {
+        chords: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'Eb', 'A'], rests: [7], drone: ['D1', 'Bb1', 'G1', 'A1', 'D1', 'Bb1', 'Eb1', 'A1'],
+        lead: ['A4:6 F4:4 E4:6', 'D4:8 F4:8', 'Bb4:6 G4:4 F4:6', 'E4:16', 'A5:6 F5:4 E5:6', 'D5:8 F5:8', 'G5:6 Bb5:4 G5:6', 'A5:8 -:8'],
+        swell: ['D4:16', 'Bb3:16', 'D4:16', 'C#4:16', 'F4:16', 'D4:16', 'Bb4:16', 'A4:16'],
+        kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hat: '..o...o...o...o.', perc: 'x.xx.xx.x.xx.xx.', bass: 'r..r..r.r..r..5.', arp: '0.2.1.3.2.4.3.1.',
+      },
+      { chords: ['Dm', 'Eb'], pad: false, rests: [1], drone: ['D1', 'Eb1'], heart: 'x...x...x...x...', glass: ['A5:6 F5:4 Eb5:6', '-:16'] },
     ],
   },
 

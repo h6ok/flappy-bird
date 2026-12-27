@@ -12,6 +12,13 @@ const LINES = {
     phase3: [['mara', 'The last light is in its throat. Wait until it opens.'], ['tobi', 'So we wait for the teeth. Lovely. Big fan of the teeth.']],
     clear: [['quill', 'The lights are gone. Hold your fire, all of you.'], ['mara', 'It is breathing easy. Look, it is swimming away.']],
   },
+  velvet: {
+    boss: [['mara', 'Do not count the eyes, Lancer. Just keep flying.'], ['quill', 'The Velvet Queen. We woke her children, and here she is.']],
+    phase1: [['mara', 'The eyes on her wings open in pairs. Shoot what glows.']],
+    phase2: [['tobi', 'Where is she? I can only see eyes. Why only eyes?'], ['quill', 'She hungers for light like her young. Show her yours.']],
+    phase3: [['tobi', 'She keeps looking down. There is a nest under her!'], ['mara', 'So that is what she guards. The heart, Lancer. Free her.']],
+    clear: [['mara', 'The lights are out. Weapons cold, everyone.'], ['tobi', 'She folds her wings over them. Like a blanket.']],
+  },
 };
 export const isCreature = (type) => type in LINES;
 export const ALL_LINES = Object.values(LINES).flatMap((moments) => Object.values(moments).flat());

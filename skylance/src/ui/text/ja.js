@@ -1,11 +1,11 @@
 /** 日本語テキスト。キーは en.js と同じ。 */
 export default {
   tagline: '紺碧の海岸を駆けるレールシューター',
-  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷' },
+  stage: { coast: '紺碧の海岸', reef: '沈める珊瑚礁', valley: '胞子の谷', canopy: '嵐の天蓋' },
   campaign: {
     title: '海岸の海図', places: '行き先', stage: 'ステージ{number}', fly: '出撃する', story: 'ストーリー', back: 'タイトルへ', noRank: '未出撃',
     unknown: '未知の海域', locked: '「{stage}」をクリアすると進めます。', uncharted: 'この先は、まだ誰も海図にしていない。',
-    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。' },
+    announced: { valley: '谷に光がともりはじめた。内陸への道は、まだ閉ざされている。', canopy: '海の上に嵐が集まりはじめた。空への道は、まだ閉ざされている。' },
     status: { open: '{name}', cleared: '{name}、クリア済み', locked: '{name}、未開放', uncharted: '未知の海域', announced: '{name}、まだ行けません' },
   },
   briefing: {
@@ -22,9 +22,14 @@ export default {
       ['生き物', '魚の群れ、唾を吐くイソギンチャク、鎧ガニ、漂うクラゲ。'],
       ['目標', 'アンダートウ。体に並ぶ腫れた光と、開いた喉を狙え。'],
     ],
+    valley: [
+      ['進路', 'キノコの森を抜け、蛾のねぐらを通る。眠る群れは、光を見せると目を覚ます。'],
+      ['生き物', '蛾は、溜めきったチャージの光に集まる。サヤは撃つと弾け、地中の虫はエンジン音を追う。'],
+      ['目標', 'ヴェルヴェット・クイーン。闇に隠れるが、彼女もまた光に弱い。'],
+    ],
   },
   story: { label: 'ストーリー', skip: 'スキップ', log: 'ログ', logTitle: 'これまでの会話', close: '閉じる' },
-  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ' },
+  objective: { coast: '敵陣を突破し、ウォーデンを沈黙させろ', reef: '光る珊瑚礁を越え、アンダートウを静めろ', valley: '眠る群れをやり過ごし、ヴェルヴェット・クイーンを静めろ' },
   difficulty: { easy: 'イージー', normal: 'ノーマル', hard: 'ハード' },
 
   menu: {
@@ -79,6 +84,7 @@ export default {
     lives: '残り{count}機', shield: 'シールド', low: '危険', boost: 'ブースト', recharging: '回復待ち', boosting: '加速中', braking: '減速中',
     noBombs: 'ボムなし', twin: 'ツイン', lock: 'ロック',
     obstacle: '障害物', behind: '後方注意', shieldLow: 'シールド低下',
+    lure: { drawn: '引き寄せ中', angry: '放て！', asleep: '光を消せ' },
   },
   pop: { part: '部位破壊', freed: '光を解放', formation: '編隊撃破', gates: 'リング全通過', bonus: 'ボーナス', ring: 'リング {index}/{count}' },
   toast: {
@@ -87,13 +93,14 @@ export default {
   banner: {
     mission: 'ミッション{number}',
     lost: 'ランサー大破', rebuilt: '予備機で復帰', livesOne: '残り1機', livesMany: '残り{count}機',
-    warning: '警告', rising: { coast: '巨大兵器、海中より浮上', reef: '巨大な生き物、礁の下より浮上' },
+    warning: '警告', rising: { coast: '巨大兵器、海中より浮上', reef: '巨大な生き物、礁の下より浮上', valley: '霧の奥で、無数の目が開く' },
   },
   rollHint: { keyboard: 'Q / E でロール', mouse: 'Q / E でロール', gamepad: 'LB / RB でロール', touch: 'フリックでロール' },
   hint: {
     steer: '移動', fire: 'ショット（長押しでロック）', boost: 'ブースト', brake: 'ブレーキ', roll: 'ロール', bomb: 'ボム',
     move: '移動', left: '左', right: '右', stick: 'スティック',
     touchSteer: 'ドラッグで移動', touchFire: 'ショット長押しでロックオン', touchRoll: '横フリックでロール',
+    lureHold: '{key}長押し：光が蛾を呼ぶ', lureRelease: '離す：群れをまとめて撃つ', lureTouch: 'ショット',
   },
   touch: {
     fire: 'ショット', boost: 'ブースト', brake: 'ブレーキ', bomb: 'ボム', roll: 'ロール',
@@ -104,6 +111,8 @@ export default {
     warden: 'ウォーデン', wardenTitle: '海に沈んだ灯台要塞',
     undertow: 'アンダートウ', undertowTitle: '珊瑚礁の大海蛇',
     wrecker: 'レッカー', wreckerTitle: '船の墓場の大ヤドカリ',
+    stag: 'オールドスタッグ', stagTitle: '畑に棲む大角の主',
+    velvet: 'ヴェルヴェット・クイーン', velvetTitle: '眠れる群れの母',
     harrow: 'ハロウ', harrowTitle: '重迎撃機',
   },
   speaker: {
@@ -172,6 +181,29 @@ export default {
     'The ring is closing! Stay in the marked gap!': '輪が縮まってくる！ 印のすき間から出ないで！',
     'It is charging! Take the other side!': '突っ込んでくる！ 反対側へ逃げて！',
     'It is tiring. Every hit counts double now.': '弱ってきたな。今なら一発が倍は効くぞ。',
+    'Mushrooms like houses. Tobi, you grew up here?': 'キノコが、家みたいに大きい……。トビー、ここで育ったのよね？',
+    'They were as high as my knee. We picked them.': '昔は膝までしかなかった。かごを持って、よく採りにきたんだ。',
+    'Moths love a light, Lancer. Hold your charge, then let go.': '蛾は光に寄ってくる。チャージを溜めて引きつけ、それから放て。',
+    'Those pods swell when hit. Charge, or leave them be.': 'あのサヤ、撃つとふくらむわ。チャージで焼くか、そっとしておいて。',
+    'The furrows! It hears the engine! Step on it!': '畑のうねが動いてる！ エンジンの音を追ってくるぞ！ 飛ばせ！',
+    'Where there are spinners, the wind has stopped for years.': 'クモが巣をかけるのは、もう何年も風のやんだ場所だ。',
+    'Hoops? Those are ours! We hung them for the kites!': 'あの輪っか、俺たちのだ！ 凧をくぐらせようって、みんなで吊るしたんだ！',
+    'Every wall is full of wings. They sleep. Fly dark.': '壁じゅう、翅だらけ……。眠ってるわ。光を出さずに飛んで。',
+    'No light. No light. Please. No light.': '光はなしだ。なしだぞ。頼む。光だけは、やめてくれ。',
+    'A hundred years, and I never dared to come in here.': '百年のあいだ、灯台守は誰もここへ入れなかった。……わしもだ。',
+    'Something heavy, right behind you!': '真後ろ！ 何か重いのが来る！',
+    'Horns down, it cannot turn now! Side step!': '角を下げた！ もう曲がれないぞ！ 横へよけろ！',
+    'The case is off. Aim at the light on its back.': '殻がはずれた。背中の光を狙え。',
+    'It respects you. That is as good as beating it.': 'おまえさんを認めたようだ。倒したも同じことだよ。',
+    'Grandpa called them gate breakers. Now I see why.': 'じいちゃんは「門破り」って呼んでた。……今ならわかるよ。',
+    'A web! Cut its owner loose, or thread the hole!': 'クモの巣！ 主を撃ち落とすか、穴をくぐって！',
+    'The whole valley is up! Use your light!': '谷じゅうが目を覚ましたわ！ 光を使って！',
+    'Six swarms. The valley will whisper about you.': '六つの群れを仕留めたか。谷で語り草になるぞ。',
+    'I dreamed of this place. It had her eyes.': 'この場所、夢で見たんだ。……あいつの目をしてた。',
+    'The second lamp is close. So is its keeper.': '二つめの灯は近い。……今の灯台守もな。',
+    'She wants the light! Hold it up, then let go!': '光に寄ってきた！ 溜めたまま引きつけて、それから放て！',
+    'She is diving on you! Get off that spot!': '急降下してくる！ そこから離れて！',
+    'She is tiring. Every shot counts double now.': '疲れてきたな。今なら一発が倍は効くぞ。',
     'It is going to ram! Cross to the other side!': '体当たりが来る！反対側へ逃げて！',
     'It is cooking itself. Every shot counts double now.': '自分の熱で焼けておる。今なら威力は倍だ。',
     "Light's out, big guy! Lancer, you beauty!": '消灯だぜ、デカブツ！ランサー、最高だ！',
@@ -185,6 +217,16 @@ export default {
     'So we wait for the teeth. Lovely. Big fan of the teeth.': 'つまり、牙が見えたら撃て、と。いいね、牙。大好きだ。',
     'The lights are gone. Hold your fire, all of you.': '光が消えた。全機、もう撃たんでくれ。',
     'It is breathing easy. Look, it is swimming away.': '呼吸が落ち着いてる。……見て、泳いでいくわ。',
+
+    'Do not count the eyes, Lancer. Just keep flying.': '目の数なんて数えないで、ランサー。とにかく飛び続けて。',
+    'The Velvet Queen. We woke her children, and here she is.': 'ヴェルヴェット・クイーン……。子どもたちを起こされて、出てきたか。',
+    'The eyes on her wings open in pairs. Shoot what glows.': '翅の目は、二つずつ開くわ。光ったほうを撃って。',
+    'Where is she? I can only see eyes. Why only eyes?': 'どこ行った？ 目しか見えない。なんで目だけなんだよ？',
+    'She hungers for light like her young. Show her yours.': '子らと同じで、あれも光に飢えている。おまえさんの光を見せてやれ。',
+    'She keeps looking down. There is a nest under her!': 'ずっと下を気にしてる……。巣だ！ あいつの下に巣がある！',
+    'So that is what she guards. The heart, Lancer. Free her.': '守ってたのは、それね。……心臓よ、ランサー。楽にしてあげて。',
+    'The lights are out. Weapons cold, everyone.': '光が消えたわ。全機、もう撃たないで。',
+    'She folds her wings over them. Like a blanket.': '翅をたたんで……包んでやってる。毛布みたいに。',
   },
 
   unsupported: {

@@ -7,6 +7,7 @@
  * the light on the figures and `tone` their shade.
  */
 import { REEF } from './reef-pictures.js';
+import { VALLEY } from './valley-pictures.js';
 import { cloud, craft, glow, gradient, grain, rock, sea, shape, skyline, stars } from './paint.js';
 
 /** @returns {{ w: number, h: number, u: number, tall: boolean, horizon: number, focus: [number, number] }} */
@@ -570,4 +571,4 @@ const BELOW = {
   ],
 };
 
-export const PICTURES = { lamps: LAMPS, hangar: HANGAR, dark: DARK, below: BELOW, ...REEF };
+export const PICTURES = { lamps: LAMPS, hangar: HANGAR, dark: DARK, below: BELOW, ...REEF, ...VALLEY };
