@@ -86,6 +86,13 @@ limits. Size is not a goal of its own: what counts is what a player sees.
 | Creature shots | `enemyShots[].kind = 'spat'`, or `'silk'` with a thread behind it |
 | Valley events | `spores` and `silk` `{ x, y, z, radius }`; spores nearby also dust the craft. `breach` and `dive` throw up soil there |
 | Creature events | `splat` and `ink` `{ x, y, z, radius }`; `breach` and `dive` `{ id, x, z, radius }`; `coil` `{ id, radius, seconds }`. The camera reacts from radius 5 |
+| Creatures of the storm | `living: 'storm'` (charge that jumps between the pieces) or `'jelly'` (a hollow bell that deflates), used like the kinds above |
+| Lightning | `leader { id, x, y, z, seconds, top? }` announces a strike, `strike { id, x, y, z, radius }` lets it hit; the same `id` keeps the path. At most one flash in 0.42 s |
+| Light of a strike | `skyLight { value, x, y, z }` in `src/view/effects/flashes.js`, `value` 0..1 after the flash limit. Whatever a strike should light reads it, the sky of a stage as well |
+| Storm shots | `enemyShots[].kind = 'spark'`: ball lightning |
+| Weather | `weather { rain, ceiling, seconds }`: rain 0..1, height of the clouds, seconds the change takes |
+| Wind | `gust { x, y, seconds }`, `x` and `y` -1..1: the camera and the rain lean with it; what it does to the craft is up to the rules |
+| Something vast | `loom { id, radius, seconds }`: the camera looks up at it, from radius 5 |
 | Creature voices | `cry { id, enemy, kind, x, y, z }`, `kind` one of `call`, `threat`, `hurt`, `sink`; small creatures send only `sink`. The audio picks the voice by type |
 
 A stage goes public only when it can be played from its briefing to the end.

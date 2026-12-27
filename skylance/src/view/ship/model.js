@@ -16,6 +16,7 @@ import { finish } from './steps.js';
 /** From modelling units to metres in the world. */
 const SCALE = 0.86;
 const NO_LIGHT = [0, 0, 0];
+const NO_STORM = { value: 0, x: 0, y: 1, z: 0 };
 
 /** Attachment points in `root` space; right one of a mirrored pair. */
 const ANCHOR = {
@@ -36,11 +37,12 @@ const ANCHOR = {
  * @property {(pose: { fold?: number, lift?: number, flaps?: [number, number], nozzle?: number }) => void} setPose
  *   radians the wings swing (negative is back) and flex, flaps droop, right
  *   first, and 0..1 how far the nozzles open
- * @property {(look: { reveal?: number, shimmer?: number, flash?: number, power?: number, wet?: number, below?: number[], pollen?: number }, time: number, z: number) => void} setLook
+ * @property {(look: { reveal?: number, shimmer?: number, flash?: number, power?: number, wet?: number, below?: number[], pollen?: number, rain?: number, storm?: { value: number, x: number, y: number, z: number } }, time: number, z: number) => void} setLook
  *   reveal 0..1 materialises the hull, shimmer marks invulnerability, flash a
  *   hit, power brightens the exhausts, wet 0..1 lets
  *   drops run over the hull, below is light from the water (linear RGB),
- *   pollen 0..1 dusts it; z is the world position of the craft
+ *   pollen 0..1 dusts it, rain 0..1 beads on the canopy, storm is a flash of
+ *   lightning and the direction it comes from; z is the world position of the craft
  */
 
 /** @returns {ShipModel} built in one go, for tools */
@@ -52,7 +54,8 @@ export function* buildModel() {
   const root = new THREE.Group();
   root.scale.setScalar(SCALE);
   const body = new THREE.Mesh(yield* buildAirframe(), material);
-  const glass = new THREE.Mesh(yield* buildGlass(), createGlassMaterial());
+  const pane = createGlassMaterial();
+  const glass = new THREE.Mesh(yield* buildGlass(), pane.glass);
   root.add(body, glass);
   const wings = [];
   const flaps = [];
@@ -86,7 +89,7 @@ export function* buildModel() {
       flaps[1].rotation.x = droop[1];
       uniforms.uNozzle.value = nozzle * 0.07;
     },
-    setLook({ reveal = 1, shimmer = 0, flash = 0, power = 1, wet = 0, below = NO_LIGHT, pollen = 0 }, time, z) {
+    setLook({ reveal = 1, shimmer = 0, flash = 0, power = 1, wet = 0, below = NO_LIGHT, pollen = 0, rain = 0, storm = NO_STORM }, time, z) {
       uniforms.uReveal.value = reveal;
       uniforms.uShimmer.value = shimmer;
       uniforms.uFlash.value = flash;
@@ -94,6 +97,10 @@ export function* buildModel() {
       uniforms.uWet.value = wet;
       uniforms.uBelow.value.fromArray(below);
       uniforms.uPollen.value = pollen;
+      uniforms.uStorm.value.set(storm.x, storm.y, storm.z, 0).normalize().w = storm.value;
+      pane.uniforms.uRain.value = rain;
+      pane.uniforms.uTime.value = time;
+      pane.uniforms.uLight.value = storm.value;
       uniforms.uTime.value = time;
       uniforms.uShipZ.value = z;
       glass.visible = reveal > 0.6;
