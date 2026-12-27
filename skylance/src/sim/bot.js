@@ -41,21 +41,31 @@ export function createPilot({ reaction = 0.28, error = 1.7, attention = 0.8, dod
     let best = null;
     let bestCost = Infinity;
     for (const e of state.enemies) {
-      if (e.hp <= 0 || e.type === 'omen') continue;
+      if (e.hp <= 0 || e.type === 'omen' || e.mode === 'roost') continue;
       for (const part of e.parts ?? [null]) {
         if (part && !part.open) continue;
         const x = e.x + (part?.x ?? 0);
         const y = e.y + (part?.y ?? 0);
         const range = p.z - e.z - (part?.z ?? 0);
         if (range < 18 || range > 140 || Math.abs(x) > 40 || y > 30) continue;
-        const cost = range * 0.3 + Math.abs(x - p.x) + Math.abs(y - p.y) + (e.type === 'mine' ? 12 : 0);
+        const cost = range * 0.3 + Math.abs(x - p.x) + Math.abs(y - p.y) + (e.type === 'mine' ? 12 : e.type === 'pod' ? 40 : 0);
         if (cost < bestCost) {
           bestCost = cost;
-          best = { x, y, range, shield: e.shield > 0 };
+          best = { x, y, range, shield: e.shield > 0 || e.type === 'pod' || (e.type === 'moth' && attention > 0.6) };
         }
       }
     }
     return best;
+  }
+
+  /** In the valley a light wakes what sleeps, and lures what hides. */
+  function wantsLight(state) {
+    const slow = attention < 0.9; // only understands after an attack or two
+    for (const e of state.enemies) {
+      if (!slow && e.mode === 'roost' && e.stir < 0.6 && state.player.z - e.z < 135) return false;
+      if (e.type === 'velvet' && e.mode === 'prowl' && (!slow || e.stoops > 0)) return true;
+    }
+    return null;
   }
 
   /** Where to go to be safe, or null. */
@@ -123,6 +133,11 @@ export function createPilot({ reaction = 0.28, error = 1.7, attention = 0.8, dod
     input.x = clamp((clamp(goal.x, -BOUNDS.x, BOUNDS.x) + aimX * 1.5 - p.x - reachX) * 0.16, -1, 1);
     input.y = clamp((clamp(goal.y, 3, BOUNDS.yMax - 1) + aimY * 1.5 - p.y - reachY) * 0.16, -1, 1);
     // Charge at shields and now and then at groups, otherwise tap.
+    const light = wantsLight(state);
+    if (light !== null) {
+      input.fire = light;
+      return input;
+    }
     const charging = target && (target.shield || clock % 8 > 6);
     input.fire = charging ? clock % 1.3 < 1.15 : target !== null && clock % 0.36 < 0.12;
     return input;

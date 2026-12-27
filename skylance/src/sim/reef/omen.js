@@ -14,6 +14,7 @@ export const OMEN = {
   living: true,
   keep: true,
   ghost: true,
+  bystander: true,
   create(e) {
     e.harmless = true;
     e.spine = createSpine();
