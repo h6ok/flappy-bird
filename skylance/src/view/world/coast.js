@@ -110,8 +110,8 @@ const SIGHTS = [
   { model: 'falls', at: 0.9, side: 1, x: 54, clear: 44 },
 ];
 
-/** Metres between the boss's entrance and the first gate, which frames it. */
-const GATE_BEYOND = 190;
+/** Metres from the boss's entrance to the first gate: it frames the boss once the warning has cleared. */
+const GATE_BEYOND = 330;
 
 /** Lay the coast out along a stage `length` metres long. */
 export function layOutCoast(length) {
