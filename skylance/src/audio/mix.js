@@ -33,6 +33,7 @@ export function voiceOf(type, radius = 2.5) {
   return { pitch: Math.min(1100, 50 / size ** 2.4), seconds: Math.min(3.4, Math.max(0.25, 3.2 * size ** 1.7)), level: 0.55 + 0.06 * Math.min(1, size) };
 }
 const voice = (event, state) => voiceOf(event.enemy, state?.enemies.find((e) => e.id === event.id)?.radius);
+const bulk = ({ radius = 6 }) => Math.min(1, Math.max(0.3, radius / 6));
 export const isCreature = (type) => Boolean(ENEMIES[type]?.living);
 
 const at = (sound, level = 1, extra) => (event) => [sound, { level, x: event.x, z: event.z, ...extra?.(event) }];
@@ -54,8 +55,8 @@ export const EVENT_SOUNDS = {
     const { level, ...throat } = voice(event, state);
     return at(throat.pitch < LARGE ? 'roar' : 'cry', level, () => ({ kind: event.kind, ...throat }))(event);
   },
-  breach: at('splash', 0.4),
-  dive: at('splash', 0.33, () => ({ under: true })),
+  breach: (event) => at('splash', 0.4 * bulk(event))(event),
+  dive: (event) => at('splash', 0.33 * bulk(event), () => ({ under: true }))(event),
   coil: at('coil', 0.2, (e) => ({ seconds: e.seconds })),
   enemyFire: at('enemyFire', 1.66),
   deflect: at('deflect', 0.57),
