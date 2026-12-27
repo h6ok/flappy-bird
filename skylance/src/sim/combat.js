@@ -44,12 +44,19 @@ function countFormation(state, e) {
   else if (state.stats.formations === 6) say(state, 'quill', 'Six flights. They will write reports about you.');
 }
 
-function kill(state, e) {
+/**
+ * A mine set off by another blast adds a smaller fireball to it: several full
+ * ones at once would hide whatever is behind them.
+ */
+const CHAINED_SIZE = 0.5;
+
+function kill(state, e, source) {
   const type = ENEMIES[e.type];
   e.hp = Math.min(e.hp, 0);
   state.score += type.score;
   state.hits += 1;
-  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius, score: type.score, ...at(e) });
+  const chained = e.type === 'mine' && (source === 'mine' || source === 'bomb');
+  emit(state, 'enemyDown', { id: e.id, enemy: e.type, radius: e.radius * (chained ? CHAINED_SIZE : 1), score: type.score, ...at(e) });
   if (e.type === 'mine') detonate(state, e);
   if (e.drop) dropItem(state, e.drop, e);
   countFormation(state, e);
@@ -126,7 +133,7 @@ export function damageEnemy(state, e, amount, source = 'laser', part = null) {
   }
   e.hp -= amount;
   e.hitFlash = 0.12;
-  if (e.hp <= 0) kill(state, e);
+  if (e.hp <= 0) kill(state, e, source);
   else emit(state, 'enemyHit', { id: e.id, enemy: e.type, ...at(e) });
 }
 
