@@ -1,6 +1,14 @@
 #menu { pointer-events: auto; padding: var(--edge-top) var(--edge) var(--edge-bottom); }
 #menu[data-screen]:not([data-screen="title"]) { display: grid; place-items: center; align-content: center; gap: 0.8rem; background: rgb(4 18 34 / 0.55); }
 
+/* Going deeper comes in from the right, going back from the left; closing fades out. */
+#menu.leaving { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+#menu.leaving .panel { scale: 1.04; transition: scale 0.2s; }
+[data-motion="forward"] .panel { animation-name: from-right; }
+[data-motion="backward"] .panel { animation-name: from-left; }
+[data-motion="backward"] :is(.logo, .logo *, .tagline, .best) { animation: none; }
+[data-motion="backward"] .title-list .item { animation-duration: 0.25s; animation-delay: 0s; }
+
 /* Items */
 .list { display: grid; gap: 0.45rem; }
 .item { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: max(2.7rem, 42px); padding: 0.4rem 1.1rem; text-align: left; font-size: 1.1rem; font-weight: 600; cursor: pointer; background: var(--glass); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
@@ -12,7 +20,7 @@
 .item small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--soft); }
 .item:focus small { color: #29475c; }
 .choice { display: flex; align-items: center; gap: 0.35rem; }
-.choice b { min-width: 4.6em; text-align: center; color: var(--cyan); }
+.choice b { min-width: 4.6em; text-align: center; color: var(--cyan); white-space: nowrap; }
 .item:focus .choice b { color: inherit; }
 .choice i { padding: 0.3rem; font-style: normal; font-size: 0.9rem; }
 
@@ -98,10 +106,17 @@
 .total .score { font-size: 2.5rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .record { min-height: 1.6em; margin-top: 0.3rem; color: var(--soft); }
 .record b { display: inline-block; padding: 0.05rem 0.9rem; background: var(--ink); color: var(--navy); clip-path: polygon(0.4rem 0, 100% 0, calc(100% - 0.4rem) 100%, 0 100%); }
-.record.on b { animation: punch 0.4s var(--pop), blink 0.5s 0.4s 3; }
-.rank { grid-area: rank; display: grid; place-content: center; justify-items: center; background: linear-gradient(160deg, rgb(95 227 255 / 0.22), rgb(95 227 255 / 0.05)); clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%); }
-.rank.row { transform: scale(1.8); }
-.rank.row.in { transform: none; transition-duration: 0.35s; }
+.record b { opacity: 0; }
+.ranked .record b { opacity: 1; animation: badge 0.35s 0.45s var(--pop) backwards, blink 0.4s 0.8s 3; }
+.rank { position: relative; overflow: hidden; grid-area: rank; display: grid; place-content: center; justify-items: center; opacity: 0; background: linear-gradient(160deg, rgb(95 227 255 / 0.22), rgb(95 227 255 / 0.05)); clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%); }
+/* The medal is stamped on, the panel takes the blow, then light runs across it. */
+.ranked .rank { opacity: 1; animation: stamp 0.32s cubic-bezier(0.6, 0, 1, 0.6); }
+.ranked.results { animation: jolt 0.35s 0.3s; }
+.rank::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.75) 50%, transparent 58%); transform: translateX(-100%); }
+.ranked .rank::after { animation: gleam 0.8s 0.42s ease-out; }
+@keyframes stamp { from { opacity: 0; transform: scale(2.6) rotate(-9deg); } }
+@keyframes badge { from { opacity: 0; transform: scale(1.7); } }
+@keyframes gleam { to { transform: translateX(100%); } }
 .rank b { font-size: 7.5rem; line-height: 0.95; font-style: italic; font-weight: 800; color: var(--cyan); }
 .rank[data-rank="S"] { background: linear-gradient(160deg, #fff, var(--cyan)); }
 .rank[data-rank="S"] :is(b, .label) { color: var(--navy); }

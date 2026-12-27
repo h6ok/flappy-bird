@@ -229,6 +229,7 @@ export function createInput(root, settings) {
     get device() {
       return device;
     },
+    translate: touch.translate,
     /** @param {'play' | 'menu'} next */
     setMode(next) {
       if (next === mode) return;

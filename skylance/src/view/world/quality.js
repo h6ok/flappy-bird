@@ -16,9 +16,9 @@ const WINDOW = 90; // frames per decision
 const GAIN = 0.93; // progress means frames at least this much faster
 const PATIENCE = 2; // steps without progress before giving up
 
-/** @param {{ onChange: (level: number) => void }} options */
-export function createQuality({ onChange }) {
-  let level = 0;
+/** @param {{ onChange: (level: number) => void, start?: number }} options */
+export function createQuality({ onChange, start = 0 }) {
+  let level = Math.min(Math.max(Math.trunc(start) || 0, 0), LEVELS.length - 1);
   let frames = 0;
   let total = 0;
   let best = null; // { level, average } of the last step that helped

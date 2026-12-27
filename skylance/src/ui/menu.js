@@ -3,142 +3,140 @@
  * button or slider; `nav`, `confirm` and `back` drive the same items from the
  * keyboard arrows and the gamepad.
  */
-import { ICONS } from './icons.js';
+import { LANGUAGE_NAMES, localize, t } from './i18n.js';
 import { logo } from './logo.js';
 import { estimateRank, resultRows } from './results.js';
-import { DIFFICULTIES, bestRun, recordRun, settings, updateSettings } from './settings.js';
+import { DIFFICULTIES, LANGUAGES, bestRun, recordRun, settings, updateSettings } from './settings.js';
 
-const TALLY = { delay: 0.5, row: 0.32, count: 0.45 }; // seconds
+/** Seconds: before the first row, between rows, to count one up, before the rank lands. */
+const TALLY = { delay: 0.45, row: 0.3, count: 0.42, rank: 0.35, tick: 0.055 };
+const LEAVE = 0.2; // seconds a closing menu fades out
 
 const OPTIONS = {
-  difficulty: { label: 'Difficulty', values: DIFFICULTIES, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' } },
-  touchSide: { label: 'Touch stick', values: ['left', 'right'], names: { left: 'Left hand', right: 'Right hand' } },
+  difficulty: { values: DIFFICULTIES, name: (value) => t(`difficulty.${value}`) },
+  touchSide: { values: ['left', 'right'], name: (value) => t(`settings.${value}`) },
+  language: { values: LANGUAGES, name: (value) => LANGUAGE_NAMES[value] },
 };
-const SWITCHES = {
-  invertY: ['Invert climb and dive', 'Up dives, down climbs'],
-  reducedMotion: ['Reduced motion', 'Less shake, flashes and movement'],
-  mouse: ['Mouse steering', 'Click in flight to take over'],
-  rumble: ['Vibration', 'Gamepad and phone'],
-};
+/** Actions of each device with their keys: `=` keeps the text, anything else is looked up. */
 const CONTROLS = {
-  keyboard: ['Keyboard', [
-    ['Steer', ['Arrows', 'W A S D']], ['Fire', ['Space', 'J']], ['Lock on', ['Hold Space, release']], ['Boost', ['Shift', 'L']],
-    ['Brake', ['C', 'K']], ['Barrel roll', ['Q', 'E', 'Double-tap ← →']], ['Smart bomb', ['B', 'F']], ['Pause', ['Esc', 'P']],
-  ]],
-  mouse: ['Mouse', [
-    ['Take over', ['Click in flight']], ['Steer', ['Point']], ['Fire', ['Left button']], ['Lock on', ['Hold left, release']],
-    ['Smart bomb', ['Right button']], ['Boost', ['Shift']], ['Brake', ['C']], ['Barrel roll', ['Q', 'E']],
-  ]],
-  gamepad: ['Gamepad', [
-    ['Steer', ['Left stick', 'D-pad']], ['Fire', ['A', 'X']], ['Lock on', ['Hold A, release']], ['Boost', ['RT']],
-    ['Brake', ['LT']], ['Barrel roll', ['LB', 'RB']], ['Smart bomb', ['B', 'Y']], ['Pause', ['Menu']],
-  ]],
-  touch: ['Touch', [
-    ['Steer', ['Drag on the stick half']], ['Fire', ['Fire button']], ['Lock on', ['Hold Fire, release']], ['Boost', ['Boost button']],
-    ['Brake', ['Brake button']], ['Barrel roll', ['Roll button', 'Flick', 'Double-tap']], ['Smart bomb', ['Bomb button']], ['Pause', ['Top right']],
-  ]],
-};
-const PROMPTS = {
-  keyboard: '<kbd>↑</kbd><kbd>↓</kbd> Choose <kbd>Enter</kbd> Select',
-  mouse: 'Click to select',
-  gamepad: '<kbd>Stick</kbd> Choose <kbd>A</kbd> Select <kbd>B</kbd> Back',
-  touch: 'Tap to select',
+  keyboard: {
+    steer: ['arrows', '=W A S D'], fire: ['=Space', '=J'], lock: ['holdSpace'], boost: ['=Shift', '=L'],
+    brake: ['=C', '=K'], roll: ['=Q', '=E', 'doubleTapKeys'], bomb: ['=B', '=F'], pause: ['=Esc', '=P'],
+  },
+  mouse: {
+    takeOver: ['clickInFlight'], steer: ['point'], fire: ['leftButton'], lock: ['holdLeft'],
+    bomb: ['rightButton'], boost: ['=Shift'], brake: ['=C'], roll: ['=Q', '=E'],
+  },
+  gamepad: {
+    steer: ['leftStick', 'dpad'], fire: ['=A', '=X'], lock: ['holdA'], boost: ['=RT'],
+    brake: ['=LT'], roll: ['=LB', '=RB'], bomb: ['=B', '=Y'], pause: ['menuButton'],
+  },
+  touch: {
+    steer: ['dragStick'], fire: ['fireButton'], lock: ['holdFire'], boost: ['boostButton'],
+    brake: ['brakeButton'], roll: ['rollButton', 'flick', 'doubleTap'], bomb: ['bombButton'], pause: ['topRight'],
+  },
 };
 
-const button = (action, label, className = '') =>
-  `<button type="button" class="item ${className}" data-act="${action}"><span>${label}</span></button>`;
+const number = (value) => Math.round(value).toLocaleString('en');
+const button = (action, key, className = '') =>
+  `<button type="button" class="item ${className}" data-act="${action}"><span data-t="${key}"></span></button>`;
 const option = (key) => `
-  <button type="button" class="item option" data-option="${key}"><span>${OPTIONS[key].label}</span>
+  <button type="button" class="item option" data-option="${key}"><span data-t="settings.${key}"></span>
     <span class="choice"><i data-step="-1" aria-hidden="true">◂</i><b></b><i data-step="1" aria-hidden="true">▸</i></span></button>`;
-const slider = (key, label) => `
-  <label class="item slider"><span>${label}</span><input type="range" min="0" max="10" step="1" data-volume="${key}"><output></output></label>`;
+const slider = (key) => `
+  <label class="item slider"><span data-t="settings.${key}"></span><input type="range" min="0" max="10" step="1" data-volume="${key}"><output></output></label>`;
 const toggle = (key) => `
-  <button type="button" class="item toggle" role="switch" data-switch="${key}"><span>${SWITCHES[key][0]}<small>${SWITCHES[key][1]}</small></span><i class="knob" aria-hidden="true"></i></button>`;
-
-function runCard(difficulty) {
-  const { score, rank } = bestRun(difficulty);
-  return `<p class="label">Best run</p><p class="best-score">${String(score).padStart(6, '0')}</p><p class="label">${OPTIONS.difficulty.names[difficulty]}${rank ? ` · Rank ${rank}` : ''}</p>`;
-}
+  <button type="button" class="item toggle" role="switch" data-switch="${key}"><span><span data-t="settings.${key}"></span><small data-t="settings.${key}Note"></small></span><i class="knob" aria-hidden="true"></i></button>`;
+const heading = (key) => `<h1 id="menu-title" data-t="${key}"></h1>`;
 
 const SCREENS = {
   title: () => `
-    <header class="title-head"><h1><span class="sr-only">SKYLANCE</span>${logo()}</h1><p class="tagline">Rail assault over the Azure Coast</p></header>
-    <nav class="list title-list" aria-label="Main menu">${button('start', 'Launch', 'primary')}${option('difficulty')}${button('settings', 'Settings')}${button('controls', 'Controls')}</nav>
+    <header class="title-head"><h1><span class="sr-only">SKYLANCE</span>${logo()}</h1><p class="tagline" data-t="tagline"></p></header>
+    <nav class="list title-list" data-t-label="menu.label">${button('start', 'menu.start', 'primary')}${option('difficulty')}${button('settings', 'menu.settings')}${button('controls', 'menu.controls')}</nav>
     <aside class="best"></aside><p class="prompt"></p>`,
   paused: () => `
-    <section class="panel" role="dialog" aria-labelledby="menu-title"><h1 id="menu-title">Paused</h1>
-      <nav class="list">${button('resume', 'Resume', 'primary')}${button('restart', 'Restart mission')}${button('settings', 'Settings')}${button('controls', 'Controls')}${button('title', 'Quit to title')}</nav></section>
+    <section class="panel" role="dialog" aria-labelledby="menu-title">${heading('menu.paused')}
+      <nav class="list">${button('resume', 'menu.resume', 'primary')}${button('restart', 'menu.restart')}${button('settings', 'menu.settings')}${button('controls', 'menu.controls')}${button('title', 'menu.title')}</nav></section>
     <p class="prompt"></p>`,
   settings: () => `
-    <section class="panel wide" role="dialog" aria-labelledby="menu-title"><h1 id="menu-title">Settings</h1>
+    <section class="panel wide" role="dialog" aria-labelledby="menu-title">${heading('menu.settings')}
       <div class="list scroll two">
-        <div><h2 class="label">Sound</h2>${slider('music', 'Music')}${slider('sfx', 'Effects')}
-        <h2 class="label">Mission</h2>${option('difficulty')}<p class="note">Applies from the next launch.</p></div>
-        <div><h2 class="label">Handling</h2>${toggle('invertY')}${toggle('reducedMotion')}${toggle('mouse')}${toggle('rumble')}${option('touchSide')}</div>
-      </div>${button('back', 'Done', 'primary')}</section>
+        <div><h2 class="label" data-t="settings.sound"></h2>${slider('music')}${slider('sfx')}
+        <h2 class="label" data-t="settings.mission"></h2>${option('difficulty')}<p class="note" data-t="settings.difficultyNote"></p>${option('language')}</div>
+        <div><h2 class="label" data-t="settings.handling"></h2>${toggle('invertY')}${toggle('reducedMotion')}${toggle('mouse')}${toggle('rumble')}${option('touchSide')}</div>
+      </div>${button('back', 'menu.back', 'primary')}</section>
     <p class="prompt"></p>`,
-  controls: (device) => `
-    <section class="panel wide" role="dialog" aria-labelledby="menu-title"><h1 id="menu-title">Controls</h1>
-      <div class="tabs" role="group" aria-label="Device">${Object.entries(CONTROLS).map(([id, [name]]) =>
-        `<button type="button" class="item tab" data-device="${id}" aria-pressed="${id === device}">${name}</button>`).join('')}</div>
-      <dl class="controls scroll"></dl>${button('back', 'Done', 'primary')}</section>
+  controls: () => `
+    <section class="panel wide" role="dialog" aria-labelledby="menu-title">${heading('menu.controls')}
+      <div class="tabs" role="group" data-t-label="controls.device">${Object.keys(CONTROLS).map((id) =>
+        `<button type="button" class="item tab" data-device="${id}" data-t="controls.${id}"></button>`).join('')}</div>
+      <dl class="controls scroll"></dl>${button('back', 'menu.back', 'primary')}</section>
     <p class="prompt"></p>`,
   results: (state, { rank, record, rows, best }) => `
     <section class="panel results ${state.status}" role="dialog" aria-labelledby="menu-title">
-      <header><p class="label">${state.stage.name} · ${OPTIONS.difficulty.names[state.difficulty ?? settings.difficulty]}</p><h1 id="menu-title">${state.status === 'clear' ? 'Mission complete' : 'Mission failed'}</h1></header>
-      <dl class="tally">${rows.map(({ label }) => `<div class="row"><dt>${label}</dt><dd></dd></div>`).join('')}</dl>
-      <div class="total row"><p class="label">Score</p><p class="score"></p><p class="record">${record ? '<b>New record</b>' : `Best ${best.toLocaleString('en')}`}</p></div>
-      <div class="rank row" data-rank="${rank}" aria-label="Rank ${rank}"><span class="label">Rank</span><b>${rank}</b></div>
-      <nav class="list across">${button('start', state.status === 'clear' ? 'Fly again' : 'Retry', 'primary')}${button('title', 'Title')}</nav>
+      <header><p class="label">${t(`stage.${state.stage.id}`)} · ${OPTIONS.difficulty.name(state.difficulty)}</p>${heading(`results.${state.status}`)}</header>
+      <dl class="tally">${rows.map(({ key }) => `<div class="row"><dt data-t="results.${key}"></dt><dd></dd></div>`).join('')}</dl>
+      <div class="total row"><p class="label" data-t="results.score"></p><p class="score">0</p><p class="record">${record ? '<b data-t="results.record"></b>' : t('results.best', { score: number(best) })}</p></div>
+      <div class="rank" data-rank="${rank}" role="img" aria-label="${t('menu.rank', { rank })}"><span class="label" data-t="results.rank"></span><b>${rank}</b></div>
+      <nav class="list across">${button('start', state.status === 'clear' ? 'results.again' : 'results.retry', 'primary')}${button('title', 'results.title')}</nav>
     </section>`,
 };
 
 /**
- * @param {{ onAction: (name: 'start' | 'resume' | 'restart' | 'title') => void, onSound: (name: string) => void, instant?: boolean }} options
+ * @param {{ onAction: (name: 'start' | 'resume' | 'restart' | 'title') => void, onSound: (name: string, options?: object) => void, onLanguage: () => void, instant?: boolean }} options
  *   `instant` shows the final tally at once, for tests and screenshots
  */
-export function createMenu(root, { onAction, onSound, instant = false }) {
+export function createMenu(root, { onAction, onSound, onLanguage, instant = false }) {
   let base = null; // screen that belongs to the game status
   let screen = null; // base, settings or controls
   let device = 'keyboard';
   let returnTo = null; // action to focus when a sub screen closes
   let ranking = null;
   let tally = null;
+  let leaving = 0; // seconds until a closing menu is removed
 
   const items = () => [...root.querySelectorAll('.item')].map((item) => (item.matches('label') ? item.querySelector('input') : item));
   const focused = () => (root.contains(document.activeElement) ? document.activeElement : null);
 
   function refresh() {
     for (const e of root.querySelectorAll('[data-option]')) {
-      const { label, names } = OPTIONS[e.dataset.option];
-      const name = names[settings[e.dataset.option]];
+      const key = e.dataset.option;
+      const name = OPTIONS[key].name(settings[key]);
       e.querySelector('b').textContent = name;
-      e.setAttribute('aria-label', `${label}: ${name}`);
+      e.setAttribute('aria-label', `${t(`settings.${key}`)}: ${name}`);
     }
     for (const e of root.querySelectorAll('[data-switch]')) e.setAttribute('aria-checked', settings[e.dataset.switch]);
     for (const e of root.querySelectorAll('[data-volume]')) {
       const value = Math.round(settings[e.dataset.volume] * 10);
       e.value = value;
       e.style.setProperty('--fill', `${value * 10}%`);
-      e.setAttribute('aria-valuetext', `${value * 10} percent`);
-      e.nextElementSibling.textContent = value || 'Off';
+      e.setAttribute('aria-valuetext', t('settings.percent', { value: value * 10 }));
+      e.nextElementSibling.textContent = value || t('settings.off');
     }
     const best = root.querySelector('.best');
-    if (best) best.innerHTML = runCard(settings.difficulty);
+    if (best) {
+      const { score, rank } = bestRun(settings.difficulty);
+      best.innerHTML = `<p class="label">${t('menu.best')}</p><p class="best-score">${String(score).padStart(6, '0')}</p><p class="label">${OPTIONS.difficulty.name(settings.difficulty)}${rank ? ` · ${t('menu.rank', { rank })}` : ''}</p>`;
+    }
     const prompt = root.querySelector('.prompt');
-    if (prompt) prompt.innerHTML = PROMPTS[device];
+    if (prompt) prompt.innerHTML = t(`prompt.${device}`);
   }
 
   function showControls(id) {
-    root.querySelector('.controls').innerHTML = CONTROLS[id][1]
-      .map(([action, keys]) => `<div><dt>${action}</dt><dd>${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</dd></div>`).join('');
+    root.querySelector('.controls').innerHTML = Object.entries(CONTROLS[id])
+      .map(([action, keys]) => `<div><dt>${t(`controls.${action}`)}</dt><dd>${keys.map((k) => `<kbd>${k[0] === '=' ? k.slice(1) : t(`controls.${k}`)}</kbd>`).join('')}</dd></div>`).join('');
     for (const tab of root.querySelectorAll('.tab')) tab.setAttribute('aria-pressed', tab.dataset.device === id);
   }
 
-  function open(name, state) {
+  /** @param {'forward' | 'backward'} [motion] which way the new screen slides in */
+  function open(name, state, motion) {
     screen = name;
+    leaving = 0;
+    root.classList.remove('leaving');
     root.dataset.screen = name;
-    root.innerHTML = name === 'results' ? SCREENS.results(state, ranking) : SCREENS[name](device);
+    root.dataset.motion = motion ?? '';
+    root.innerHTML = SCREENS[name](state, ranking);
+    localize(root);
     if (name === 'controls') showControls(device);
     refresh();
     const first = (returnTo && root.querySelector(`[data-act="${returnTo}"]`)) ?? (name === 'settings' ? items()[0] : root.querySelector('.primary'));
@@ -149,6 +147,10 @@ export function createMenu(root, { onAction, onSound, instant = false }) {
   function change(key, step) {
     const { values } = OPTIONS[key];
     updateSettings({ [key]: values[(values.indexOf(settings[key]) + step + values.length) % values.length] });
+    if (key === 'language') {
+      localize(root);
+      onLanguage();
+    }
     refresh();
     onSound('move');
   }
@@ -159,14 +161,14 @@ export function createMenu(root, { onAction, onSound, instant = false }) {
       return;
     }
     returnTo = screen;
-    open(base);
+    open(base, null, 'backward');
     onSound('back');
   }
 
   function act(name) {
     if (name === 'back') back();
     else if (name === 'settings' || name === 'controls') {
-      open(name);
+      open(name, null, 'forward');
       onSound('confirm');
     } else {
       onSound(name === 'title' ? 'back' : 'confirm');
@@ -204,32 +206,34 @@ export function createMenu(root, { onAction, onSound, instant = false }) {
     if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   });
 
+  /** The score is in: the rank lands, and a record is stamped. */
   function finishTally() {
     tally = null;
+    root.querySelector('.results').classList.add('ranked');
     root.querySelectorAll('.row').forEach((row) => row.classList.add('in'));
     root.querySelectorAll('.tally dd').forEach((cell, i) => { cell.textContent = ranking.rows[i].format(ranking.rows[i].value); });
-    root.querySelector('.total .score').textContent = ranking.score.toLocaleString('en');
-    if (ranking.record) root.querySelector('.record').classList.add('on');
+    root.querySelector('.total .score').textContent = number(ranking.score);
   }
   function runTally(dt) {
     const before = tally.time;
     tally.time += dt;
     const passed = (at) => before < at && tally.time >= at;
     const cells = [...root.querySelectorAll('.tally dd'), root.querySelector('.total .score')];
-    const lines = [...ranking.rows, { value: ranking.score, format: (v) => Math.round(v).toLocaleString('en') }];
+    const lines = [...ranking.rows, { value: ranking.score, format: number }];
     lines.forEach(({ value, format }, i) => {
       const start = TALLY.delay + i * TALLY.row;
-      const t = (tally.time - start) / TALLY.count;
-      if (t < 0 || t - dt / TALLY.count > 1) return;
-      cells[i].textContent = format(value * (1 - (1 - Math.min(1, t)) ** 3));
-      if (passed(start)) {
-        cells[i].closest('.row').classList.add('in');
-        onSound('tick');
-      }
+      const progress = (tally.time - start) / TALLY.count;
+      if (progress < 0 || progress - dt / TALLY.count > 1) return;
+      cells[i].textContent = format(value * (1 - (1 - Math.min(1, progress)) ** 3));
+      if (passed(start)) cells[i].closest('.row').classList.add('in');
+      tally.counting = progress < 1 && value > 0;
     });
-    if (tally.time >= TALLY.delay + lines.length * TALLY.row + TALLY.count + 0.25) {
+    // Ticks climb in pitch while the figures run up.
+    const ticks = Math.floor(tally.time / TALLY.tick);
+    if (tally.counting && ticks !== Math.floor(before / TALLY.tick)) onSound('tick', { step: ticks });
+    if (tally.time >= TALLY.delay + (lines.length - 1) * TALLY.row + TALLY.count + TALLY.rank) {
       finishTally();
-      onSound('rank');
+      onSound('rank', { rank: ranking.rank });
     }
   }
 
@@ -237,7 +241,7 @@ export function createMenu(root, { onAction, onSound, instant = false }) {
     onEvent(event, state) {
       if (event.type !== 'over' && event.type !== 'clear') return;
       const rank = event.rank ?? estimateRank(state);
-      const difficulty = state.difficulty ?? settings.difficulty;
+      const { difficulty } = state;
       const best = bestRun(difficulty).score;
       ranking = { rank, score: state.score, rows: resultRows(state), best, record: recordRun(difficulty, { score: state.score, rank }) };
     },
@@ -266,8 +270,10 @@ export function createMenu(root, { onAction, onSound, instant = false }) {
       }
     },
     confirm() {
-      if (tally) finishTally();
-      else (focused() ?? root.querySelector('.primary'))?.click();
+      if (tally) {
+        finishTally();
+        onSound('rank', { rank: ranking.rank });
+      } else (focused() ?? root.querySelector('.primary'))?.click();
     },
     back,
     /** @param {string} status a game status or 'paused' */
@@ -275,19 +281,23 @@ export function createMenu(root, { onAction, onSound, instant = false }) {
       const next = { title: 'title', paused: 'paused', over: 'results', clear: 'results' }[status] ?? null;
       if (next !== base) {
         base = next;
-        root.hidden = !next;
         tally = null;
+        root.hidden = false;
+        root.inert = !next;
         if (next) open(next, state);
         else {
           screen = null;
           document.activeElement?.blur();
-          root.replaceChildren();
+          root.classList.add('leaving');
+          leaving = instant || settings.reducedMotion ? 0 : LEAVE;
+          if (!leaving) root.hidden = true;
         }
         if (next === 'results') {
-          tally = { time: 0 };
+          tally = { time: 0, counting: false };
           if (instant || settings.reducedMotion) finishTally();
         }
       }
+      if (leaving > 0 && (leaving -= dt) <= 0) root.hidden = true;
       if (tally) runTally(dt);
     },
   };
