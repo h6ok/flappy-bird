@@ -155,6 +155,17 @@ function pylon(w, h, d) {
     const lit = i % 4 === 2;
     parts.push(part(block(w * 0.93, lit ? 0.5 : 0.8, d * 0.93, y, 3, 0.26), lit ? AMBER : i % 2 ? LIGHT : DARK, lit ? lamp : {}));
   }
+  // The corners between the fins: a recessed shaft with lamps, held by brackets.
+  for (let i = 0; i < 4; i += 1) {
+    const turn = Math.PI / 4 + (i * Math.PI) / 2;
+    const out = Math.min(w, d) * 0.47;
+    parts.push(part(box(w * 0.17, span * 0.86, 0.5, 0, low + span * 0.45, out).rotateY(turn), DARK));
+    for (let k = 0; k < 4; k += 1) {
+      const y = low + span * (0.12 + k * 0.22);
+      parts.push(part(pane(w * 0.07, span * 0.11, 0, y, out + 0.27, turn), k % 2 ? MID : AMBER, k % 2 ? {} : lamp));
+      parts.push(part(box(w * 0.26, 0.55, 0.9, 0, y + span * 0.11, out).rotateY(turn), LIGHT, { seed: k }));
+    }
+  }
   return parts.concat(sides(w, d, (turn, out, wide) => [
     part(pane(wide * 0.12, span * 0.8, 0, low + span * 0.45, out + 0.02, turn), DARK, { vary: 0 }),
     chevron(wide * 0.24, 1.6, low + span * 0.88, out + 0.05, turn, AMBER, lamp),

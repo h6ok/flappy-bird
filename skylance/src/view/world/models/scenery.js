@@ -4,10 +4,11 @@
  * there to replace a model.
  */
 import * as THREE from 'three';
-import { assemble, box, column, hash, part } from '../shaping.js';
-import { buoy, fishingBoat, sailBoat } from './boats.js';
+import { assemble, box, column, flag, hash, part } from '../shaping.js';
+import { buoyPair, fishingBoat, sailBoat } from './boats.js';
 import { STONE, arcade, campanile, chapel, crane, house, lighthouse, pillarOf, runeStone, stairs, station } from './buildings.js';
 import { boulders, land, rock } from './ground.js';
+import { LANDMARK_MODELS, airship, balloons } from './landmarks.js';
 import { bush, cypress, palm, pine } from './plants.js';
 
 const TAU = Math.PI * 2;
@@ -77,6 +78,8 @@ const ROCKS = {
 
 // --- Islands ---------------------------------------------------------------
 
+const withSmoke = (geometry, smoke) => Object.assign(geometry, { userData: { smoke } });
+
 function hut(ground, x, z, turn) {
   const y = ground.heightAt(x, z) + 1.2;
   const parts = [
@@ -92,21 +95,25 @@ function palmIsland(seed, detail) {
   const radius = 26;
   const ground = land({ radius, steps: [[0.6, 4], [0.32, 6.6]], seed, sides: detail ? 30 : 18, beach: 0.26, fine: detail ? 1 : 0.6 });
   const clear = (x, z) => Math.hypot(x - 9, z - 11) > 5;
-  return assemble([
+  return withSmoke(assemble([
     ground.part, ...hut(ground, 9, 11, 0.6), ...(detail ? hut(ground, -13, 7, -0.8) : []), ...boulders(detail ? 6 : 3, 25, 1.4, seed),
     ...scatter(ground.heightAt, radius * 0.9, detail ? 12 : 9, [1.6, 9], seed, (x, y, z, s) => palm(x, y, z, 8 + hash(s, 4) * 6, s, detail), clear),
     ...scatter(ground.heightAt, radius * 0.8, detail ? 16 : 5, [2.2, 9], seed + 3, (x, y, z, s) => bush(x, y, z, 0.9 + hash(s) * 1.1, s, detail), clear),
-  ]);
+  ]), [[9, ground.heightAt(9, 11) + 6, 11]]);
 }
 
 function lighthouseCliff(seed, detail) {
   const radius = 33;
-  const ground = land({ radius, steps: [[0.91, 12], [0.64, 19], [0.4, 25]], seed, sides: detail ? 34 : 20, beach: 0, tones: 'pale', fine: detail ? 1 : 0.5 });
+  const ground = land({ radius, steps: [[0.86, 5], [0.78, 12.5], [0.6, 19], [0.38, 25]], seed, sides: detail ? 44 : 22, beach: 0, tones: 'pale', rough: 0.5, fine: detail ? 1.5 : 0.6 });
   const { heightAt } = ground;
   const clear = (x, z) => Math.hypot(x, z) > 7 && Math.hypot(x - 9, z - 4) > 5;
   return assemble([
     ground.part, ...lighthouse(0, heightAt(0, 0), 0, 17, seed, detail), ...house(9, heightAt(9, 4) - 0.4, 4, { w: 6.5, h: 3.8, d: 5, turn: 0.4, seed: 3, detail }),
-    ...station(-15, heightAt(-15, -4), -4, 0.5, detail), ...boulders(detail ? 12 : 6, 32, 2.6, seed),
+    ...station(-15, heightAt(-15, -4), -4, 0.5, detail), ...boulders(detail ? 12 : 6, 32, 2.6, seed), flag(4.4, 2.6, 9, heightAt(9, -8) + 9, -8, 0x2f7fb0, 0.8), part(column(0.12, 0.18, 11, 5, 9, heightAt(9, -8) - 0.6, -8), 0xe9eef6),
+    // Buttresses the sea has not worn down yet.
+    ...(detail ? [0.5, 1.7, 2.6, 3.9, 5.2] : [0.5, 2.6, 5.2]).flatMap((angle, i) => rock({
+      x: Math.cos(angle) * radius * 0.86, z: Math.sin(angle) * radius * 0.86, height: 8 + hash(i, seed) * 6, radius: 4 + hash(i, 3) * 2, seed: 80 + i, sides: detail ? 11 : 7, tones: 'pale',
+    })),
     ...scatter(heightAt, radius * 0.8, detail ? 9 : 6, [12, 40], seed, (x, y, z, s) => pine(x, y, z, 6 + hash(s) * 4, s, detail), clear),
     ...scatter(heightAt, radius * 0.8, detail ? 9 : 5, [12, 40], seed + 5, (x, y, z, s) => cypress(x, y, z, 5 + hash(s) * 4, s, detail), clear),
     ...scatter(heightAt, radius * 0.85, detail ? 18 : 0, [12, 40], seed + 2, (x, y, z, s) => bush(x, y, z, 1 + hash(s) * 1.2, s, detail), clear),
@@ -135,9 +142,10 @@ function village(seed, detail) {
     [Math.cos(steep) * from[0], from[1], Math.sin(steep) * from[0]], [Math.cos(steep) * to[0], to[1], Math.sin(steep) * to[0]], 2.6, detail,
   );
   parts.push(...flight([32, 1.6], [26, 6.4]), ...flight([24, 6.4], [19, 11]), ...flight([17, 11], [12, 15.6]));
+  parts.push(part(column(0.12, 0.2, 12, 5, -9, heightAt(-9, 6), 6), 0xe9eef6), flag(5.4, 3.2, -9, heightAt(-9, 6) + 10.2, 6, 0xf28a5c, 0.5));
   parts.push(...scatter(heightAt, radius * 0.86, detail ? 14 : 8, [2.4, 40], seed + 6, (x, y, z, s) => cypress(x, y, z, 5 + hash(s) * 4, s, detail)));
   if (detail) parts.push(...scatter(heightAt, radius * 0.9, 22, [2.4, 40], seed + 9, (x, y, z, s) => bush(x, y, z, 0.8 + hash(s) * 0.8, s)));
-  return assemble(parts, { cells: 72 });
+  return withSmoke(assemble(parts, { cells: 72 }), [[17.6, 16, 5], [-10, 21, -12]]);
 }
 
 /** Working quay: warehouses, crane, crates and a harbour light. The water side is +x. */
@@ -161,7 +169,7 @@ function harbour(seed, detail) {
     ...scatter(heightAt, 26, detail ? 14 : 7, [5.6, 30], seed, (x, y, z, s) => cypress(x, y, z, 5 + hash(s) * 4, s, detail), (x) => x < -5),
     ...scatter(heightAt, 26, detail ? 14 : 0, [5.6, 30], seed + 4, (x, y, z, s) => bush(x, y, z, 1.2, s, detail), (x) => x < 0),
   );
-  return assemble(parts, { cells: 72 });
+  return withSmoke(assemble(parts, { cells: 72 }), [[11, 14.5, -22], [11, 14.5, 13]]);
 }
 
 function temple(seed, detail) {
@@ -222,12 +230,13 @@ function wall(seed, steps, detail, build) {
 }
 
 /**
- * Model factories by name: `(materials) => ({ geometry, far, material, faces })`.
- * They are drawn instanced. `far` is a lighter version for distant copies, and
- * `faces` marks models whose +x side has to look at the rail.
+ * Models by name: `{ build, far, faces }`. `build()` makes the geometry, `far()`
+ * a lighter version for distant copies; both run when first needed. `faces`
+ * marks models whose +x side has to look at the rail. They are drawn instanced.
+ * `geometry.userData.smoke` lists chimney tops.
  */
-const single = (build, options) => (materials) => ({ geometry: build(), material: materials.scenery, ...options });
-const layered = (build, options) => (materials) => ({ geometry: build(1), far: build(0), material: materials.scenery, ...options });
+const single = (build, options) => ({ build: () => build(1), ...options });
+const layered = (build, options) => ({ build: () => build(1), far: () => build(0), ...options });
 const rocks = (name) => single(() => assemble(ROCKS[name]()));
 
 export const SCENERY = {
@@ -238,7 +247,6 @@ export const SCENERY = {
   archTwin: rocks('archTwin'),
   archBroken: rocks('archBroken'),
   palms: layered((detail) => palmIsland(3, detail)),
-  palmsB: layered((detail) => palmIsland(14, detail)),
   cliff: layered((detail) => lighthouseCliff(5, detail)),
   village: layered((detail) => village(8, detail)),
   harbour: layered((detail) => harbour(6, detail), { faces: true }),
@@ -248,6 +256,8 @@ export const SCENERY = {
   wallB: layered((detail) => wall(24, [[0.93, 21], [0.62, 32]], detail, (at) => station(6, at(6, 6), 6, 1.4, detail)), { faces: true }),
   sailBoat: single(sailBoat),
   fishingBoat: single(fishingBoat),
-  buoyLeft: single(() => buoy(0xff5a3c)),
-  buoyRight: single(() => buoy(0x3fe0a0)),
+  buoys: layered(buoyPair),
+  airship: single(airship),
+  balloons: single(balloons),
+  ...Object.fromEntries(Object.entries(LANDMARK_MODELS).map(([name, { build, ...options }]) => [name, single(build, options)])),
 };
