@@ -37,19 +37,27 @@ function split(x, y, w, h, rng, out) {
   }
 }
 
-/** Tileable value noise, 0..1. */
-function noise(rng, cells) {
+/** Adds tileable value noise, 0..1, to `out`. Tables for one row serve all of them. */
+function addNoise(out, rng, cells, amount) {
   const lattice = Float32Array.from({ length: cells * cells }, rng);
-  const at = (a, b) => lattice[(b % cells) * cells + (a % cells)];
-  return (x, y) => {
+  const cell = new Uint16Array(SIZE);
+  const blend = new Float64Array(SIZE);
+  for (let x = 0; x < SIZE; x++) {
     const u = (x / SIZE) * cells;
-    const v = (y / SIZE) * cells;
-    const i = Math.floor(u);
-    const j = Math.floor(v);
-    const s = (u - i) ** 2 * (3 - 2 * (u - i));
-    const t = (v - j) ** 2 * (3 - 2 * (v - j));
-    return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
-  };
+    cell[x] = u;
+    blend[x] = (u - cell[x]) ** 2 * (3 - 2 * (u - cell[x]));
+  }
+  for (let y = 0; y < SIZE; y++) {
+    const above = cell[y] * cells;
+    const below = ((cell[y] + 1) % cells) * cells;
+    const t = blend[y];
+    for (let x = 0; x < SIZE; x++) {
+      const i = cell[x];
+      const j = i + 1 === cells ? 0 : i + 1;
+      const s = blend[x];
+      out[y * SIZE + x] += amount * ((lattice[above + i] * (1 - s) + lattice[above + j] * s) * (1 - t) + (lattice[below + i] * (1 - s) + lattice[below + j] * s) * t);
+    }
+  }
 }
 
 /**
@@ -89,23 +97,26 @@ export function createPanelTextures() {
   }
   const cut = seams.getImageData(0, 0, SIZE, SIZE).data;
   const tone = tones.getImageData(0, 0, SIZE, SIZE).data;
-  const [n0, n1, n2, n3] = [8, 21, 55, 128].map((cells) => noise(rng, cells));
+  const wear = new Float64Array(SIZE * SIZE);
+  for (const [cells, amount] of [[8, 0.35], [21, 0.3], [55, 0.22], [128, 0.13]]) addNoise(wear, rng, cells, amount);
   const detail = new Uint8Array(SIZE * SIZE * 4);
   const bump = new Uint8Array(SIZE * SIZE * 4);
-  const height = (x, y) => {
-    const k = (((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)) * 4;
-    return tone[k] * 0.12 - cut[k];
-  };
+  const height = new Float64Array(SIZE * SIZE);
+  for (let k = 0; k < height.length; k++) height[k] = tone[k * 4] * 0.12 - cut[k * 4];
+  const wrap = SIZE - 1; // SIZE is a power of two
   for (let y = 0; y < SIZE; y++) {
+    const row = y * SIZE;
+    const above = ((y - 1) & wrap) * SIZE;
+    const below = ((y + 1) & wrap) * SIZE;
     for (let x = 0; x < SIZE; x++) {
-      const k = (y * SIZE + x) * 4;
+      const k = (row + x) * 4;
       detail[k] = tone[k];
       detail[k + 1] = cut[k];
-      detail[k + 2] = 255 * (n0(x, y) * 0.35 + n1(x, y) * 0.3 + n2(x, y) * 0.22 + n3(x, y) * 0.13);
+      detail[k + 2] = 255 * wear[row + x];
       detail[k + 3] = 255;
-      const dx = (height(x - 1, y) - height(x + 1, y)) / 255;
-      const dy = (height(x, y - 1) - height(x, y + 1)) / 255;
-      const l = Math.hypot(dx, dy, 1);
+      const dx = (height[row + ((x - 1) & wrap)] - height[row + ((x + 1) & wrap)]) / 255;
+      const dy = (height[above + x] - height[below + x]) / 255;
+      const l = Math.sqrt(dx * dx + dy * dy + 1);
       bump[k] = (dx / l) * 127 + 128;
       bump[k + 1] = (dy / l) * 127 + 128;
       bump[k + 2] = (1 / l) * 127 + 128;

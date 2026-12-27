@@ -5,11 +5,16 @@ import { buildGlass } from './cockpit.js';
 import { bakeOcclusion } from './occlusion.js';
 import { buildFlap, buildWing } from './wing.js';
 
-const triangles = (geometry) => geometry.getAttribute('position').count / 3;
+const triangles = (geometry) => geometry.index.count / 3;
 
 test('the craft stays within its triangle budget', () => {
   const total = triangles(buildAirframe()) + triangles(buildGlass()) + 2 * (triangles(buildWing()) + triangles(buildFlap()));
   expect(total).toBeLessThan(40000);
+});
+
+test('equal vertices are shared', () => {
+  const geometry = buildAirframe();
+  expect(geometry.getAttribute('position').count).toBeLessThan(geometry.index.count / 2);
 });
 
 test('every vertex attribute is finite and normals are unit length', () => {
@@ -22,7 +27,7 @@ test('every vertex attribute is finite and normals are unit length', () => {
 
 test('the left wing mirrors the right one, with faces still turned outwards', () => {
   const volume = (geometry) => {
-    const p = geometry.getAttribute('position');
+    const p = geometry.toNonIndexed().getAttribute('position');
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     let sum = 0;
     for (let i = 0; i < p.count; i += 3) sum += a.fromBufferAttribute(p, i).dot(b.fromBufferAttribute(p, i + 1).cross(c.fromBufferAttribute(p, i + 2))) / 6;
@@ -39,6 +44,6 @@ test('sheltered surfaces are baked darker than open ones', () => {
   bakeOcclusion([mesh]);
   const surface = mesh.geometry.getAttribute('surface');
   const values = Array.from({ length: surface.count }, (_, i) => surface.getZ(i));
-  expect(Math.min(...values.slice(0, 50000))).toBeLessThan(0.4);
+  expect(values.some((v) => v < 0.4)).toBe(true);
   expect(values.some((v) => v === 1)).toBe(true);
 });
