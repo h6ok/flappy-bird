@@ -46,7 +46,7 @@ export function createEffects(scene) {
         continue;
       }
       const k = 4.5 / v;
-      const radius = (s.radius ?? 0.4) * 2.6;
+      const radius = (s.heavy ? 1.4 : 1.04);
       beams.add(BEAM.HOSTILE, s.x, s.y, s.z, radius, s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k, radius * 0.3, COLOR.hostile, 1, (s.id % 7) / 7);
     }
   }
@@ -93,9 +93,24 @@ export function createEffects(scene) {
       shell.clear();
     },
     enemyDown(e) {
-      const radius = e.radius ?? 1.5;
-      if (radius >= BIG) explosions.collapse(e.x, e.y, e.z, radius, -speed * 0.85);
+      const radius = e.radius;
+      if (radius >= BIG) explosions.collapse(e.x, e.y, e.z, radius, -speed);
       else explosions.blast(e.x, e.y, e.z, radius * 1.25, radius > 2.5 ? -speed * 0.55 : 0, 5 + Math.round(radius * 3));
+    },
+    partDown: ({ x, y, z, radius }) => explosions.blast(x, y, z, Math.min(3, radius * 1.2), -speed, 9),
+    bossBurst: ({ x, y, z, radius }) => explosions.blast(x, y, z, radius * 0.55, -speed, 2),
+    mineBlast({ x, y, z, radius }) {
+      explosions.blast(x, y, z, Math.min(3, radius * 0.35), 0, 4);
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, 0, radius, 1.3, COLOR.hostile);
+    },
+    shieldHit({ x, y, z }) {
+      explosions.sparks(LOOK.arc, 8, 16, x, y, z + 3, -speed * 0.5, 1.5);
+      particles.spawn(LOOK.shock, x, y, z + 3, 0, 0, -speed * 0.5, 1.4, 0.6, COLOR.plasma);
+    },
+    shieldDown({ x, y, z }) {
+      explosions.sparks(LOOK.arc, 30, 30, x, y, z, -speed * 0.5, 3);
+      particles.spawn(LOOK.flash, x, y, z, 0, 0, -speed * 0.5, 7, 1, COLOR.plasma);
+      particles.spawn(LOOK.shock, x, y, z, 0, 0, -speed * 0.5, 5, 1.2, COLOR.plasma);
     },
     enemyHit({ x, y, z }) {
       explosions.sparks(LOOK.hit, 7, 15, x, y, z + 1.5, 0);
