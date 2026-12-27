@@ -200,7 +200,7 @@ test.describe('SKYLANCE interface', () => {
         const { state, advance: run } = window.skylance;
         Object.assign(state, { score: 1234567, status: 'clear' });
         state.events.push({ type: 'clear' });
-        run(4.6);
+        run(6.1);
       });
       await expect(page.locator('.results')).toBeVisible();
       await inspect('results');

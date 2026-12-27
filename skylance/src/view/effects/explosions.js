@@ -59,6 +59,14 @@ export function createExplosions(particles, debris, shell) {
     if (y < radius * 2.5) splash(x, z, radius);
   }
 
+  /** Shards of one colour, such as those of a broken shield. */
+  function shatter(x, y, z, count, speed, drift, colour) {
+    for (let i = 0; i < count; i++) {
+      scatter(random(0.5, 1) * speed);
+      debris.spawn(x, y, z, v.x, v.y + 3, v.z + drift, random(0.25, 0.7), colour);
+    }
+  }
+
   function splash(x, z, size) {
     spawn(LOOK.wave, x, 0.12, z, 0, 0, 0, size * 2.4);
     for (let i = 0; i < 5; i++) {
@@ -96,6 +104,7 @@ export function createExplosions(particles, debris, shell) {
 
   return {
     blast,
+    shatter,
     collapse,
     sparks,
     splash,
