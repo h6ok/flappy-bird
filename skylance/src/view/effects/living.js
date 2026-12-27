@@ -1,11 +1,12 @@
 /**
  * Effects of living creatures. Nothing burns or bleeds: they lose a glowing
  * ichor that turns into light, and dissolve into rising motes. Insects shed
- * shimmering wing scales as well, plants lose sap, leaves and pollen.
+ * shimmering wing scales as well, plants lose sap, leaves and pollen. Creatures
+ * of the storm lose their charge, which jumps between what is left of them.
  *
  * What it reads from the rules:
- * - `living: true`, `'insect'` or `'plant'` on an enemy type in `ENEMIES`, or on
- *   the event itself, which wins. It selects these effects for `enemyHit`, `enemyDown`, `partDown`,
+ * - `living: true`, `'insect'`, `'plant'`, `'storm'` (rays, eels) or `'jelly'` on
+ *   an enemy type in `ENEMIES`, or on the event itself, which wins. It selects these effects for `enemyHit`, `enemyDown`, `partDown`,
  *   `bossBurst` and `enemyFire`.
  * - `enemies[].spine`: `[{ x, y, z, radius }]` relative to the enemy, head
  *   first. Long bodies dissolve and shed water along it. Without it, `parts`
@@ -20,6 +21,7 @@
  *   draws a thread behind a shot.
  */
 import { ENEMIES } from '../../sim/enemies.js';
+import { beat, drawArc } from './arcs.js';
 import { COLOR, LOOK } from './styles.js';
 import { surfaceOf } from './surface.js';
 import { prefersReducedMotion, random } from './timing.js';
@@ -36,12 +38,18 @@ const FLESH = {
   sea: { ichor: COLOR.ichor, soul: COLOR.soul, drops: LOOK.ichor },
   insect: { ichor: COLOR.honey, soul: COLOR.cream, drops: LOOK.ichor, bits: LOOK.scale, tints: [[1.5, 1.2, 1.9], [0.7, 1.3, 1.9], [1.7, 1.5, 1.1]] },
   plant: { ichor: COLOR.sap, soul: COLOR.cream, drops: LOOK.sap, bits: LOOK.petal, tints: [[0.2, 0.42, 0.12], [0.36, 0.55, 0.14], [0.95, 0.55, 0.62]] },
+  storm: { ichor: COLOR.volt, soul: COLOR.soul, drops: LOOK.arc, charged: true },
+  jelly: { ichor: COLOR.spent, soul: COLOR.soul, drops: LOOK.arc, bits: LOOK.silk, tints: [COLOR.soul], hollow: true },
 };
+
+/** Pieces that a charge jumps between, and how long it lasts. */
+const PIECES = 14;
+const CHARGE_TIME = 0.85;
 
 /** @returns {boolean | string} whether an event is about a living creature, and which sort */
 export const isLiving = (event) => event.living ?? ENEMIES[event.enemy]?.living ?? false;
 
-export function createLiving(particles, { sparks }) {
+export function createLiving(particles, { sparks }, { beams, husks } = {}) {
   const { spawn } = particles;
   // The last seen shape of the largest creature: it is gone from the state once it dies.
   const body = Array.from({ length: POINTS }, () => ({ x: 0, y: 0, z: 0, radius: 0 }));
@@ -55,6 +63,53 @@ export function createLiving(particles, { sparks }) {
   let surface = surfaceOf();
   let flesh = FLESH.sea; // of the creature the current event is about
   let bodyFlesh = FLESH.sea;
+
+  const pieces = Array.from({ length: PIECES }, () => ({ left: 0, group: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 0 }));
+  let nextPiece = 0;
+  let groups = 0;
+
+  function scatterCharge(x, y, z, radius, drift, amount) {
+    groups += 1;
+    for (let i = 0; i < amount; i++) {
+      const a = ((i + Math.random() * 0.6) / amount) * Math.PI * 2;
+      const pace = random(1.5, 3.4) * (1 + radius * 0.5);
+      Object.assign(pieces[nextPiece], {
+        left: CHARGE_TIME * random(0.8, 1.15), group: groups, x, y, z, vx: Math.cos(a) * pace, vy: Math.sin(a) * pace, vz: random(-1, 1) * pace + drift, size: 0.2 + radius * 0.09,
+      });
+      nextPiece = (nextPiece + 1) % PIECES;
+    }
+  }
+
+  /** Every piece reaches for the next one of the same creature. */
+  function jump(dt, time) {
+    let last = null;
+    for (const p of pieces) {
+      if (p.left <= 0) continue;
+      p.left -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vy -= 3 * dt;
+      const k = Math.min(1, Math.max(0, p.left) / 0.5);
+      beams?.glow(p.x, p.y, p.z, p.size * (1 + k), COLOR.volt, k * 0.8);
+      if (beams && last?.group === p.group) drawArc(beams, last.x, last.y, last.z, p.x, p.y, p.z, beat(time) + p.size * 31 + p.group, 0.06 + p.size * 0.1, k);
+      last = p;
+    }
+  }
+
+  /** The body of a dissolving giant: its charge runs along it, less and less. */
+  function runAlong(time) {
+    if (!beams || !bodyFlesh.charged || count < 2) return;
+    const left = Math.max(0, melt) / MELT_TIME;
+    const reach = Math.max(1, Math.floor(left * (count - 1)));
+    const now = beat(time);
+    for (let i = 0; i < 5; i++) {
+      const from = body[(now * 7 + i * 11) % reach];
+      const to = body[Math.min(reach, ((now * 7 + i * 11) % reach) + 3)];
+      const side = i % 2 ? 1 : -1;
+      drawArc(beams, from.x, from.y + from.radius * side, from.z, to.x, to.y - to.radius * side, to.z, now + i * 17, 0.12, left);
+    }
+  }
 
   const madeOf = (e) => { flesh = FLESH[isLiving(e)] ?? FLESH.sea; };
 
@@ -131,6 +186,8 @@ export function createLiving(particles, { sparks }) {
     motes(Math.min(34, 14 + Math.round(radius * 7)), x, y, z, radius * 0.8, drift);
     sparks(flesh.drops, Math.min(22, 8 + Math.round(radius * 4)), 9 + radius * 3, x, y, z, drift, 0.8 + radius * 0.25, flesh.ichor);
     flutter(Math.min(30, 12 + Math.round(radius * 6)), x, y, z, radius * 0.6, 8 + radius * 2, drift, 0.8 + radius * 0.25);
+    if (flesh.charged) scatterCharge(x, y, z, radius, drift, Math.min(7, 4 + Math.round(radius)));
+    if (flesh.hollow) husks?.leave(x, y, z, radius, drift);
     if (flesh === FLESH.plant) cloud(x, y, z, radius * 1.3, drift, 6);
     bubbles(4 + Math.round(radius * 2), x, y, z, radius * 0.7, drift);
     if (y < radius * 2.5) ringOnGround(x, z, radius, 0);
@@ -152,6 +209,7 @@ export function createLiving(particles, { sparks }) {
       Object.assign(body[0], { x: e.x, y: e.y, z: e.z, radius: e.radius * 0.6 });
     }
     bodyFlesh = flesh;
+    if (flesh.hollow) husks?.leave(e.x, e.y, e.z, e.radius, -speed);
     bodyId = null; // from here on the remembered shape drifts along by itself
     melt = MELT_TIME;
     meltDrift = -speed;
@@ -313,8 +371,11 @@ export function createLiving(particles, { sparks }) {
     clear() {
       melt = shed = count = 0;
       bodyId = shedId = null;
+      for (const p of pieces) p.left = 0;
     },
-    update(dt, state, speed) {
+    update(dt, state, speed, time = 0) {
+      jump(dt, time);
+      if (melt > 0) runAlong(time);
       if (dt === 0) return;
       if (melt > 0) dissolve(dt);
       else {

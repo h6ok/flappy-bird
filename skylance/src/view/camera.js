@@ -49,6 +49,10 @@ export function createCameraRig(camera) {
   let lean = 0;
   let dive = 0;
   const moments = createMoments();
+  // A gust pushes the lens aside, eased twice so that it glides.
+  const gust = { x: 0, y: 0, left: 0 };
+  const push = new THREE.Vector2();
+  const sway = new THREE.Vector2();
   let bossFor = Infinity;
   let usualFov = 60; // of the chase view, without staging
   const usual = []; // where the aim markers show in it
@@ -171,6 +175,18 @@ export function createCameraRig(camera) {
     if (!calm) {
       fov += moments.apply(state, dt, staging, tall, room);
       staged ||= moments.active();
+      gust.left -= dt;
+      for (const axis of ['x', 'y']) {
+        push[axis] = damp(push[axis], gust.left > 0 ? gust[axis] : 0, 5, dt);
+        sway[axis] = damp(sway[axis], push[axis], 4, dt);
+      }
+      if (sway.lengthSq() > 1e-5) {
+        from.x += sway.x * 1.3;
+        from.y += sway.y * 0.8;
+        look.x += sway.x * 0.5;
+        lean -= sway.x * 0.3 * dt; // it recovers by itself
+        staged = true;
+      }
     }
     // While the next craft arrives, hang back a little.
     downFor += dt;
@@ -287,6 +303,9 @@ export function createCameraRig(camera) {
         cut = true;
         passed.clear();
         moments.clear();
+        gust.left = 0;
+        push.set(0, 0);
+        sway.set(0, 0);
         trauma = 0;
         bossFor = downFor = Infinity;
       } else if (event.type === 'boss') {
@@ -302,6 +321,11 @@ export function createCameraRig(camera) {
       } else if (event.type === 'bomb') hurt(0.8);
       else if (event.type === 'enemyDown') hurt(event.radius >= 5 ? 1 : event.radius * 0.07);
       else if (event.type === 'breach' || event.type === 'dive') hurt(event.radius >= LARGE ? 0.45 : 0);
+      else if (event.type === 'gust') {
+        gust.x = clamp(event.x, -1, 1);
+        gust.y = clamp(event.y ?? 0, -1, 1);
+        gust.left = event.seconds ?? 1.2;
+      } else if (event.type === 'strike') hurt(0.5 * clamp(1.2 - Math.hypot(event.x - player.x, event.z - player.z) / 60, 0, 1));
       else if (event.type === 'chargeBlast') hurt(0.18);
       else if (event.type === 'deflect') hurt(0.1);
       else if (event.type === 'laser') recoil = Math.min(0.12, recoil + 0.05);

@@ -24,6 +24,10 @@ export const COLOR = {
   cream: [1.35, 1.3, 1.05],
   sap: [0.75, 2.1, 0.12],
   pollen: [1.3, 1.65, 0.4],
+  // Lightning, and the charge that storm creatures live on.
+  volt: [0.55, 0.85, 3.8],
+  bolt: [1.7, 1.9, 3.4],
+  spent: [0.62, 0.5, 1.5],
 };
 
 const smoke = [0.1, 0.1, 0.13];
@@ -67,5 +71,9 @@ export const LOOK = {
   puff: { kind: KIND.SMOKE, life: 2.2, size: [0.5, 1.9], hot: [0.62, 0.68, 0.3, 0.34], cold: [0.6, 0.66, 0.42, 0.12], gravity: -0.3, spin: 0.5 },
   sap: { kind: KIND.STREAK, life: 1.1, size: [0.3, 0.16], hot: [...COLOR.sap, 1], cold: [1.1, 1.6, 0.3, 0.8], drag: 1.8, gravity: 10, tail: 0.09 },
   silk: { kind: KIND.STREAK, life: 1.5, size: [0.07, 0.04], hot: [1.5, 1.55, 1.7, 0.85], cold: [0.9, 0.95, 1.1, 0.4], drag: 3.4, gravity: 1.2, tail: 0.5 },
+  // Above the clouds.
+  cloud: { kind: KIND.SMOKE, life: 1.2, size: [0.5, 2.3], hot: [0.72, 0.78, 0.9, 0.3], cold: [0.7, 0.76, 0.88, 0.05], drag: 1.4, gravity: -0.5, spin: 0.5 },
+  cloudRing: { kind: KIND.FLAT_RING, life: 1, size: [0.2, 2], hot: [0.8, 0.86, 1, 0.3], cold: [0.7, 0.76, 0.9, 0.1] },
+  charge: { kind: KIND.STREAK, life: 0.45, size: [0.12, 0.05], hot: [...COLOR.volt, 1], cold: [2, 2.2, 3.4, 1], tail: 0.07 },
   arc: { kind: KIND.STREAK, life: 0.22, size: [0.08, 0.04], hot: [0.6, 2.4, 5, 1], cold: [0.2, 0.9, 3.5, 0.7], drag: 2, gravity: 10, tail: 0.04 },
 };

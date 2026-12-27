@@ -9,7 +9,12 @@ import { createRng, lerp } from '../../core/math.js';
 const SIZE = 128;
 const LATTICE = 32;
 
-export function createNoiseTexture() {
+let shared = null;
+
+/** The same one for everybody; mirrored where it repeats, so that it shows no seams. */
+export const createNoiseTexture = () => (shared ??= build());
+
+function build() {
   const rng = createRng(7);
   const lattice = Float32Array.from({ length: LATTICE * LATTICE }, rng);
   const value = (x, y) => {
@@ -52,6 +57,7 @@ export function createNoiseTexture() {
   const texture = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
