@@ -23,6 +23,11 @@ export const loudness = (volume) => volume ** 1.7;
 const VOICES = {
   undertow: { pitch: 46, seconds: 3.4, level: 0.62 },
   finling: { pitch: 640, seconds: 0.42, level: 0.55 },
+  needle: { pitch: 880, seconds: 0.26, level: 0.5 }, // a thin whistle, gone at once
+  jelly: { pitch: 990, seconds: 0.8, level: 0.4 }, // rings on like a glass
+  anemone: { pitch: 175, seconds: 0.6, level: 0.5 },
+  crab: { pitch: 125, seconds: 0.5, level: 0.5 },
+  wrecker: { pitch: 62, seconds: 2.3, level: 0.6 }, // timber and shell
 };
 const LARGE = 110; // Hz: whoever speaks lower may push the music aside
 
