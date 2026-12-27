@@ -9,6 +9,7 @@
  *   charge blasts, boss events, being hit   +2 to +4
  *   smart bomb, losing a lancer             +6
  */
+import { ENEMIES } from '../sim/enemies.js';
 
 /** Bus levels at full volume, balanced by measuring offline renders. */
 export const GAIN = { music: 0.42, sfx: 1.25, ui: 1.4 };
@@ -17,6 +18,28 @@ export const UI_LEVELS = { move: 1, confirm: 0.85, back: 1, tick: 1.35, rank: 0.
 
 /** Sliders feel even when loudness follows a curve. */
 export const loudness = (volume) => volume ** 1.7;
+
+/** Voices of creatures: the pitch they speak at, how long a call lasts, and how loud. */
+const VOICES = {
+  undertow: { pitch: 46, seconds: 3.4, level: 0.62 },
+  finling: { pitch: 640, seconds: 0.42, level: 0.55 },
+  needle: { pitch: 880, seconds: 0.26, level: 0.5 }, // a thin whistle, gone at once
+  jelly: { pitch: 990, seconds: 0.8, level: 0.4 }, // rings on like a glass
+  anemone: { pitch: 175, seconds: 0.6, level: 0.5 },
+  crab: { pitch: 125, seconds: 0.5, level: 0.5 },
+  wrecker: { pitch: 62, seconds: 2.3, level: 0.6 }, // timber and shell
+};
+const LARGE = 110; // Hz: whoever speaks lower may push the music aside
+
+/** Any other creature speaks as its size lets it. */
+export function voiceOf(type, radius = 2.5) {
+  if (VOICES[type]) return VOICES[type];
+  const size = radius / 6;
+  return { pitch: Math.min(1100, 50 / size ** 2.4), seconds: Math.min(3.4, Math.max(0.25, 3.2 * size ** 1.7)), level: 0.55 + 0.06 * Math.min(1, size) };
+}
+const voice = (event, state) => voiceOf(event.enemy, state?.enemies.find((e) => e.id === event.id)?.radius);
+const bulk = ({ radius = 6 }) => Math.min(1, Math.max(0.3, radius / 6));
+export const isCreature = (type) => Boolean(ENEMIES[type]?.living);
 
 const at = (sound, level = 1, extra) => (event) => [sound, { level, x: event.x, z: event.z, ...extra?.(event) }];
 
@@ -31,8 +54,17 @@ export const EVENT_SOUNDS = {
   bomb: at('bomb', 0.44),
   spark: at('spark', 1.2, (e) => ({ armor: e.armor })),
   enemyHit: at('enemyHit', 2.13),
-  enemyDown: at('explosion', 0.72, (e) => ({ size: e.radius })),
-  partDown: at('explosion', 0.76, () => ({ size: 5 })),
+  enemyDown: (event) => at(isCreature(event.enemy) ? 'dissolve' : 'explosion', 0.72, (e) => ({ size: e.radius }))(event),
+  partDown: (event) => at(isCreature(event.enemy) ? 'dissolve' : 'explosion', 0.76, () => ({ size: 5 }))(event),
+  cry(event, state) {
+    const { level, ...throat } = voice(event, state);
+    return at(throat.pitch < LARGE ? 'roar' : 'cry', level, () => ({ kind: event.kind, ...throat }))(event);
+  },
+  breach: (event) => at('splash', 0.4 * bulk(event))(event),
+  dive: (event) => at('splash', 0.33 * bulk(event), () => ({ under: true }))(event),
+  splat: at('splat', 0.7),
+  ink: at('splash', 0.2, () => ({ under: true })),
+  coil: at('coil', 0.2, (e) => ({ seconds: e.seconds })),
   enemyFire: at('enemyFire', 1.66),
   deflect: at('deflect', 0.57),
   playerHit: at('playerHit', 0.93),
@@ -40,10 +72,11 @@ export const EVENT_SOUNDS = {
   item: at('item', 0.95, (e) => ({ item: e.item })),
   boost: at('boost', 0.59),
   roll: at('roll', 0.7),
-  boss: at('siren', 0.49),
-  bossPhase: (event) => at(event.phase > 1 ? 'bossPhase' : 'alarm', 0.71)(event), // phase 1 only opens the fight
+  // A creature announces itself; no siren and no fanfare speaks for it.
+  boss: (event, state) => (isCreature(state?.stage.boss) ? null : at('siren', 0.49)(event)),
+  bossPhase: (event, state) => (isCreature(state?.stage.boss) ? null : at(event.phase > 1 ? 'bossPhase' : 'alarm', 0.71)(event)), // phase 1 only opens the fight
   bossRam: at('bossRam'),
-  bossBurst: at('explosion', 0.67, (e) => ({ size: e.radius })),
+  bossBurst: (event) => at(event.living ? 'dissolve' : 'explosion', 0.67, (e) => ({ size: e.radius }))(event),
   mineLaunch: at('mineLaunch', 0.92),
   mineBlast: at('explosion', 0.8, () => ({ size: 3 })),
   shieldHit: at('shieldHit', 1.24),
@@ -56,4 +89,9 @@ export const EVENT_SOUNDS = {
   chain: at('chain', 2.68, (e) => ({ count: e.count })),
 };
 /** These push the music down for a moment. */
-export const DUCKS = { bomb: 1.4, playerHit: 0.35, playerDown: 1.3, boss: 2, chargeBlast: 0.25, bossPhase: 0.8 };
+const DUCKS = { bomb: 1.4, playerHit: 0.35, playerDown: 1.3, boss: 2, chargeBlast: 0.25, bossPhase: 0.8 };
+/** Seconds the music holds back for this event; a great call gets silence around it. */
+export function duckFor(event, state) {
+  if (event.type === 'cry') return voice(event, state).pitch < LARGE && event.kind !== 'hurt' ? 2.6 : 0;
+  return DUCKS[event.type] ?? 0;
+}

@@ -13,13 +13,15 @@ const SLOTS = 4;
 const POINTS = 12;
 const FORKS = 3;
 const AFTERGLOW = 0.55; // seconds
+/** Brightness of a strike that comes too soon after the last flash: a thread, not a flash. */
+const TOO_SOON = 0.3;
 /** Metres above the foot that a strike comes from, unless the event says so. */
 const HEIGHT = 30;
 
 export function createLightning(particles, beams, flashes, { sparks }) {
   const { spawn } = particles;
   const slots = Array.from({ length: SLOTS }, () => ({
-    id: null, busy: false, age: 0, seconds: 0, since: -1, ring: 0, x: 0, y: 0, z: 0, top: 0, radius: 0, seed: 0, path: new Float32Array(POINTS * 3),
+    id: null, busy: false, age: 0, seconds: 0, since: -1, ring: 0, x: 0, y: 0, z: 0, top: 0, radius: 0, seed: 0, dim: 1, path: new Float32Array(POINTS * 3),
   }));
   let count = 0;
 
@@ -99,9 +101,10 @@ export function createLightning(particles, beams, flashes, { sparks }) {
       slot.since = 0;
       const middle = (slot.top + y) / 2;
       const bright = flashes.flash(0.9, x, middle, z);
-      const calm = prefersReducedMotion() || !bright;
-      spawn(LOOK.glow, x, y + 0.5, z, 0, 0, 0, radius * (calm ? 1.2 : 2.6), 1, COLOR.volt);
-      spawn(LOOK.shock, x, y + 0.5, z, 0, 0, 0, radius, 1, COLOR.volt);
+      slot.dim = bright ? 1 : TOO_SOON;
+      // Too soon for another flash: sparks and water alone show where it hits.
+      if (bright) spawn(LOOK.glow, x, y + 0.5, z, 0, 0, 0, radius * (prefersReducedMotion() ? 1.2 : 2.6), 1, COLOR.volt);
+      if (bright) spawn(LOOK.shock, x, y + 0.5, z, 0, 0, 0, radius, 1, COLOR.volt);
       spawn(surface.wave, x, Math.max(0.15, y), z, 0, 0, 0, radius * 1.6, 1.4);
       sparks(LOOK.arc, 26, radius * 7, x, y + 0.5, z, 0, 2, COLOR.volt);
       for (let i = 0; i < 10; i++) {
@@ -123,9 +126,9 @@ export function createLightning(particles, beams, flashes, { sparks }) {
         const k = Math.max(0, 1 - s.since / AFTERGLOW);
         if (k === 0) s.busy = false;
         const glow = prefersReducedMotion() ? 0.35 : 1;
-        drawPath(s, 1, 0.55 + 0.5 * k, COLOR.volt, k * k * 0.42 * glow);
-        drawPath(s, 1, 0.1 + 0.14 * k, COLOR.bolt, k);
-        drawForks(s, 0.05 + 0.06 * k, k * k);
+        drawPath(s, 1, 0.55 + 0.5 * k, COLOR.volt, k * k * 0.42 * glow * s.dim);
+        drawPath(s, 1, 0.1 + 0.14 * k, COLOR.bolt, k * s.dim);
+        drawForks(s, 0.05 + 0.06 * k, k * k * s.dim);
       }
     },
     clear() {
