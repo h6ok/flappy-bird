@@ -71,6 +71,7 @@ export const STAGE_MUSIC = {
   coast: { playing: 'stage', boss: 'boss', clear: 'clear' },
   reef: { playing: 'reef', boss: 'undertow', clear: 'story' },
   valley: { playing: 'valley', boss: 'velvet', clear: 'story' },
+  canopy: { playing: 'canopy', boss: 'nimbus', clear: 'rain' },
 };
 
 export const TRACKS = {
@@ -335,6 +336,128 @@ export const TRACKS = {
         kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hat: '..o...o...o...o.', perc: 'x.xx.xx.x.xx.xx.', bass: 'r..r..r.r..r..5.', arp: '0.2.1.3.2.4.3.1.',
       },
       { chords: ['Dm', 'Eb'], pad: false, rests: [1], drone: ['D1', 'Eb1'], heart: 'x...x...x...x...', glass: ['A5:6 F5:4 Eb5:6', '-:16'] },
+    ],
+  },
+
+  /**
+   * The storm, timed to a cruise through it: 120 beats a minute are 2 s a bar.
+   * Everything climbs, and so does the tune, always from D. Rain and wings; the
+   * first strikes, with room around them; eels; then the wind between the
+   * islands (from bar 28), where the theme of the Lancers opens out, because Mara
+   * flies again; the Mantle, which lies on it all; flight; and the eye, in which
+   * only stars are left.
+   */
+  canopy: {
+    bpm: 120,
+    reactive: true,
+    loopFrom: 1,
+    mix: { drums: 0.78, perc: 0.66, bass: 0.9, pad: 1.25, arp: 0.78, lead: 0.62, drone: 0.66, swell: 0.95, glass: 0.95 },
+    sections: [
+      { chords: ['Dm', 'Dm', 'Bb', 'C'], drone: ['D2', 'D2', 'Bb1', 'C2'], glass: ['-:16', '-:8 A5:8', '-:8 D6:8', '-:4 E6:12'], arp: '0.1.2.3.4.3.2.1.' },
+      {
+        chords: ['Dm', 'F', 'Gm', 'Bb', 'Dm', 'F', 'C', 'A'],
+        swell: ['D4:6 F4:10', 'A4:6 F4:10', 'G4:6 Bb4:10', 'D5:12 -:4', 'D4:6 F4:10', 'A4:6 C5:10', 'E4:6 G4:10', 'C#5:12 -:4'],
+        kick: 'x.....x.....x...', hat: '..o...o...o...o.', perc: 'x..x..x.x..x..x.', bass: 'r.....r...r.5...', arp: '0123.1234.2343..', drone: ['D2', 'F2', 'G1', 'Bb1', 'D2', 'F2', 'C2', 'A1'],
+      },
+      // It takes aim: every fourth bar stands still.
+      {
+        chords: ['Dm', 'Eb', 'Dm', 'A', 'Gm', 'Eb', 'Bb', 'A'], rests: [3, 7], drone: ['D1', 'Eb1', 'D1', 'A1', 'G1', 'Eb1', 'Bb1', 'A1'],
+        glass: ['A5:3 D6:3 A5:10', 'Bb5:3 Eb6:3 Bb5:10', 'A5:3 D6:3 F6:10', '-:16', 'D6:3 G5:3 D6:10', 'Bb5:3 Eb6:3 G6:10', 'F6:3 D6:3 Bb5:10', '-:16'],
+        kick: 'x..x....x..x....', snare: '........x.......', hat: 'o.o.o.o.o.o.o.o.', perc: '..x.xx....x.xx..', bass: 'r..r..r.r..r..s.', arp: '0.0.1.0.2.0.1.0.', crash: true,
+      },
+      // Bodies in the cloud.
+      {
+        chords: ['Dm', 'Dm', 'Eb', 'Eb', 'Dm', 'Dm', 'Gm', 'A'],
+        swell: ['D3:6 A3:10', 'Ab3:10 F3:6', 'Eb3:6 Bb3:10', 'G3:16', 'D4:6 A3:10', 'Ab3:10 F3:6', 'G3:6 D4:10', 'C#4:12 E4:4'],
+        kick: 'x..x..x...x..x..', snare: '....x.......x..o', hat: 'x.o.x.o.x.o.x.o.', perc: 'x.xx..x.x.xx..x.', bass: 'r.rr..r.r..r.sr.', arp: '0..1..0..2..0.1.', crash: true, fill: true,
+      },
+      // Between the islands, with the wind behind her.
+      {
+        chords: ['Bb', 'F', 'C', 'Dm', 'Bb', 'F', 'Gm', 'A'],
+        lead: ['D5:3 E5:3 F5:4 Bb5:6', 'A5:10 F5:6', 'E5:3 F5:3 G5:4 C6:6', 'A5:12 -:4', 'D5:3 E5:3 F5:4 D6:6', 'C6:10 A5:6', 'Bb5:3 A5:3 G5:4 Bb5:6', 'A5:12 -:4'],
+        swell: ['F4:16', 'C5:16', 'G4:16', 'F4:16', 'F4:16', 'A4:16', 'D4:16', 'C#4:16'],
+        kick: 'x..x..x.x..x..x.', snare: '....x.......x..o', hat: 'x.o.x.o.x.o.x.oo', perc: '..x..x..x..x..x.', bass: 'r.r..rr.r..r5.R.', arp: '0123432101234321', crash: true, fill: true,
+      },
+      // The lid. Wide steps, a long way down.
+      {
+        chords: ['Dm', 'Dm', 'Bb', 'Bb', 'Eb', 'Eb', 'A', 'A', 'Dm', 'Dm', 'Gm', 'Gm', 'Eb', 'Eb', 'A', 'A'], pad: false,
+        drone: ['D1', 'D1', 'Bb1', 'Bb1', 'Eb1', 'Eb1', 'A1', 'A1', 'D1', 'D1', 'G1', 'G1', 'Eb1', 'Eb1', 'A1', 'A1'],
+        swell: ['D3:16', 'F3:8 E3:8', 'D3:16', 'Bb3:8 F3:8', 'G3:16', 'Bb3:8 G3:8', 'A3:16', 'C#4:16', 'D4:16', 'F4:8 E4:8', 'D4:16', 'Bb3:8 G3:8', 'Eb4:16', 'G4:8 Bb4:8', 'A4:16', 'E4:8 C#4:8'],
+        kick: 'x.....x.x.....x.', snare: '........x.......', hat: '..o...o...o...o.', perc: 'x..x....x..x.x..', bass: 'r...r.r...r.s.r.', arp: '0...1...0...2...', crash: true, fill: true,
+      },
+      // The whole sky is on the move.
+      {
+        chords: ['Dm', 'F', 'Gm', 'Bb', 'C', 'Eb', 'Gm', 'A', 'Bb', 'A'],
+        lead: ['D5:4 F5:4 A5:8', 'F5:4 A5:4 C6:8', 'G5:4 Bb5:4 D6:8', 'Bb5:4 D6:4 F6:8', 'G5:4 C6:4 E6:8', 'G5:4 Bb5:4 Eb6:8', 'D6:4 Bb5:4 G5:8', 'E5:4 A5:4 C#6:8', 'D6:6 C6:2 Bb5:8', 'A5:12 -:4'],
+        kick: 'x..x..x.x..x..x.', snare: '....x.......x.oo', hat: 'x.o.x.o.x.o.x.oo', perc: 'x.xx.xx.x.xx.xx.', bass: 'r.rr.rr.r.rr.r5.', arp: '0123123423401234', crash: true, fill: true,
+      },
+      // The eye.
+      { chords: ['Dm', 'Dm', 'Bb', 'Gm', 'Dm', 'Dm'], pad: false, rests: [0, 1, 2, 3, 4, 5], drone: ['D2', 'D2', 'Bb1', 'G1', 'D1', '-'], glass: ['-:8 A5:8', 'D6:16', '-:8 F6:8', '-:4 D6:12', 'A5:16', '-:16'] },
+    ],
+  },
+
+  /**
+   * Nimbus. Its figure is a sigh, Bb-A, that always starts again: something that
+   * cannot put down what it carries. Something above; the arms, each strike with
+   * silence behind it; inside the bell, where the music breathes with it and has
+   * no drums but its heart; then face to face.
+   */
+  nimbus: {
+    bpm: 84,
+    loopFrom: 0,
+    parts: [0, 1, 3, 5],
+    mix: { drums: 0.92, perc: 0.7, bass: 0.95, pad: 0.85, arp: 0.62, lead: 0.5, drone: 0.66, swell: 1, glass: 0.85 },
+    sections: [
+      { chords: ['Dm', 'Dm', 'Gm', 'Dm'], pad: false, rests: [0, 1, 2, 3], drone: ['D1', 'D1', 'G1', 'D1'], swell: ['-:16', '-:4 Bb3:4 A3:8', '-:16', '-:4 Bb3:4 A3:8'] },
+
+      {
+        chords: ['Dm', 'Eb', 'Gm', 'Dm'], pad: false, rests: [3], drone: ['D1', 'Eb1', 'G1', 'D1'],
+        swell: ['Bb3:4 A3:12', 'Bb3:4 G3:12', 'D4:4 Bb3:12', 'A3:12 -:4'], glass: ['-:8 D6:3 A5:5', '-:16', '-:8 G6:3 D6:5', '-:16'],
+        kick: 'x..x....x.......', perc: 'x.x...x.x.x...x.', hat: 'o...o...o...o...', bass: 'r..r....r.....s.', heart: '........x.......',
+      },
+      {
+        chords: ['Dm', 'Bb', 'Eb', 'A'], rests: [3], drone: ['D1', 'Bb1', 'Eb1', 'A1'],
+        swell: ['Bb4:4 A4:12', 'Bb4:4 F4:12', 'C5:4 Bb4:12', 'A4:12 -:4'], glass: ['-:8 A5:3 D6:5', '-:16', '-:8 Bb5:3 Eb6:5', '-:16'],
+        kick: 'x..x..x.x..x....', snare: '........x.......', perc: 'x.x.x.x.x.x.x.x.', hat: 'o...o...o...o...', bass: 'r..r..r.r..r..s.', arp: '0..0..1.0..0..2.',
+      },
+
+      // Inside it. In and out.
+      {
+        chords: ['Bb', 'Gm', 'Eb', 'Dm'], drone: ['Bb1', 'G1', 'Eb1', 'D1'],
+        swell: ['F4:16', 'D4:16', 'G4:16', 'F4:16'], glass: ['-:4 Bb5:4 A5:8', '-:16', '-:4 Bb5:4 G5:8', '-:16'], heart: 'x.......x.......', perc: '......x.......x.',
+      },
+      {
+        chords: ['Bb', 'Gm', 'Eb', 'A'], drone: ['Bb1', 'G1', 'Eb1', 'A1'],
+        swell: ['Bb4:16', 'G4:16', 'Bb4:16', 'C#5:16'], glass: ['-:4 D6:4 C6:8', '-:12 Bb5:4', '-:4 D6:4 Bb5:8', '-:16'], heart: 'x.......x.......', perc: '..x...x...x...x.', bass: 'r...............',
+      },
+
+      {
+        chords: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Eb', 'Gm', 'A'], rests: [7], drone: ['D1', 'Bb1', 'G1', 'A1', 'D1', 'Eb1', 'G1', 'A1'],
+        lead: ['Bb4:4 A4:4 D5:8', 'Bb4:4 A4:4 F5:8', 'Bb4:4 A4:4 G5:8', 'F5:4 E5:12', 'Bb5:4 A5:4 F5:8', 'Bb5:4 G5:4 Eb5:8', 'D6:4 Bb5:4 G5:8', 'Bb5:4 A5:8 -:4'],
+        swell: ['D4:16', 'F4:16', 'G4:16', 'C#4:16', 'F4:16', 'G4:16', 'Bb4:16', 'A4:16'],
+        kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hat: 'x.o.x.o.x.o.x.o.', perc: 'x.xx.xx.x.xx.xx.', bass: 'r.rr..r.r.rr..5.', arp: '0.1.2.3.4.3.2.1.', fill: true,
+      },
+      { chords: ['Gm', 'Dm'], pad: false, rests: [1], drone: ['G1', 'D1'], heart: 'x...x...x...x...', glass: ['Bb5:4 A5:12', '-:16'] },
+    ],
+  },
+
+  // It rains itself out: drops, first single ones, and the sigh of Nimbus comes to rest, C-A, in F.
+  rain: {
+    bpm: 72,
+    loopFrom: 1,
+    mix: { drums: 0.4, perc: 0.5, bass: 0.7, pad: 1.55, arp: 0.95, lead: 0.5, swell: 0.7, glass: 1.05 },
+    sections: [
+      { chords: ['F', 'Dm', 'Bb', 'C'], arp: '4.....2....3....', glass: ['-:8 C6:8', '-:4 A5:12', '-:8 F6:8', '-:4 G5:12'] },
+      {
+        chords: ['F', 'Dm', 'Bb', 'C', 'F', 'Dm', 'Bb', 'C'],
+        glass: ['C6:4 A5:12', 'D6:4 A5:12', 'D6:4 Bb5:4 F5:8', 'G5:16', 'C6:4 A5:12', 'F6:4 D6:12', 'D6:4 C6:4 Bb5:8', 'C6:16'],
+        arp: '4..2..3..1.4..0.', bass: 'r...............', swell: ['-:16', '-:16', '-:16', '-:16', 'F4:16', 'A4:16', 'F4:16', 'E4:16'],
+      },
+      {
+        chords: ['Bb', 'F', 'Gm', 'Dm', 'Bb', 'F', 'C', 'F'],
+        swell: ['D4:4 E4:4 F4:8', 'A4:16', 'Bb4:8 G4:8', 'F4:16', 'D4:4 E4:4 F4:8', 'C5:16', 'G4:8 E4:8', 'F4:16'], glass: ['-:16', '-:8 C6:4 A5:4', '-:16', '-:8 D6:4 A5:4', '-:16', '-:8 F6:4 C6:4', '-:16', '-:4 A5:12'],
+        arp: '2...4..1...3..2.', bass: 'r.......r.......',
+      },
     ],
   },
 
