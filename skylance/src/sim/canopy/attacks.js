@@ -10,12 +10,12 @@ export function setMode(e, mode) {
 }
 
 /** `n` fans of ball lightning. */
-export function sparks(e, state, from, n = 3) {
+export function sparks(e, state, from, n = 3, { kind, more = 0 } = { kind: 'spark' }) {
   const wait = later(state, 0.8);
   e.telegraph = clamp(e.modeT / wait, 0, 1);
   if (e.fired < n && e.modeT > wait + e.fired * 0.48) {
-    const count = 2 + (e.fired % 2) + 2 * state.tuning.volley;
-    for (let i = 0; i < count; i++) fireShot(state, from, { offsetX: (i - (count - 1) / 2) * (state.tuning.volley ? 4.4 : 5.4), spread: 0.8, heavy: true, kind: 'spark' });
+    const count = 2 + (e.fired % 2) + 2 * state.tuning.volley + more;
+    for (let i = 0; i < count; i++) fireShot(state, from, { offsetX: (i - (count - 1) / 2) * (state.tuning.volley ? 4.4 : 5.4), spread: 0.8, heavy: true, kind });
     emit(state, 'enemyFire', { enemy: e.type, ...from });
     e.fired += 1;
   }
@@ -23,7 +23,7 @@ export function sparks(e, state, from, n = 3) {
 }
 
 /** A wall of ball lightning, open in one marked place. `blow`: the wind pushes the other way. */
-export function wall(e, state, from, blow = false) {
+export function wall(e, state, from, blow = false, { kind } = { kind: 'spark' }) {
   const wait = later(state, 1.45);
   e.telegraph = clamp(e.modeT / wait, 0, 1);
   if (!e.spot) {
@@ -37,7 +37,7 @@ export function wall(e, state, from, blow = false) {
     e.fired = 1;
     for (let x = -15; x <= 15; x += 6) for (let y = 2.5; y < 16; y += 4) {
       if (Math.abs(x - e.spot.x) < 4.8 && Math.abs(y - e.spot.y) < 4) continue;
-      state.enemyShots.push({ id: state.nextId++, x: from.x + (x - from.x) * 0.25, y: from.y + (y - from.y) * 0.25, z: from.z, ...aimAtPoint(from, state, x, y), life: 5, heavy: true, kind: 'spark' });
+      state.enemyShots.push({ id: state.nextId++, x: from.x + (x - from.x) * 0.25, y: from.y + (y - from.y) * 0.25, z: from.z, ...aimAtPoint(from, state, x, y), life: 5, heavy: true, ...(kind && { kind }) });
     }
     emit(state, 'enemyFire', { enemy: e.type, ...from });
   }
@@ -45,7 +45,7 @@ export function wall(e, state, from, blow = false) {
 }
 
 /** One blade of light, `upright` where the ship is, or across the course, high or low. */
-export function blade(e, state, from, upright) {
+export function blade(e, state, from, upright, look = {}) {
   const wait = later(state, 1.25);
   const TIME = 0.5;
   e.telegraph = clamp(e.modeT / wait, 0, 1);
@@ -55,7 +55,7 @@ export function blade(e, state, from, upright) {
   }
   if (!e.fired && e.modeT > wait) {
     e.fired = 1;
-    state.beams.push({ id: state.nextId++, kind: upright ? 'vertical' : 'horizontal', ...e.spot, z: state.player.z, hd: 60, t: TIME, from });
+    state.beams.push({ id: state.nextId++, kind: upright ? 'vertical' : 'horizontal', ...e.spot, z: state.player.z, hd: 60, t: TIME, from, ...look });
     emit(state, 'beam', { x: e.spot.x, y: e.spot.y, z: state.player.z });
   }
   const [beam] = state.beams;

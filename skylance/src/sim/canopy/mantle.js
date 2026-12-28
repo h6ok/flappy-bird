@@ -7,6 +7,7 @@
 import { clamp, damp, smoothstep } from '../../core/math.js';
 import { cry, emit, say } from '../core.js';
 import { blade, healParts, setMode, sparks, wall } from './attacks.js';
+import { spawnEnemy } from '../enemies.js';
 import { HALF, callBolt } from './lightning.js';
 
 const ARRIVE = 4.2;
@@ -26,6 +27,15 @@ const ATTACKS = {
   beat: (e, state) => wall(e, state, mouth(e), true),
   tail: (e, state) => blade(e, state, mouth(e), false),
 };
+
+/** What it does in every mode: heal, and lie in the wind. */
+function settle(e, state, dt, before) {
+  healParts(e, dt);
+  e.tilt = damp(e.tilt, 0, 0.7, dt);
+  e.flap = damp(e.flap, e.mode === 'beat' ? Math.sin(Math.min(1, e.modeT / 1.6) * Math.PI) : 0, 5, dt);
+  e.bank = damp(e.bank, dt > 0 ? clamp((e.x - before) / dt / 14, -1, 1) : 0, 3, dt);
+  e.z = state.player.z - e.ahead;
+}
 
 export const MANTLE = {
   hp: 36,
@@ -55,6 +65,7 @@ export const MANTLE = {
     e.tilt = Math.sign(near.x);
     if (ATTACKS[e.mode] && state.beams.length === 0) setMode(e, 'rest');
     cry(state, e, 'hurt');
+    if (e.dream) return;
     say(state, 'quill', 'It is split open! Now shoot, before it heals!', { once: 'split', urgent: true });
   },
   update(e, state, dt) {
@@ -97,21 +108,24 @@ export const MANTLE = {
         e.boltIn = BOLTS;
         // Its own charge finds the way at last, if nobody shows it.
         const next = e.parts.find((p) => p.hp > 0);
+        if (e.dream) {
+          // There is no storm in a dream, but a lamp hangs below it.
+          e.boltIn = 5.5;
+          spawnEnemy(state, { type: 'beacon', x: e.x + next.x, y: 5.5, path: 'drift' });
+          return settle(e, state, dt, before);
+        }
         callBolt(state, e.missed >= 1 ? { x: e.x + next.x } : {});
         say(state, 'mara', 'Stand under a wing, then get out of the lane!', { once: 'lead', urgent: true });
       }
     }
-    healParts(e, dt);
-    e.tilt = damp(e.tilt, 0, 0.7, dt);
-    e.flap = damp(e.flap, e.mode === 'beat' ? Math.sin(Math.min(1, e.modeT / 1.6) * Math.PI) : 0, 5, dt);
-    e.bank = damp(e.bank, dt > 0 ? clamp((e.x - before) / dt / 14, -1, 1) : 0, 3, dt);
-    e.z = state.player.z - e.ahead;
+    settle(e, state, dt, before);
   },
   onPartDown(_state, e) {
     e.boltIn = 0.8;
   },
-  onDown(state) {
+  onDown(state, e) {
     state.bolts.length = 0;
+    if (e.dream) return;
     say(state, 'tobi', 'We just threw the weather at something. I love this.', { urgent: true });
   },
   onPlayerDown(_state, e) {

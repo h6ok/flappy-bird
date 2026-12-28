@@ -110,7 +110,8 @@ function damagePart(state, e, part, amount) {
   if (part.hp <= 0) {
     part.open = false;
     award(state, 500);
-    emit(state, 'partDown', { id: e.id, enemy: e.type, part: part.name, radius: part.radius, score: 500, ...where });
+    // A lamp does not break, it burns: see deep/light.js.
+    if (ENEMIES[e.type].living !== 'lamp' && e.type !== 'sleeper') emit(state, 'partDown', { id: e.id, enemy: e.type, part: part.name, radius: part.radius, score: 500, ...where });
   }
   if (e.hp <= 0) kill(state, e);
   else {
@@ -123,7 +124,7 @@ function damagePart(state, e, part, amount) {
 }
 
 /**
- * @param {'laser'|'charge'|'bomb'|'mine'|'ram'|'strike'} source shields only yield to heavy hits
+ * @param {'laser'|'charge'|'bomb'|'mine'|'ram'|'strike'|'light'} source shields only yield to heavy hits
  * @param {object} [part] the part that was hit, for machines with parts
  */
 export function damageEnemy(state, e, amount, source = 'laser', part = null) {
@@ -226,6 +227,7 @@ function respawn(state) {
   state.beams.length = 0;
   state.warnings.length = 0;
   state.bolts.length = 0;
+  state.glow = 1;
   for (const e of state.enemies) {
     if (e.type === 'mine' && p.z - e.z < 160) e.hp = 0;
     e.fireIn = Math.max(e.fireIn, PLAYER.respawnShield);

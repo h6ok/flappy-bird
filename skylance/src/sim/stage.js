@@ -1,5 +1,6 @@
 /** The stages in play order; the words of a script are in script.js. */
 import { CANOPY } from './canopy/stage.js';
+import { DEEP } from './deep/stage.js';
 import { REEF } from './reef/stage.js';
 import { VALLEY } from './valley/stage.js';
 import { arch, beam, enemy, flight, gates, item, message, mine, pillar } from './script.js';
@@ -86,6 +87,6 @@ export const STAGES = [
 ];
 
 /** Not for players yet, but they can be started by name. */
-const DRAFTS = [VALLEY, CANOPY];
+const DRAFTS = [VALLEY, CANOPY, DEEP];
 
 export const stageById = (id) => [...STAGES, ...DRAFTS].find((stage) => stage.id === id) ?? STAGES[0];

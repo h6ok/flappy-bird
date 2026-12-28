@@ -6,6 +6,7 @@ import { BOUNDS, DESPAWN_BEHIND, DIFFICULTY, IMPACT, PLAYER, SPAWN_AHEAD, WEAPON
 import { clamp, createRng, damp, lerp, retain, segmentDistanceSq, sphereHitsBox } from '../core/math.js';
 import { chargeBlast, damageArea, damageEnemy, damagePlayer, dropItem, partPosition } from './combat.js';
 import { updateLightning, updateStorm } from './canopy/lightning.js';
+import { setNight, updateLight } from './deep/light.js';
 import { gust, updateWind } from './canopy/wind.js';
 import { at, emit, findEnemy, fireShot, say, updateRadio } from './core.js';
 import { ENEMIES, spawnEnemy } from './enemies.js';
@@ -64,6 +65,10 @@ export function createGame({ stage, seed = 1, difficulty = 'normal' } = {}) {
     bolts: [], // strikes on their way, see canopy/lightning.js
     storm: null, // lightning along the course {left, every, next}
     wind: { x: 0, y: 0, toX: 0, toY: 0, left: 0 }, // m/s that push the ship
+    night: false, // the light of the ship ebbs away, see deep/light.js
+    glow: 1, // that light, 1..0
+    gnaw: 0, // seconds until the dark bites
+    wave: null, // of the lamp lit last {x, y, z, downed}
     bossId: null,
     stats: {
       shotsFired: 0, shotsHit: 0, damageTaken: 0, maxChain: 0, itemsCollected: 0, formations: 0, enemiesSpawned: 0, gates: 0,
@@ -98,6 +103,7 @@ export function drainEvents(state) {
 const WEATHER = {
   weather: (state, { rain, ceiling, seconds }) => emit(state, 'weather', { rain, ceiling, seconds }),
   gust: (state, { x, y, seconds }) => gust(state, x, y, seconds),
+  night: (state, { on }) => setNight(state, on),
   storm: (state, { count, every }) => { state.storm = { left: count, every, next: 0 }; },
 };
 
@@ -130,6 +136,7 @@ function spawn(state) {
   if (state.bossId === null && state.distance >= state.stage.length) {
     state.pending.length = 0;
     state.storm = null;
+    setNight(state, false);
     const boss = spawnEnemy(state, { type: state.stage.boss, x: 0, y: 9 }, state.player.z - 66);
     state.bossId = boss.id;
     emit(state, 'boss', { id: boss.id, ...at(boss) });
@@ -509,7 +516,7 @@ function updateHazards(state, dt) {
   retain(state.warnings, (w) => w.t > 0);
   for (const b of state.beams) {
     if (Math.abs(p.x - b.x) < b.hw + PLAYER.radius * 0.6 && Math.abs(p.y - b.y) < b.hh + PLAYER.radius * 0.6) {
-      damagePlayer(state, IMPACT.beam, 'beam');
+      damagePlayer(state, b.harm ?? IMPACT.beam, 'beam');
       break; // losing a life clears the beams
     }
   }
@@ -572,6 +579,7 @@ export function step(state, input, dt) {
     updateStorm(state, dt);
     moveEnemies(state, dt);
     updateLightning(state, dt);
+    updateLight(state, dt);
     fireWeapons(state, input, dt);
     moveShots(state, dt);
     passGates(state);

@@ -42,13 +42,14 @@ export function createPilot({ reaction = 0.28, error = 1.7, attention = 0.8, dod
     let bestCost = Infinity;
     for (const e of state.enemies) {
       if (e.hp <= 0 || e.type === 'omen' || e.mode === 'roost') continue;
+      const lamp = e.type === 'beacon' && attention > 0.6 && (state.night || state.enemies.length > 4 || state.bossId !== null);
       for (const part of e.parts ?? [null]) {
         if (part && !part.open) continue;
         const x = e.x + (part?.x ?? 0);
         const y = e.y + (part?.y ?? 0);
         const range = p.z - e.z - (part?.z ?? 0);
         if (range < 18 || range > 140 || Math.abs(x) > 40 || y > 30) continue;
-        const cost = range * 0.3 + Math.abs(x - p.x) + Math.abs(y - p.y) + (e.type === 'mine' ? 12 : e.type === 'pod' ? 40 : 0);
+        const cost = range * 0.3 + Math.abs(x - p.x) + Math.abs(y - p.y) + (e.type === 'mine' ? 12 : e.type === 'pod' ? 40 : 0) - (lamp ? 40 : 0);
         if (cost < bestCost) {
           bestCost = cost;
           best = { x, y, range, shield: e.shield > 0 || e.type === 'pod' || (e.type === 'moth' && attention > 0.6) };

@@ -5,6 +5,9 @@ import { MANTLE } from './canopy/mantle.js';
 import { NIMBUS } from './canopy/nimbus.js';
 import { RAY } from './canopy/ray.js';
 import { SHRIKE } from './canopy/shrike.js';
+import { BEACON } from './deep/beacon.js';
+import { RIDGE } from './deep/ridge.js';
+import { SLEEPER } from './deep/sleeper.js';
 import { emit, fireFan, fireShot, say, warn } from './core.js';
 import { HARROW } from './harrow.js';
 import { pathDuration, samplePath } from './paths.js';
@@ -236,6 +239,10 @@ export const ENEMIES = {
   eel: EEL,
   mantle: MANTLE,
   nimbus: NIMBUS,
+  // The deep. Dreams are creatures of the other stages with `dream` in their entry.
+  beacon: BEACON,
+  ridge: RIDGE,
+  sleeper: SLEEPER,
 };
 
 for (const type of Object.values(ENEMIES)) type.update ??= (e, state) => e.path && followPath(e, state);
@@ -272,6 +279,9 @@ export function createEnemy(id, entry, z) {
     keep: Boolean(type.keep || entry.path), // leaves on its own, even from behind the ship
     done: false,
     harmless: false,
+    dream: entry.dream ?? false,
+    size: entry.size ?? 1,
+    eye: entry.eye ?? false,
   };
   type.create?.(enemy);
   return enemy;
@@ -284,7 +294,9 @@ export function spawnEnemy(state, entry, z = state.player.z - 150) {
   const enemy = createEnemy(state.nextId++, entry, z);
   if (enemy.parts) toughen(enemy, state.tuning.bossHp);
   state.enemies.push(enemy);
-  if (!isBystander(ENEMIES[entry.type], entry)) state.stats.enemiesSpawned += 1;
+  // A dream stands up to more shots; it wants light.
+  if (entry.dream && !enemy.parts) enemy.hp = enemy.maxHp = enemy.hp * 2;
+  if (!entry.brood && !isBystander(ENEMIES[entry.type], entry)) state.stats.enemiesSpawned += 1;
   if (entry.group) {
     const group = (state.groups[entry.group] ??= { total: entry.groupSize, down: 0, reward: entry.reward ?? null });
     group.total = entry.groupSize;
