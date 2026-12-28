@@ -42,6 +42,7 @@ const vertexShader = /* glsl */ `
     // Hostile fire that has passed the craft fades before it fills the screen.
     bool hostile = aStyle.x == 2.0 || aStyle.x == 5.0;
     vNear = smoothstep(9.0, 20.0, a.w);
+    if (aStyle.x == 2.0) vNear = aStyle.y < 1.0 ? 1.0 : smoothstep(8.0, 15.0, a.w); // only heavy fire is large enough to blind
     if (hostile) vColor.a *= smoothstep(2.0, 8.0, a.w);
     if (aStyle.x == 5.0) {
       // A glob is large: past the craft it shrinks and is gone. That is about 10 m
@@ -127,7 +128,7 @@ const fragmentShader = /* glsl */ `
       float ring = step(1.0, vStyle.y) * smoothstep(0.72, 0.8, h) * (1.0 - smoothstep(0.88, 0.97, h));
       light += vec3(4.5, 1.1, 0.05) * ring * pulse;
       cover = max(cover, ring * 0.9) * strength;
-      light *= strength;
+      light *= strength * mix(0.2, 1.0, vNear); // without its glare it still reads
     } else if (vStyle.x < 3.5) {
       // Exhaust: a hot throat, shock diamonds, then a thin tongue.
       float lick = sin(along * 21.0 - uTime * 70.0 + vStyle.y * 40.0) * 0.5 + sin(along * 47.0 - uTime * 113.0) * 0.5;

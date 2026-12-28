@@ -40,6 +40,10 @@ export function createEnemyViews(scene) {
 
   function viewOf(id, type) {
     let view = views.get(id);
+    if (view && view.type !== type) { // a new game counts its ids from the start again
+      release(view);
+      view = null;
+    }
     if (!view) {
       const rig = spare[type]?.pop() ?? createRig(models[type]);
       rig.object.rotation.set(0, 0, 0, 'YXZ');
@@ -56,6 +60,10 @@ export function createEnemyViews(scene) {
     }
     view.seen = frame;
     return view;
+  }
+
+  function release(view) {
+    (spare[view.type] ??= []).push(view.rig);
   }
 
   /** World position of an attachment point; the joints must be up to date. */
@@ -232,7 +240,7 @@ export function createEnemyViews(scene) {
       for (const [id, view] of views) {
         if (view.seen === frame) continue;
         views.delete(id);
-        (spare[view.type] ??= []).push(view.rig);
+        release(view);
       }
       telegraphs.update(state, time);
       now = time;
