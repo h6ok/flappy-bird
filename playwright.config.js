@@ -6,6 +6,8 @@ const browserName = process.env.E2E_BROWSER ?? 'chromium';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // Two Firefox windows on one CI screen starve each other: one stood still for up to a minute while the other played.
+  workers: browserName === 'firefox' ? 1 : undefined,
   // CI machines draw in software and differ twofold in speed; these tests check behaviour, not speed.
   timeout: 60_000,
   expect: { timeout: 15_000 },
