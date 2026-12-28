@@ -9,6 +9,8 @@ import { blend, dice, fbm, hash, mix, noise, smooth, tone } from '../sculpt.js';
 export const TAU = Math.PI * 2;
 export const FIBRE = 0;
 export const HIDE = 0.5;
+/** Hide that has begun to run: it shines. */
+export const SLIME = 0.65;
 export const FLESH = 1;
 
 /** Dusk colours: earth, old blood, bone, slate, tarnished gold. Nothing sweet. */
@@ -22,6 +24,7 @@ export const HUES = {
   wood: { cap: [0x241a12, 0x5e4a34], gill: 0x4a3c2a, stem: [0x1d1610, 0x64523c] },
 };
 const mossy = tone(0x3f4d1c);
+const ROTTEN = tone(0x17140b);
 
 /** A stem from the ground up: thick at the foot, bent by its own weight. */
 export function stalk(height, { lean = [0, 0], bow = 0.05, seed = 1, x = 0, z = 0, foot = -6, steps = 12 }) {
@@ -69,11 +72,13 @@ export function raggedRim({ seed, lobes = 4, wave = 0.1, tears = 4, tear = 0.25 
 /**
  * A cap with hide above and gills below.
  * @param {number[]} at where the stem meets it
+ * `rot` 0..1 blackens it from the rim inwards and makes it slimy; `blades` is how many thin gills it has, long and
+ * short by turns, for a cap that is seen from right below (otherwise every other column is one).
  * @param {(share: number) => number} rise height of the hide above that point, as a share of the radius, from the middle to the rim
  */
 export function cap(shell, at, radius, rise, {
   hue, seed = 0, wide = 128, rows = 10, tilt = [0, 0], rim = {}, neck = 0.14, thick = 0.07, gill = 0.12, glow = 0.8, folds = 0.03, sway = 0,
-  oval = 1, dirt = 0.5, gills = true, crust = 1,
+  oval = 1, dirt = 0.5, gills = true, crust = 1, rot = 0, blades = 0,
 }) {
   const { cap: skin, gill: under } = HUES[hue];
   const [dark, light] = skin.map(tone);
@@ -101,8 +106,14 @@ export function cap(shell, at, radius, rise, {
     const ring = noise(share * 9 + seed, u * 3, 1);
     let color = blend(dark, light, smooth(0.25, 0.8, mottle * 0.75 + ring * 0.4 - 0.05 + smooth(0.75, 1, share) * 0.3));
     color = blend(color, mossy, dirt * smooth(0.55, 0.72, fbm(p[0] * 0.15, 5 + seed, p[2] * 0.15)) * (1 - share * 0.5));
-    return { color, field: HIDE, thin: 0.2 + smooth(0.6, 1, share) * 0.6, sway: sway * share * share, glow: smooth(0.92, 1, share) * 0.3 * glow, shade: 0.7 + mottle * 0.4 };
+    const foul = rot * smooth(0.45, 0.62, share * 0.42 + noise(u * 6 + seed, share * 4, 12) * 0.5 + rot * 0.12);
+    color = blend(color, ROTTEN, foul * 0.85);
+    return { color, field: foul > 0.35 ? SLIME : HIDE, thin: (0.2 + smooth(0.6, 1, share) * 0.6) * (1 - foul * 0.6), sway: sway * share * share, glow: smooth(0.92, 1, share) * 0.3 * glow, shade: 0.7 + mottle * 0.4 };
   });
+  if (blades) {
+    lamellae(shell, at, radius, place, { pale, seed, blades, rows, neck, thick, gill, glow });
+    return { place, edge };
+  }
   // Below it: every other column hangs down, and that makes the gills.
   shell.grid(wide, Math.max(4, Math.round(rows * 0.75)), (u, v, column) => {
     const share = mix(1, neck, v);
@@ -119,6 +130,37 @@ export function cap(shell, at, radius, rise, {
     };
   }, { face: 'down' });
   return { place, edge };
+}
+
+/** Thin gills on a ceiling: long ones that reach the stem, short ones between them, bent, nibbled, some of them torn out. */
+function lamellae(shell, at, radius, place, { pale, seed, blades, rows, neck, thick, gill, glow }) {
+  /** How deep a gill hangs: 1 long, less towards its inner end. */
+  const deep = (i, share) => {
+    const inner = i % 4 === 0 ? neck : i % 2 ? 0.66 : 0.4;
+    const torn = noise(i * 0.21 + seed, share * 5, 31) > 0.7 ? 0.35 : 1;
+    const nibbled = 0.72 + 0.4 * noise(i * 1.7 + seed, share * 16, 7) + 0.16 * (hash(i, seed) - 0.5);
+    return smooth(inner - 0.02, inner + 0.16, share) * smooth(1.0, 0.86, share) * mix(1, 0.62, share) * torn * nibbled;
+  };
+  shell.grid(blades * 3, rows, (u, v, column) => {
+    const share = mix(1, neck, v);
+    const i = Math.floor(column / 3);
+    const at3 = column % 3; // two columns for the ceiling between, one for the edge of the blade
+    const wander = (noise(i * 0.13 + seed, share * 4, 3) - 0.5) * 2.2 + (noise(i * 0.9 + seed, share * 9, 5) - 0.5) * 0.7;
+    const [x, y, z] = place((i + [0.24, 0.76, 1][at3] + wander) / blades, share);
+    const body = thick * radius * smooth(1.02, 0.6, share) ** 0.7;
+    const hang = at3 === 2 ? 0.02 + deep(i, share) : 0.02;
+    return [at[0] + x, at[1] + y - body - hang * gill * radius, at[2] + z];
+  }, (u, v, p, column) => {
+    const share = mix(1, neck, v);
+    const lower = column % 3 === 2 ? 1 : 0;
+    const patch = noise(u * 9 + seed, v * 3, 6);
+    const stain = smooth(0.52, 0.7, noise(u * 21 + seed, v * 5, 14));
+    const color = blend(pale.map((c) => c * 0.3), pale, lower * 0.75 + patch * 0.35);
+    return {
+      color: blend(color, ROTTEN, stain * 0.6), field: FLESH, thin: 0.65,
+      glow: glow * mix(1, 0.12, lower) * (0.35 + patch * 0.95) * mix(0.55, 1, smooth(0.95, 0.4, share)) * (1 - stain * 0.75), shade: mix(0.3, 1, lower),
+    };
+  }, { face: 'down' });
 }
 
 /** What is left of the veil: a torn sleeve that hangs from the stem. */

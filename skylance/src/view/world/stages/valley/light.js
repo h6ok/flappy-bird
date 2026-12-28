@@ -44,7 +44,8 @@ export const VALLEY_HEAD = /* glsl */ `
     float veil = 1.0 - exp(-dist * uMist.x * mean * banks);
     vec3 air = lowSky(horizon, normalize(vec3(dir.x, 0.02, dir.z)));
     c = mix(c, air, veil);
-    return inHaze(c, horizon, dir, dist, fogNear, fogFar);
+    // High up it is the dome that shows through, not the bright low sky.
+    return inHaze(c, mix(horizon, zenith, smoothstep(0.06, 0.55, dir.y) * 0.75), dir, dist, fogNear, fogFar);
   }
   /** How strongly living light burns at a place: slow breath, the craft, and rings from hits. */
   float awake(vec3 p) {
@@ -190,6 +191,16 @@ export function createValleyMaterial(uniforms, skin, { fade, lite } = {}) {
         edge *= edge;
         edge *= edge * shade;
         c += lowSky(horizon, reflect(-view, n)) * edge * 0.13;
+        #ifndef VALLEY_LITE
+          // Slime shines where the low sky lies behind it.
+          float wet = smoothstep(0.54, 0.62, vStuff) * (1.0 - smoothstep(0.68, 0.76, vStuff)) * close;
+          if (wet > 0.0) {
+            float gloss = max(dot(reflect(-view, n), normalize(BACK_DIR + vec3(0.0, 0.5, 0.0))), 0.0);
+            gloss *= gloss;
+            gloss *= gloss;
+            c += (rim * rimPower * gloss * gloss * 0.35 + horizon * gloss * 0.18) * wet * shade;
+          }
+        #endif
 
         // Gills and cracks give off a pale light, the colour of old bones and limes.
         float burn = vGlow * uGlow;

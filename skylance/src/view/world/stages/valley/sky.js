@@ -51,9 +51,9 @@ export function createFarGrowth(uniforms, geometry, count, seed, { near, far, si
     uniforms,
     vertexShader: /* glsl */ `
       ${VALLEY_HEAD}
-      attribute vec4 shape, life;
-      varying vec3 vDir, vNormalW;
-      varying float vHaze, vUp, vGlow;
+      attribute vec4 shape, tint, life;
+      varying vec3 vDir, vNormalW, vPlace;
+      varying float vHaze, vUp, vGlow, vShade;
       void main() {
         vec4 world = instanceMatrix * vec4(position, 1.0);
         float middle = mod(instanceMatrix[3].z + uTravel * 0.25, ${DEPTH.toFixed(1)}) - ${DEPTH.toFixed(1)} + uBehind;
@@ -61,21 +61,31 @@ export function createFarGrowth(uniforms, geometry, count, seed, { near, far, si
         vHaze = smoothstep(${(DEPTH * 0.2).toFixed(1)}, ${DEPTH.toFixed(1)}, abs(middle) + uBehind * 0.5);
         vUp = world.y;
         vGlow = life.x;
+        vShade = tint.a * (0.4 + 1.6 * dot(tint.rgb * tint.rgb, vec3(0.4)));
+        vPlace = position + instanceMatrix[3].xxx;
         vNormalW = mat3(instanceMatrix) * shape.xyz;
         vDir = world.xyz - cameraPosition;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
       ${VALLEY_HEAD}
-      varying vec3 vDir, vNormalW;
-      varying float vHaze, vUp, vGlow;
+      varying vec3 vDir, vNormalW, vPlace;
+      varying float vHaze, vUp, vGlow, vShade;
       void main() {
         vec3 dir = normalize(vDir);
         vec3 n = normalize(vNormalW);
-        vec3 c = mountain * (0.65 + 0.5 * max(dot(n, KEY_DIR) * 0.6 + 0.4, 0.0));
+        if (dot(n, dir) > 0.2) n = -n;
+        // Streaks down the stems and over the hides, and rags of old silk in the nest.
+        float streak = texture2D(tile, vec2((vPlace.x + vPlace.z) * 0.045, vPlace.y * 0.008)).a;
+        float rag = texture2D(tile, vec2(vPlace.x + vPlace.y * 0.4, vPlace.z - vPlace.y * 0.7) * 0.021).b;
+        vec3 c = mountain * (0.25 + 0.75 * max(dot(n, KEY_DIR) * 0.7 + 0.3, 0.0)) * (0.5 + vShade) * (0.45 + 1.1 * streak);
+        c += rim * rimPower * (max(dot(n, BACK_DIR), 0.0) * 0.045);
+        c = mix(c, horizon * 0.62, uNest * 0.55 * smoothstep(0.5, 0.75, rag + 0.1 * n.y));
         c += vec3(0.4, 0.55, 0.18) * vGlow * uGlow * 0.12;
-        float mist = 1.0 - smoothstep(10.0, 90.0, vUp);
-        gl_FragColor = vec4(mix(c, lowSky(horizon, dir), max(vHaze, 0.3 + mist * 0.6)), 1.0);
+        // Mist lies between them in sheets, thickest at the ground.
+        float sheet = texture2D(tile, vec2(atan(dir.x, -dir.z) * 0.9 + uTime * 0.0015, vUp * 0.0035)).a - 0.5;
+        float mist = 1.0 - smoothstep(5.0, 150.0, vUp + sheet * 90.0);
+        gl_FragColor = vec4(mix(c, mix(lowSky(horizon, dir), zenith, smoothstep(0.02, 0.5, dir.y)), max(vHaze, 0.2 + mist * 0.75)), 1.0);
         ${VALLEY_TAIL}
       }`,
   }), count);
@@ -96,11 +106,13 @@ export function createFarGrowth(uniforms, geometry, count, seed, { near, far, si
 }
 
 /** Where the second lamp stands: seen from the clearing before the nest, and coming no nearer than this. */
-const LAMP = { x: -112, y: 6, size: 1.9, seen: 4900, near: 5400, from: 600, to: 400 };
+const LAMP = { x: -112, narrowX: -52, y: 6, size: 1.9, seen: 4900, near: 5400, from: 600, to: 400 };
+/** Its light: half sizes in metres, and where the lens is as a share of its height. */
+const HALO = { wide: 330, high: 190, lens: 0.86 };
 
 /** The second lamp, overgrown, a long way behind the nest. Its lens still holds a little light. */
 export function createLamp(uniforms, geometry) {
-  const own = { uLens: { value: 0 }, uThere: { value: 0 } };
+  const own = { uLens: { value: 0 }, uThere: { value: 0 }, uFreed: { value: 0 }, uTurn: { value: 0 } };
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...uniforms, ...own },
@@ -140,14 +152,57 @@ export function createLamp(uniforms, geometry) {
   mesh.renderOrder = 8;
   mesh.scale.setScalar(LAMP.size);
   mesh.rotation.y = 0.6;
+  // Its light in the mist: a wide halo, and two faint beams that begin to turn again.
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, ...own },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xy;
+        vec4 mv = viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mv.xy += position.xy * vec2(${HALO.wide.toFixed(1)}, ${HALO.high.toFixed(1)});
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${VALLEY_HEAD}
+      uniform float uThere, uFreed, uTurn;
+      varying vec2 vAt;
+      void main() {
+        vec2 p = vAt * vec2(${(HALO.wide / HALO.high).toFixed(3)}, 1.0);
+        float r = length(p);
+        float edge = 1.0 - smoothstep(0.55, 1.0, length(vAt));
+        float glow = exp(-r * 9.0) * (0.35 + 1.3 * uFreed) + exp(-r * 2.6) * 0.42 * uFreed;
+        // A beam seen from the side is long, towards us it is short and wide.
+        float swing = cos(uTurn);
+        float reach = max(abs(swing), 0.12);
+        float along = p.x * sign(swing + 0.0001);
+        float beam = exp(-abs(p.y) / (0.02 + 0.09 * abs(p.x))) * exp(-abs(p.x) / (1.5 * reach)) * mix(0.35, 1.0, smoothstep(-0.05, 0.05, along));
+        glow += beam * 0.42 * uFreed;
+        gl_FragColor = vec4(vec3(1.0, 0.93, 0.7) * glow * edge * uThere, 1.0);
+        ${VALLEY_TAIL}
+      }`,
+  }));
+  geometry.computeBoundingBox();
+  halo.position.y = geometry.boundingBox.max.y * HALO.lens;
+  halo.scale.setScalar(1 / LAMP.size);
+  halo.frustumCulled = false;
+  halo.renderOrder = 9;
+  mesh.add(halo);
+  let { x } = LAMP;
   return {
     object: mesh,
-    /** @param {number} distance along the rail @param {number} freed 0..1, whether the nest has been left in peace */
-    update(distance, freed) {
+    /** @param {number} narrow 0..1, on a tall screen it stands closer to the way */
+    setNarrow(narrow) { x = THREE.MathUtils.lerp(LAMP.x, LAMP.narrowX, narrow); },
+    /** @param {number} distance along the rail @param {number} freed 0..1, whether the nest has been left in peace @param {number} turn of its beams */
+    update(distance, freed, turn) {
       const there = THREE.MathUtils.smoothstep(distance, LAMP.seen, LAMP.near);
       own.uThere.value = there;
-      own.uLens.value = there * (0.45 + 0.5 * freed);
-      mesh.position.set(LAMP.x, LAMP.y, -distance - THREE.MathUtils.lerp(LAMP.from, LAMP.to, there));
+      own.uLens.value = there * (0.45 + 2.2 * freed);
+      own.uFreed.value = freed;
+      own.uTurn.value = turn;
+      halo.visible = there > 0;
+      mesh.position.set(x, LAMP.y, -distance - THREE.MathUtils.lerp(LAMP.from, LAMP.to, there));
       mesh.visible = there > 0;
     },
   };

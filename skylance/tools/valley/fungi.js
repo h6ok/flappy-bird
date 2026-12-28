@@ -1,7 +1,7 @@
 /** Everything that grows in Spore Valley. Each builder takes `q`: 1 for close by, less for far away. */
 import { Shell, unit } from '../shell.js';
 import { blend, dice, fbm, hash, mix, noise, smooth, tone } from '../sculpt.js';
-import { FIBRE, FLESH, HIDE, HUES, TAU, cap, root, shelf, skirt, snag, stalk, stem, strand } from './parts.js';
+import { FIBRE, FLESH, HIDE, HUES, SLIME, TAU, cap, root, shelf, skirt, snag, stalk, stem, strand } from './parts.js';
 
 const even = (n) => Math.max(8, Math.round(n / 2) * 2);
 /** Heights of a hide from the middle to the rim. */
@@ -139,7 +139,8 @@ function crowd({ height, radius, count, seed, hue, spread, shape = SAG }) {
       const r = radius * mix(1, 0.6, far) * roll(0.8, 1.15);
       const path = stalk(h, { x, z, lean, seed: seed + i, steps: Math.round(5 + 6 * q), bow: 0.08 });
       stem(s, path, r * 0.2, r * 0.14, { hue, seed: seed + i, wide: even(8 + 4 * q), swell: 1.3 });
-      cap(s, path[path.length - 1], r, shape, { hue, seed: seed + i, wide: even(64 * (q < 1 ? q : 1)), rows: q < 1 ? 3 : 7, tilt: [-Math.cos(a) * 0.35 * far, -Math.sin(a) * 0.35 * far], rim: { wave: 0.18, tears: 3, tear: 0.25 }, neck: 0.16, glow: 0.8, dirt: 0.8 });
+      const { place } = cap(s, path[path.length - 1], r, shape, { hue, seed: seed + i, wide: even(64 * (q < 1 ? q : 1)), rows: q < 1 ? 3 : 7, tilt: [-Math.cos(a) * 0.35 * far, -Math.sin(a) * 0.35 * far], rim: { wave: 0.3, tears: 5, tear: 0.5 }, neck: 0.16, glow: 0.8, dirt: 0.8, rot: 0.35 + 0.65 * hash(i, seed) });
+      drip(s, path[path.length - 1], r, place, { seed: seed + i * 7, count: q < 1 ? 2 : 6, long: r * 0.55, q });
     }
     return s.finish(radius * 0.7);
   };
@@ -234,7 +235,7 @@ function elder({ off, height, radius, seed, hue, gills = 110 }) {
     const path = stalk(height, { x: off, lean: [-off * 0.12, 0], bow: 0.03, seed, foot: -7, steps: Math.round(8 + 14 * q) });
     stem(s, path, radius * 0.13, radius * 0.1, { hue, seed, wide: even(14 + 26 * q), flutes: 11, swell: 1.9, glow: 0.3 });
     const top = path[path.length - 1];
-    cap(s, top, radius, SAG, { hue, seed, wide: even(gills * 2 * (q < 1 ? q * 0.6 : 1)), rows: Math.round(5 + 11 * q), tilt: [0.03, 0], rim: { wave: 0.12, tears: 8, tear: 0.2 }, neck: 0.1, thick: 0.05, gill: 0.09, glow: 1, dirt: 0.9 });
+    cap(s, top, radius, SAG, { hue, seed, wide: even(gills * 2 * (q < 1 ? q * 0.6 : 1)), rows: Math.round(5 + 11 * q), tilt: [0.03, 0], rim: { wave: 0.12, tears: 8, tear: 0.2 }, neck: 0.1, thick: 0.05, gill: 0.085, glow: 1, dirt: 0.9, rot: 0.5, blades: q < 1 ? even(gills * 0.6) : gills });
     for (const i of [0, 1]) skirt(s, path[Math.round(path.length * (0.86 - i * 0.2))], radius * 0.125, radius * 0.18, 2.1 - i * 0.4, { hue, seed: seed + i, wide: even(70 * q) });
     for (let i = 0; i < 34 * (q < 1 ? 0.5 : 1); i += 1) {
       const a = roll(0, TAU);
@@ -437,18 +438,48 @@ const small = (build, reach = 1.2) => (q) => {
   build(s, q);
   return s.finish(reach);
 };
+/** Slime that runs off the rim of a cap in threads. @param {(u: number, share: number) => number[]} place what `cap` returned */
+function drip(s, at, r, place, { seed, count, long, q }) {
+  const roll = dice(seed + 5);
+  for (let i = 0; i < count; i += 1) {
+    const [x, y, z] = place(roll(0, 1), roll(0.85, 0.99));
+    const from = [at[0] + x, at[1] + y, at[2] + z];
+    const l = Math.min(long * roll(0.4, 1.3), from[1] - 0.05);
+    if (l < 0.1) continue;
+    const w = r * roll(0.018, 0.04);
+    // Thin, with a drop at its end.
+    s.tube([0, 0.35, 0.75, 0.93, 1].map((t) => [from[0], from[1] - l * t, from[2]]), q < 1 ? 3 : 5, (_, v) => w * [1.5, 0.6, 0.45, 1.6, 0.2][Math.round(v * 4)], (_, v) => ({
+      color: tone(0x3a3a1c), field: SLIME, thin: 0.9, glow: 0.12 * v, sway: 0.25 * v, shade: 0.8,
+    }));
+  }
+}
+/**
+ * Small caps, none of them sound: most lean, some have slumped down one side, are
+ * torn to the middle or have lost their cap, and all of them run at the rim.
+ */
 const tuft = (hue, seed, count, height, r, shape = SAG) => small((s, q) => {
   const roll = dice(seed);
+  const [side, down] = [roll(0, TAU), roll(0.25, 0.45)]; // the way they have all given in
   for (let i = 0; i < count; i += 1) {
-    const a = i * 2.4 + seed;
-    const far = Math.sqrt(i / count);
-    const h = height * roll(0.45, 1.05) * (1 - far * 0.4);
-    const x = Math.cos(a) * far * height * 0.6;
-    const z = Math.sin(a) * far * height * 0.6;
-    const lean = [x * 0.5, z * 0.5];
-    const path = stalk(h, { x, z, lean, foot: -0.6, seed: seed + i, steps: q < 1 ? 3 : 6 });
-    stem(s, path, r * 0.16, r * 0.1, { hue, seed: i, wide: q < 1 ? 4 : 7, sway: 0.25 });
-    cap(s, path[path.length - 1], r * roll(0.6, 1.1), shape, { hue, seed: seed + i, wide: q < 1 ? 10 : 28, rows: q < 1 ? 2 : 5, tilt: [lean[0] * 0.15, lean[1] * 0.15], rim: { wave: 0.2, tears: 2, tear: 0.3 }, neck: 0.12, glow: 1, dirt: 0.3 });
+    const a = i * 2.4 + seed + roll(-0.7, 0.7);
+    const far = Math.sqrt((i + roll(0, 0.8)) / count);
+    const h = height * roll(0.35, 1.15) * (1 - far * 0.45);
+    const [x, z] = [Math.cos(a) * far * height * 0.7, Math.sin(a) * far * height * 0.7];
+    const lean = [x * 0.5 + Math.cos(side) * h * down * roll(0.4, 1.6), z * 0.5 + Math.sin(side) * h * down * roll(0.4, 1.6)];
+    const path = stalk(h, { x, z, lean, foot: -0.6, seed: seed + i, steps: q < 1 ? 3 : 7, bow: 0.16 });
+    stem(s, path, r * roll(0.13, 0.22), r * 0.09, { hue, seed: i, wide: q < 1 ? 4 : 7, sway: 0.25 });
+    const fate = i % 4; // 0 leans, 1 has slumped, 2 is torn, 3 is a bare stump or a flat one
+    if (fate === 3 && i % 8 === 3) continue;
+    const big = r * roll(0.55, 1.25);
+    const slump = fate === 1 ? 0.85 : fate === 3 ? 0.15 : 0.4;
+    const tilt = [-Math.cos(side) * slump * roll(0.7, 1.2), -Math.sin(side) * slump * roll(0.7, 1.2)];
+    const sunk = fate === 1 ? (v) => 0.12 - 0.75 * v ** 1.6 : fate === 3 ? (v) => 0.02 - 0.12 * v * v : shape;
+    const top = path[path.length - 1];
+    const { place } = cap(s, top, big, sunk, {
+      hue, seed: seed + i, wide: q < 1 ? 12 : 36, rows: q < 1 ? 2 : 6, tilt, oval: roll(0.65, 1), neck: 0.12, glow: 0.7, dirt: 0.5, folds: 0.09, crust: 1.8, rot: roll(0.55, 1),
+      rim: { wave: 0.42, tears: fate === 2 ? 7 : 4, tear: fate === 2 ? 0.85 : 0.5 },
+    });
+    drip(s, top, big, place, { seed: seed + i, count: q < 1 ? 0 : 4, long: h * 0.45, q });
   }
 });
 const fern = (seed, count, long) => small((s, q) => {
@@ -527,7 +558,7 @@ export const GROWTH = {
   veil: [gate({ half: 40, crown: 41, thick: 3.2, seed: 23, strands: 4, free: 25, hang: 110, reach: [10, 34], caps: 5 }), 0.4],
   arch: [gate({ half: 15, crown: 21, thick: 2.2, seed: 41, strands: 4, hang: 22, reach: [3, 10], caps: 7 }), 0.4],
   loom: [loom, 0.4],
-  elder: [elder({ off: 64, height: 60, radius: 66, seed: 19, hue: 'blood', gills: 170 }), 0.4],
+  elder: [elder({ off: 64, height: 60, radius: 66, seed: 19, hue: 'blood', gills: 170 }), 0.72],
   tuftLow: [tuft('umber', 61, 9, 1.7, 0.75), 0.4],
   tuftPale: [tuft('bone', 67, 6, 2.2, 0.95, DISH), 0.4],
   bloodLow: [tuft('blood', 71, 4, 2.8, 1.7, FLAT), 0.4],
