@@ -36,7 +36,7 @@ export function openPack(buffer) {
 /**
  * Fetch a file once and report how much has arrived.
  * @param {URL} url @param {(share: number) => void} onProgress
- * @param {number} [about] its rough size in bytes, for the progress when a server announces only the compressed size
+ * @param {number} [about] its size in bytes, for when a server announces only the compressed size; a wrong one costs memory, nothing else
  */
 export async function fetchFile(url, onProgress = () => {}, about = 0) {
   const response = await fetch(url);
@@ -45,20 +45,21 @@ export async function fetchFile(url, onProgress = () => {}, about = 0) {
   const whole = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length'));
   const total = whole || about;
   if (!response.body) return response.arrayBuffer();
-  const parts = [];
+  let bytes = new Uint8Array(total || 1 << 16);
   let at = 0;
   const reader = response.body.getReader();
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    parts.push(part.value);
-    at += part.value.length;
+    const end = at + part.value.length;
+    if (end > bytes.length) {
+      const larger = new Uint8Array(Math.max(end, bytes.length * 1.5));
+      larger.set(bytes.subarray(0, at));
+      bytes = larger;
+    }
+    bytes.set(part.value, at);
+    at = end;
     if (total) onProgress(Math.min(1, at / total));
   }
   if (at < whole) throw new Error(`${url.pathname}: ${at} of ${whole} bytes`);
-  const bytes = new Uint8Array(at);
-  let to = 0;
-  for (const part of parts) {
-    bytes.set(part, to);
-    to += part.length;
-  }
-  return bytes.buffer;
+  // With the right size given, the file is in memory only once.
+  return at === bytes.length ? bytes.buffer : bytes.buffer.slice(0, at);
 }

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ALL_LINES, bossLines } from './boss-radio.js';
 import { radioLine, t } from './i18n.js';
 import { settings } from './settings.js';
 import en from './text/en.js';
@@ -9,14 +10,15 @@ const flatten = (node, path = '') => Object.entries(node).flatMap(([key, value])
   (typeof value === 'object' ? flatten(value, `${path}${key}.`) : [[path + key, value]]));
 const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
 
-/** Every line the rules can put on the radio, read from their source. */
+/** Every line the rules can put on the radio, read from their source, and what the crew says to creatures. */
 function radioLines() {
   const directory = new URL('../sim/', import.meta.url);
   const source = readdirSync(directory, { recursive: true }).filter((name) => name.endsWith('.js') && !name.endsWith('.test.js'))
     .map((name) => readFileSync(new URL(name, directory), 'utf8')).join('\n');
   const text = String.raw`(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")`;
   const patterns = [String.raw`\bsay\(\s*\w+,\s*'\w+',\s*${text}`, String.raw`\bmessage\(\s*\d+,\s*'\w+',\s*${text}`, String.raw`speaker: '\w+',\s*text: ${text}`];
-  return patterns.flatMap((pattern) => [...source.matchAll(new RegExp(pattern, 'g'))].map(([, a, b]) => (a ?? b).replace(/\\(.)/g, '$1')));
+  const spoken = patterns.flatMap((pattern) => [...source.matchAll(new RegExp(pattern, 'g'))].map(([, a, b]) => (a ?? b).replace(/\\(.)/g, '$1')));
+  return [...spoken, ...ALL_LINES.map(([, line]) => line)];
 }
 
 afterEach(() => { settings.language = 'en'; });
@@ -35,6 +37,13 @@ describe('translations', () => {
     expect(lines.length).toBeGreaterThan(30);
     expect(lines.filter((line) => !ja.radio[line])).toEqual([]);
     expect(Object.keys(ja.radio).filter((line) => !lines.includes(line))).toEqual([]);
+  });
+
+  it('the crew has words for every moment with a creature, and none for a machine', () => {
+    for (const event of [{ type: 'boss' }, { type: 'bossPhase', phase: 1 }, { type: 'bossPhase', phase: 2 }, { type: 'bossPhase', phase: 3 }, { type: 'clear' }]) {
+      expect(bossLines('undertow', event).length).toBeGreaterThan(0);
+      expect(bossLines('warden', event)).toEqual([]);
+    }
   });
 
   it('follows the chosen language and falls back to what it was given', () => {

@@ -33,12 +33,15 @@ export const FIRST = { id: 'coast', createStage: createCoast };
 /** Metres of rail; until a stage is in the script it is looked at over the length of the first. */
 const lengthOf = (id) => (STAGES.find((stage) => stage.id === id) ?? STAGES[0]).length;
 
+/** Sizes of the files, so that each fits its memory at once; `pack.test.js` checks them. */
+export const SCENERY_BYTES = { reef: 9790444 };
+
 /** @type {Record<string, (onProgress: (share: number) => void) => Promise<{ createStage: CreateStage, assets?: object }>>} */
 export const LOOKS = {
   coast: async () => FIRST,
   async reef(onProgress) {
     // The code is part of the game: some browsers never ask again for a module that failed once.
-    const scenery = await fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress, 9.8e6);
+    const scenery = await fetchFile(new URL('../../../../assets/reef/world/scenery.bin', import.meta.url), onProgress, SCENERY_BYTES.reef);
     return { createStage: createReef, assets: { scenery, length: lengthOf('reef') } };
   },
 };

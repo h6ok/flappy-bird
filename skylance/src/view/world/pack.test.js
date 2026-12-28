@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchFile, openPack } from './pack.js';
+import { SCENERY_BYTES } from './stages/index.js';
 
 const file = readFileSync(new URL('../../../assets/reef/world/scenery.bin', import.meta.url));
 const pack = openPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
@@ -23,6 +24,10 @@ describe('the scenery file of the reef', () => {
       });
       expect(outside, name).toBe(0);
     }
+  });
+
+  it('has the size that the download is told', () => {
+    expect(file.length).toBe(SCENERY_BYTES.reef);
   });
 
   it('has a light version of every model, with fewer triangles', () => {
@@ -51,6 +56,11 @@ describe('fetchFile', () => {
     expect([...new Uint8Array(await fetchFile(url, (share) => shares.push(share), 5))]).toEqual([1, 2, 3, 4]);
     expect(shares).toEqual([0.8]);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([0, 2, 4, 9])('returns exactly the file when told a size of %i', async (about) => {
+    vi.stubGlobal('fetch', async () => new Response(new Uint8Array([1, 2, 3, 4]), { headers: { 'content-encoding': 'gzip' } }));
+    expect([...new Uint8Array(await fetchFile(url, () => {}, about))]).toEqual([1, 2, 3, 4]);
   });
 
   it('rejects an error and a file that breaks off', async () => {
