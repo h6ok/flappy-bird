@@ -80,9 +80,7 @@ export const STAGES = [
       message(4790, 'quill', 'The Warden. It was built to keep us out.'),
     ].sort((a, b) => a.at - b.at),
   },
+  REEF,
 ];
 
-/** Playable by name, but not offered yet. */
-const COMING = [REEF];
-
-export const stageById = (id) => [...STAGES, ...COMING].find((stage) => stage.id === id) ?? STAGES[0];
+export const stageById = (id) => STAGES.find((stage) => stage.id === id) ?? STAGES[0];

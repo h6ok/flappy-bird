@@ -176,6 +176,21 @@ test.describe('SKYLANCE interface', () => {
     await context.close();
   });
 
+  /** Texts that leave the screen or their box. */
+  const outside = (page) => page.evaluate(async () => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // let the animations end
+    const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
+    const scrolls = (e) => e.closest('.scroll');
+    return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
+      const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+      if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e) || getComputedStyle(e).clipPath === 'inset(50%)') return false;
+      const box = e.getBoundingClientRect();
+      if (box.left < -1 || box.right > innerWidth + 1) return true;
+      if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
+      return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
+    }).map((e) => `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 30)}`);
+  });
+
   const sizes = [[390, 844], [320, 568], [844, 390], [667, 375], [960, 540], [800, 1000], [1920, 1080]];
   for (const [language, [width, height]] of ['en', 'ja'].flatMap((name) => sizes.map((size) => [name, size]))) {
     test(`nothing overflows at ${width}x${height} in ${language}`, async ({ page }) => {
@@ -187,22 +202,7 @@ test.describe('SKYLANCE interface', () => {
       await page.addStyleTag({ content: '#view { width: 32px !important; height: 18px !important; }' });
       await page.setViewportSize({ width, height });
       const problems = [];
-      const inspect = async (name) => {
-        const found = await page.evaluate(async () => {
-          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // let the animations end
-          const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
-          const scrolls = (e) => e.closest('.scroll');
-          return [...document.querySelectorAll('#hud :not(.aim *, .stripes, .sr-only), #touch *, #menu *')].filter((e) => {
-            const speaks = [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
-            if (!speaks || e.closest('svg, .sr-only, .aim, .banner.warning') || !visible(e) || getComputedStyle(e).clipPath === 'inset(50%)') return false;
-            const box = e.getBoundingClientRect();
-            if (box.left < -1 || box.right > innerWidth + 1) return true;
-            if (!scrolls(e) && (box.top < -1 || box.bottom > innerHeight + 1)) return true;
-            return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
-          }).map((e) => `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 30)}`);
-        });
-        problems.push(...found.map((text) => `${name} ${text}`));
-      };
+      const inspect = async (name) => problems.push(...(await outside(page)).map((text) => `${name} ${text}`));
       for (const screen of ['settings', 'controls']) {
         await page.locator(`[data-act="${screen}"]`).click();
         for (const tab of screen === 'controls' ? await page.locator('.tab').all() : [null]) {
@@ -216,19 +216,23 @@ test.describe('SKYLANCE interface', () => {
       await go('chart');
       await inspect('chart');
       await go('fly');
-      const lines = await page.evaluate(async () => {
-        const { scenesOf } = await import('./src/ui/story/index.js');
-        return scenesOf('coast', 'before').flatMap((scene) => scene.lines).length;
-      });
-      for (let i = 0; i < lines; i++) {
-        await inspect(`story ${i}`);
-        if (i === 6) {
-          await go('story-log');
-          await inspect('log');
-          await go('story-log');
+      const story = async (when) => {
+        const lines = await page.evaluate(async (part) => {
+          const { scenesOf } = await import('./src/ui/story/index.js');
+          return scenesOf('coast', part).flatMap((scene) => scene.lines).length;
+        }, when);
+        for (let i = 0; i < lines; i++) {
+          await expect(page.locator('.story')).toBeVisible();
+          await inspect(`story ${when} ${i}`);
+          if (i === lines - 2) {
+            await go('story-log');
+            await inspect(`log ${when}`);
+            await go('story-log');
+          }
+          await page.keyboard.press('ArrowRight');
         }
-        await page.keyboard.press('ArrowRight');
-      }
+      };
+      await story('before');
       await expect(page.locator('.briefing')).toBeVisible();
       await inspect('briefing');
       await page.evaluate(() => {
@@ -255,9 +259,45 @@ test.describe('SKYLANCE interface', () => {
       });
       await expect(page.locator('.results')).toBeVisible();
       await inspect('results');
+      await go('onwards');
+      await story('after');
+      await expect(page.locator('.voyage')).toBeVisible();
+      await inspect('chart with a record');
       expect(problems).toEqual([]);
     });
   }
+
+  test('the story of stages still to come fits as well', async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await page.addStyleTag({ content: '#view { width: 32px !important; height: 18px !important; }' });
+    const problems = [];
+    for (const language of ['en', 'ja']) {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const lines = await page.evaluate(async (value) => {
+          const [{ settings }, { localize }, { scenesOf }, { createStory, STORY_SCREEN }, { STAGES }, { PLACES }] = await Promise.all(
+            ['ui/settings', 'ui/i18n', 'ui/story/index', 'ui/story/player', 'sim/stage', 'ui/places'].map((name) => import(new URL(`src/${name}.js`, document.baseURI))),
+          );
+          settings.language = value;
+          document.documentElement.lang = value;
+          const menu = document.querySelector('#menu');
+          menu.innerHTML = STORY_SCREEN;
+          menu.dataset.screen = 'story';
+          localize(menu);
+          const scenes = PLACES.filter(({ id }) => !STAGES.some((stage) => stage.id === id)).flatMap(({ id }) => [...scenesOf(id, 'before'), ...scenesOf(id, 'after')]);
+          const nothing = () => {};
+          window.story = scenes.length && createStory(menu.querySelector('.story'), { scenes, onDone: nothing, onSpeak: nothing, onSound: nothing, onMusic: nothing, instant: true });
+          return scenes.flatMap((scene) => scene.lines).length;
+        }, language);
+        for (let i = 0; i < lines; i++) {
+          problems.push(...(await outside(page)).map((text) => `${language} ${width}x${height} ${i} ${text}`));
+          if (i < lines - 1) await page.evaluate(() => window.story.next());
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
 
   for (const [width, height, side] of [[390, 844, 'left'], [360, 640, 'right'], [320, 568, 'left'], [844, 390, 'left'], [667, 375, 'right'], [932, 430, 'left'], [960, 540, 'left'], [1024, 768, 'right'], [1280, 720, null], [1024, 700, null], [800, 1000, null], [600, 800, null]]) {
     test(`nothing covers the aim or the thumbs at ${width}x${height}`, async ({ browser }) => {
@@ -411,6 +451,41 @@ test.describe('SKYLANCE interface', () => {
       }
       expect(hidden).toEqual([]);
 
+      // Popups keep clear of every read-out, wherever their cause is: ahead, beside, behind, or already left behind.
+      await page.evaluate(() => window.run(3.5)); // the cards are gone
+      const popped = await page.evaluate(() => {
+        const { state } = window.skylance;
+        const found = new Set();
+        let seen = 0;
+        const look = (when) => {
+          const boxes = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [e.className, e.getBoundingClientRect()]);
+          const panels = boxes('.hud-score, .hud-centre, .hud-lives, .hud-pause, .hud-status, .toast, .radio.on, .hints.on, .banner.on, .pad');
+          for (const [name, a] of boxes('.pop span').map(([, box]) => ['pop', box])) {
+            seen += 1;
+            if (a.left < 0 || a.right > innerWidth) found.add(`${when}: ${name} leaves the screen`);
+            for (const [panel, b] of panels) if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.add(`${when}: over ${panel}`);
+          }
+        };
+        const animated = () => document.querySelectorAll('.pop span').forEach((e) => e.getAnimations().forEach((move) => { move.pause(); }));
+        for (const [x, y, ahead] of [[0, 0, -4], [0, 0, 2], [-9, -4, 3], [9, -4, 3], [-14, 0, -6], [14, 3, -20], [-6, -5, 12], [6, 8, 12], [-12, 9, 25], [12, 14, 25], [0, 16, 30], [0, 2, 40]]) {
+          document.querySelector('.pops').replaceChildren();
+          const { x: px, y: py, z: pz } = state.player;
+          const at = { x: px + x, y: py + y, z: pz - ahead };
+          state.player.invulnerable = 9;
+          state.events.push({ type: 'gate', index: 0, passed: 1, count: 6, ...at }, { type: 'partDown', id: 1, enemy: 'undertow', part: 'heart0', score: 500, ...at }, { type: 'formation', bonus: 600, ...at },
+            { type: 'message', speaker: 'mara', text: 'The lantern sweeps the marked zone. Stay out of it.' });
+          for (let i = 0; i < 9; i++) {
+            window.run(0.099);
+            animated();
+            // The game's clock runs ahead of the browser's: put the animation where it would be.
+            document.querySelectorAll('.pop span').forEach((e) => e.getAnimations().forEach((move) => { move.currentTime = Math.min((i + 1) * 99, move.effect.getComputedTiming().endTime - 1); }));
+            look(`${x},${y},${ahead}`);
+          }
+        }
+        return { seen: seen > 100, found: [...found] };
+      });
+      expect(popped).toEqual({ seen: true, found: [] });
+
       // In the boss fight the gauge of the boss stays in sight, too.
       await page.evaluate(() => {
         const { state } = window.skylance;
@@ -559,20 +634,103 @@ test.describe('SKYLANCE interface', () => {
     await expect(page.locator('.story-log')).toBeHidden();
     await page.getByRole('button', { name: 'Skip' }).click();
 
+    // The way on is open.
+    await expect(page.getByRole('button', { name: /^SUNKEN REEF/ })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('button', { name: 'AZURE COAST, completed' })).toBeFocused();
     await expect(page.locator('.medals').getByLabel('Rank A')).toBeVisible();
     // Unknown places can be looked at, but not flown to.
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.place-name')).toHaveText('Unknown waters');
     await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeDisabled();
     await page.keyboard.press('Enter');
     await expect(page.locator('#menu')).toHaveAttribute('data-screen', 'chart');
     await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
     await page.getByRole('button', { name: 'Story' }).click();
     await expect(page.locator('.story-text')).toContainText('For eleven years');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
     await expect(page.locator('.briefing')).toBeVisible(); // no story again
+  });
+
+  test('after the reef the story goes on, and the next place is announced but closed', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('skylance.records', localStorage.getItem('skylance.records') ?? JSON.stringify({ coast: { normal: { score: 100, rank: 'C', cleared: true } } }));
+    });
+    await open(page);
+    await page.evaluate(() => {
+      window.skylance.start({ seed: 3, stage: 'reef' });
+      const { state, advance: run } = window.skylance;
+      run(0.1);
+      Object.assign(state, { score: 52300, hits: 120, status: 'clear' });
+      Object.assign(state.stats, { shotsFired: 400, shotsHit: 160, enemiesSpawned: 89, formations: 9, maxChain: 2, damageTaken: 60 });
+      state.events.push({ type: 'clear' });
+      run(6.1);
+    });
+    const result = page.locator('.results');
+    await expect(result).toContainText('SUNKEN REEF');
+    await expect(result).not.toContainText(/warden|coast/i);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('.story-text')).toContainText('Undertow');
+    for (let i = 0; i < 3 && await page.locator('.story').isVisible(); i++) await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('button', { name: 'SPORE VALLEY, still closed' })).toBeFocused();
+    await expect(page.locator('.place-name')).toHaveText('SPORE VALLEY');
+    await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeDisabled();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('button', { name: 'SUNKEN REEF, completed' })).toBeFocused();
+    await expect(page.locator('.medals .chosen')).toContainText('52,300');
+    await expect(page.getByRole('button', { name: 'Fly', exact: true })).toBeEnabled();
+  });
+
+  test('the reef can be lost, tried again, restarted and left for the coast', async ({ page }) => {
+    test.slow(); // it loads two whole stages
+    const problems = [];
+    page.on('pageerror', (error) => problems.push(error.message));
+    await open(page);
+    /** Fly without a picture until something of this kind is there, then draw it. */
+    const meet = (type, id = null) => page.evaluate(([kind, reused]) => {
+      const { state, advance: run } = window.skylance;
+      let found = null;
+      for (let i = 0; i < 3600 && !found; i++) {
+        run(1 / 60, {}, { draw: false });
+        state.player.shield = 100;
+        found = state.enemies.find((enemy) => enemy.type === kind);
+      }
+      if (reused !== null) found.id = reused;
+      run(1 / 60);
+      return found.id;
+    }, [type, id]);
+    await page.evaluate(async () => {
+      await window.skylance.view.prepare('reef');
+      window.skylance.start({ seed: 5, stage: 'reef' });
+    });
+    const first = await meet('jelly');
+    // A new game counts its ids from the start again: the same one may now be another creature.
+    await page.evaluate(() => window.skylance.start({ seed: 6, stage: 'reef' }));
+    await meet('anemone', first);
+    await page.evaluate(() => {
+      const { state, advance: run } = window.skylance;
+      Object.assign(state, { status: 'over' });
+      state.events.push({ type: 'over' });
+      run(2);
+    });
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.locator('#game')).toHaveAttribute('data-status', 'playing');
+    await meet('anemone');
+    await page.keyboard.press('KeyP');
+    await page.getByRole('button', { name: 'Restart mission' }).click();
+    await meet('anemone');
+    await page.evaluate(async () => {
+      await window.skylance.view.prepare('coast');
+      window.skylance.start({ seed: 5, stage: 'coast' });
+      window.skylance.advance(1);
+      await window.skylance.view.prepare('reef');
+      window.skylance.start({ seed: 5, stage: 'reef' });
+    });
+    await meet('anemone', first);
+    expect(problems).toEqual([]);
   });
 
   test('the briefing shows how a stage loads, and tries again when that fails', async ({ page }) => {
